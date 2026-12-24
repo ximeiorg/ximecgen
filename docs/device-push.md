@@ -11,16 +11,28 @@
 
 ### 2.1 局域网网页导入（首版路径，无需改 Xime）
 
-- Xime 手机起 HTTP 服务：端口 **5000–5099**，二维码给出 `http://<ip>:<port>`。
-- 已知端点（待源码逐行核对补全）：
-  - `GET /`、`/config`（`any` | `lexicon` 模式）、`/tree`、`/read?path=`、`/download?path=`
-  - `POST /delete`、`/write`（路径白名单 `WirelessTextFilePolicy`）、`/upload`（multipart → `ImportManager` 导入并自动刷新）
-- 桌面端客户端流程：发现/输入地址或扫码 → 预检 `/config` 模式与 `/tree` → 上传 → 展示导入结果。
+源码定位：`settings/WirelessImportHelper.kt`（621 行，Ktor CIO 内嵌服务）。
+
+- 端口：**5000–5099** 顺序探测可绑定端口（`findAvailablePort`），二维码给出 `http://<ip>:<port>`。
+- 两种模式（`/config` 返回 `mode`）：`lexicon`（仅词库导入，`lexiconSchemeIds` 非空）/ `any`（全类型）。
+- 端点（已逐行核对）：
+  - `GET /`（首页）、`GET /assets/{file...}`（前端静态资源）
+  - `GET /config` → `{"mode":"any|lexicon"}`
+  - `GET /tree` → filesDir 递归文件树（name/path/size/mtime）
+  - `GET /read?path=`（文本内容）、`GET /download?path=`（流式下载）
+  - `POST /delete`、`POST /write`（路径白名单 `WirelessTextFilePolicy.isWritableTarget` + 原子写 `writeTextAtomically`）
+  - `POST /upload`（multipart，流式落盘）→ `ImportManager` 按后缀路由导入 → 回执 `{success,file,kind,message}`
+- 路径安全：`safeResolve` 阻止 `..` 目录穿越（解析失败回退按 filesDir 相对路径）。
+- 上传支持后缀（`ImportManager.UPLOAD_SUFFIXES`）：`.schema.yaml` `.dict.yaml` `.yaml` `.yml` `.gram` `.zip` `.tar.gz` `.tgz` **`.xly`** `.xipk` `.scel` `.bdict` `.bin` `.dict` `.txt` 图片 `.jpg/.jpeg/.png` 字体 `.ttf/.otf/.woff/.woff2` 音频 `.ogg/.wav/.mp3`。
+- 导入类型（`ImportKind`）：LEXICON / LAYOUT_PACKAGE / SCHEME_PACKAGE / CONFIG / GRAMMAR / SOUND / FONT / IMAGE / PLUGIN；回执 `kind` + `message`（kindHint 按类型给提示文案）。
+- 桌面端客户端流程：发现/输入地址或扫码 → 预检 `/config` 模式与 `/tree` → 上传 → 展示导入结果回执。
 
 ### 2.2 设备互联 P2P（后续，需协议扩展）
 
-- `libximep2p`（Rust；SPAKE2 + X25519 + Ed25519 + ChaCha20；配对码 60s 有效），现用于剪贴板同步与消息主题。
-- 常驻推送需扩展消息类型/文件传输；桌面端可复用同一协议 crate（GPL 与版本基线注意）。
+- `libximep2p`（Rust，`~/vscode/libximep2p`；SPAKE2（6 位码零填充 ASCII 作密码）+ Ed25519Group + ChaCha20Poly1305 帧加密；配对码 60s 有效、`MAX_ATTEMPTS` 限制），模块：`app/code/error/frame/identity/node/pair_session/pairing/proto/random/session/store/transport`。
+- 帧层通用：`send_message(topic, payload)`（`TopicMessage {topic, ...}`），剪贴板同步即 `topic = "clipboard"` 的 JSON——**新增布局推送只需定义新 topic，不必扩展帧层**（proto.rs 注释明确）。
+- 常驻推送需新增 topic（如 `layout`/`file`）+ 文件传输分块；桌面端可复用同一协议 crate（GPL 与版本基线注意）。
+- Xime 侧子模块：`third_party/libximep2p` + `xime-p2p`/`xime-p2p-c`/`xime-sync-domain`。
 
 ### 2.3 USB / adb（开发兜底）
 
@@ -48,7 +60,7 @@ TODO（阶段 7.1）：版本不兼容 / 包过大 / 资源非法 / 模式不匹
 
 ## 5. 调研 TODO
 
-- [ ] 通读 `WirelessImportHelper.kt`：端点、端口选择、白名单策略、`/config` 模式含义
-- [ ] 通读 `ImportManager`：`.xly` 导入路径与刷新触发
-- [ ] 通读 `libximep2p`：消息类型、配对流程、可复用性
-- [ ] 本地仓库参考：`~/StudioProjects/Xime`、`~/vscode/libximep2p`
+- [x] 通读 `WirelessImportHelper.kt`：端点、端口选择、白名单策略、`/config` 模式含义（见 §2.1）
+- [x] 通读 `ImportManager`：`.xly` 导入路径与刷新触发（`importStream` 流式导入；`.xly` 在 UPLOAD_SUFFIXES 白名单内，路由到 LAYOUT_PACKAGE）
+- [x] 通读 `libximep2p`：消息类型、配对流程、可复用性（见 §2.2；帧层 topic 通用，扩展点明确）
+- 本地仓库参考：`~/StudioProjects/Xime`、`~/vscode/libximep2p`

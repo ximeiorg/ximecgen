@@ -11,26 +11,29 @@
 - **CapabilitySet**：`TargetVersion` → 支持特性集合 / 支持路径集合 / 忽略降级列表 / 可用预览行为。
 - **CI 检查**：每个基座快照字段至少映射到一个 Feature 或显式 `always`。
 
-## 2. 首批版本锚点（需 git tag 核验，阶段 0.3）
+## 2. 首批版本锚点（已核验 git tag，详见 `docs/research/03-version-feature-matrix.md`）
+
+> 核验方法：基座差分 `scripts/research/version_diff.py`（`version-diffs.{md,json}`）；Kotlin 特性用 `git tag --contains <commit> --sort=creatordate` 取首次进入稳定 tag。
 
 | 版本 | 特性锚点 | 依据 |
 | --- | --- | --- |
-| v2.5.0 | 配置文件/手势基础 | 文档 |
-| v2.5.0-beta10 | `button_layout` | 文档 |
-| v2.5.2 | `layout.rows` | 文档 |
-| v2.6.0 | `keyboard_background`（solid/gradient/image） | 文档 |
-| v2.8.0 | `keyboard.fonts`、`t9.side_symbols` | 文档 |
-| v2.8.4 | 合并键布局（qwerty_14/17/18） | 文档 |
-| v2.8.6 | `schemas` 绑定 | 文档 |
-| v3.0 | 新版键盘 schema（破坏性） | 文档 |
-| v3.2.0 | `number` / `common_symbols` 面板配置 | 文档 |
-| v3.3.0 | `row_align` / `columns` | 文档 |
-| v3.5.0 | 按键级外观（圆角/背景）；gboard 模板要求 `>=3.5.0` | 文档 + 模板 metadata |
-| v3.6.0 | `keyboard.background`（内部名 glass） | 文档 |
-| v3.7.0 | 按键级文字色 + 面板/T9/笔画/手写配色 | 文档 |
-| v3.7.1 / v3.7.2 | 当前最新（fixtures 基线 b9e7b678 = v3.7.1+1） | git tag |
+| v2.5.0 | 配置文件/手势基础（段化 keyboard） | 基座差分 |
+| v2.5.2 | `layout.rows` | 基座差分 |
+| v2.6.0 | `keyboard_background`（solid/gradient/image） | 基座差分 |
+| v2.8.0 | `keyboard.fonts`、`t9.side_symbols`、spacing 覆盖 | fbd3d9a6 / c2f230d7 / 76a3e275 |
+| v2.8.2 | 合并键布局（qwerty_14/17/18） | 31f875cb |
+| v3.0.0 | 新版键盘 schema（破坏性）+ 手势/动作系统重构 | 1c37d462 等 |
+| v3.1.0 | section `type` 声明 | 1d32a825 |
+| v3.2.0 | `number` / `common_symbols` 面板配置 | 8bcfd014 |
+| v3.2.1 | `long_press` 直写单动作 + 气泡控制 | 9a8b196b |
+| v3.3.0 | `row_align` / `columns` | c499ddb4 |
+| v3.4.1 | **合并规则定型：整块替换 → 逐字段回退** | 578ac4f0 |
+| v3.5.0 | 按键级外观（圆角/背景/主题记号）+ 候选选中背景 + 模糊拼音 schemas | abda05ac / f08fcf28 / 6fa218fe / 166b377e |
+| v3.6.0 | `keyboard.key.alpha/rim`（玻璃）、`numbers_pad`、内置布局预设 | 269433dc / 987884a8 / 0900e53a |
+| v3.7.0 | 按键级文字色 `text_color(_dark)` + 面板/T9/笔画/手写配色 | 4283cfb6 |
+| v3.7.1 / v3.7.2 | 当前最新（基座无变化；fixtures b9e7b678 = v3.7.1-1） | git tag |
 
-> 版本号以 Xime git 历史逐项核验后写入 `catalog/versions.toml`。
+> 版本号、发布日期与提交锚点明细见 `docs/research/03-version-feature-matrix.md`；非 tag 版本（v3.6.1 等）解析规则见其 §5。
 
 ## 3. 版本解析与选择
 

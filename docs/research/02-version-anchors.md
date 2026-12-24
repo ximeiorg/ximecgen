@@ -1,0 +1,532 @@
+# Xime 版本锚点：xime.yaml 键路径差分（阶段 0.3 素材，早期归档）
+
+> 生成方式：对每个稳定 tag 的 `app/src/main/assets/xime.yaml` 提取键路径集合，与上一稳定 tag 差分。
+> 仅覆盖基座文件变化；Kotlin 渲染代码/默认值变化不在本表内（见三份 scout 报告与 config-coverage）。
+> **v3.3.0 起**的版本锚点/特性候选表见 `docs/research/03-version-feature-matrix.md`（脚本 `scripts/research/version_diff.py` 重跑即可再生成）。
+
+
+## 基线 v2.1.0（2026-05-19）：70 个键路径
+
+## v2.3.1 → v2.4.0（2026-06-18）
+- + `keyboard`
+- + `keyboard/colors`
+- + `keyboard/colors/candidate_bar_bg_color`
+- + `keyboard/colors/candidate_bar_bg_color_dark`
+- + `keyboard/colors/candidate_text_color`
+- + `keyboard/colors/candidate_text_color_dark`
+- + `keyboard/colors/key_bg_color`
+- + `keyboard/colors/key_bg_color_dark`
+- + `keyboard/colors/key_text_color`
+- + `keyboard/colors/key_text_color_dark`
+- + `keyboard/colors/keyboard_bg_color`
+- + `keyboard/colors/keyboard_bg_color_dark`
+- + `keyboard/keys`
+- + `keyboard/keys/a`
+- + `keyboard/keys/b`
+- + `keyboard/keys/c`
+- + `keyboard/keys/d`
+- + `keyboard/keys/e`
+- + `keyboard/keys/f`
+- + `keyboard/keys/g`
+- + `keyboard/keys/h`
+- + `keyboard/keys/i`
+- + `keyboard/keys/j`
+- + `keyboard/keys/k`
+- + `keyboard/keys/l`
+- + `keyboard/keys/m`
+- + `keyboard/keys/n`
+- + `keyboard/keys/o`
+- + `keyboard/keys/p`
+- + `keyboard/keys/q`
+- + `keyboard/keys/r`
+- + `keyboard/keys/s`
+- + `keyboard/keys/t`
+- + `keyboard/keys/u`
+- + `keyboard/keys/v`
+- + `keyboard/keys/w`
+- + `keyboard/keys/x`
+- + `keyboard/keys/y`
+- + `keyboard/keys/z`
+- + `keyboard/shadow`
+- + `keyboard/shadow/elevation`
+- + `keyboard/shadow/enabled`
+- + `keyboard/shadow/shape_radius`
+- + `xime_index`
+- + `xime_index/base_urls`
+- − `style/candidate_count`
+- − `style/font_size`
+- − `style/horizontal`
+- − `style/show_code_hint`
+- − `wubi_radicals`
+- − `wubi_radicals/action`
+- − `wubi_radicals/hotkeys`
+- − `wubi_radicals/hotkeys/show_all_keys`
+- − `wubi_radicals/hotkeys/show_key`
+- − `wubi_radicals/schema_radicals`
+- − `wubi_radicals/schema_radicals/wubi86`
+- − `wubi_radicals/schema_radicals/wubi86/a`
+- − `wubi_radicals/schema_radicals/wubi86/b`
+- − `wubi_radicals/schema_radicals/wubi86/c`
+- − `wubi_radicals/schema_radicals/wubi86/d`
+- − `wubi_radicals/schema_radicals/wubi86/e`
+- − `wubi_radicals/schema_radicals/wubi86/f`
+- − `wubi_radicals/schema_radicals/wubi86/g`
+- − `wubi_radicals/schema_radicals/wubi86/h`
+- − `wubi_radicals/schema_radicals/wubi86/i`
+- … 共 37 个删除路径
+
+## v2.4.1 → v2.4.2（2026-06-19）
+- + `metadata`
+- + `metadata/app_name`
+- + `metadata/app_version`
+- + `metadata/config_version`
+- + `metadata/generator`
+- + `metadata/modified_time`
+- + `metadata/platform`
+- − `customization`
+- − `customization/distribution_code_name`
+- − `customization/distribution_version`
+- − `customization/generator`
+- − `customization/modified_time`
+- − `customization/rime_version`
+
+## 2.4.2-debug2 → nightly（2026-07-14）
+- + `keyboard/key`
+- + `keyboard/key/corner_radius`
+- + `keyboard/qwerty`
+- + `keyboard/qwerty/button_layout`
+- + `keyboard/qwerty/keys`
+- + `keyboard/qwerty/keys/`
+- + `keyboard/qwerty/keys/a`
+- + `keyboard/qwerty/keys/b`
+- + `keyboard/qwerty/keys/c`
+- + `keyboard/qwerty/keys/d`
+- + `keyboard/qwerty/keys/e`
+- + `keyboard/qwerty/keys/earth`
+- + `keyboard/qwerty/keys/f`
+- + `keyboard/qwerty/keys/g`
+- + `keyboard/qwerty/keys/h`
+- + `keyboard/qwerty/keys/i`
+- + `keyboard/qwerty/keys/j`
+- + `keyboard/qwerty/keys/k`
+- + `keyboard/qwerty/keys/l`
+- + `keyboard/qwerty/keys/m`
+- + `keyboard/qwerty/keys/n`
+- + `keyboard/qwerty/keys/o`
+- + `keyboard/qwerty/keys/p`
+- + `keyboard/qwerty/keys/q`
+- + `keyboard/qwerty/keys/r`
+- + `keyboard/qwerty/keys/s`
+- + `keyboard/qwerty/keys/t`
+- + `keyboard/qwerty/keys/u`
+- + `keyboard/qwerty/keys/v`
+- + `keyboard/qwerty/keys/w`
+- + `keyboard/qwerty/keys/x`
+- + `keyboard/qwerty/keys/y`
+- + `keyboard/qwerty/keys/z`
+- + `keyboard/qwerty_en`
+- + `keyboard/qwerty_en/button_layout`
+- + `keyboard/qwerty_en/keys`
+- + `keyboard/qwerty_en/keys/`
+- + `keyboard/qwerty_en/keys/a`
+- + `keyboard/qwerty_en/keys/b`
+- + `keyboard/qwerty_en/keys/c`
+- + `keyboard/qwerty_en/keys/d`
+- + `keyboard/qwerty_en/keys/e`
+- + `keyboard/qwerty_en/keys/earth`
+- + `keyboard/qwerty_en/keys/f`
+- + `keyboard/qwerty_en/keys/g`
+- + `keyboard/qwerty_en/keys/h`
+- + `keyboard/qwerty_en/keys/i`
+- + `keyboard/qwerty_en/keys/j`
+- + `keyboard/qwerty_en/keys/k`
+- + `keyboard/qwerty_en/keys/l`
+- + `keyboard/qwerty_en/keys/m`
+- + `keyboard/qwerty_en/keys/n`
+- + `keyboard/qwerty_en/keys/o`
+- + `keyboard/qwerty_en/keys/p`
+- + `keyboard/qwerty_en/keys/q`
+- + `keyboard/qwerty_en/keys/r`
+- + `keyboard/qwerty_en/keys/s`
+- + `keyboard/qwerty_en/keys/t`
+- + `keyboard/qwerty_en/keys/u`
+- + `keyboard/qwerty_en/keys/v`
+- … 共 64 个新增路径
+- − `keyboard/keys`
+- − `keyboard/keys/a`
+- − `keyboard/keys/b`
+- − `keyboard/keys/c`
+- − `keyboard/keys/d`
+- − `keyboard/keys/e`
+- − `keyboard/keys/f`
+- − `keyboard/keys/g`
+- − `keyboard/keys/h`
+- − `keyboard/keys/i`
+- − `keyboard/keys/j`
+- − `keyboard/keys/k`
+- − `keyboard/keys/l`
+- − `keyboard/keys/m`
+- − `keyboard/keys/n`
+- − `keyboard/keys/o`
+- − `keyboard/keys/p`
+- − `keyboard/keys/q`
+- − `keyboard/keys/r`
+- − `keyboard/keys/s`
+- … 共 28 个删除路径
+
+## v2.5.1 → v2.5.2（2026-07-17）
+- + `keyboard/qwerty/layout`
+- + `keyboard/qwerty/layout/rows`
+- + `keyboard/qwerty_en/layout`
+- + `keyboard/qwerty_en/layout/rows`
+
+## v2.5.4 → v2.6.0（2026-08-16）
+- + `color_schemes/aurora_gradient`
+- + `color_schemes/aurora_gradient/candidate_text_color`
+- + `color_schemes/aurora_gradient/candidate_text_color_dark`
+- + `color_schemes/aurora_gradient/key_bg_color`
+- + `color_schemes/aurora_gradient/key_bg_color_dark`
+- + `color_schemes/aurora_gradient/key_text_color`
+- + `color_schemes/aurora_gradient/key_text_color_dark`
+- + `color_schemes/aurora_gradient/keyboard_background`
+- + `color_schemes/aurora_gradient/keyboard_background/angle`
+- + `color_schemes/aurora_gradient/keyboard_background/colors`
+- + `color_schemes/aurora_gradient/keyboard_background/colors_dark`
+- + `color_schemes/aurora_gradient/keyboard_background/type`
+- + `color_schemes/aurora_gradient/name`
+- + `color_schemes/aurora_gradient/primary_color`
+- + `color_schemes/cream_beige`
+- + `color_schemes/cream_beige/candidate_text_color`
+- + `color_schemes/cream_beige/candidate_text_color_dark`
+- + `color_schemes/cream_beige/key_bg_color`
+- + `color_schemes/cream_beige/key_bg_color_dark`
+- + `color_schemes/cream_beige/key_text_color`
+- + `color_schemes/cream_beige/key_text_color_dark`
+- + `color_schemes/cream_beige/keyboard_background`
+- + `color_schemes/cream_beige/keyboard_background/color`
+- + `color_schemes/cream_beige/keyboard_background/color_dark`
+- + `color_schemes/cream_beige/keyboard_background/type`
+- + `color_schemes/cream_beige/name`
+- + `color_schemes/cream_beige/primary_color`
+- + `color_schemes/forest_gradient`
+- + `color_schemes/forest_gradient/candidate_text_color`
+- + `color_schemes/forest_gradient/candidate_text_color_dark`
+- + `color_schemes/forest_gradient/key_bg_color`
+- + `color_schemes/forest_gradient/key_bg_color_dark`
+- + `color_schemes/forest_gradient/key_text_color`
+- + `color_schemes/forest_gradient/key_text_color_dark`
+- + `color_schemes/forest_gradient/keyboard_background`
+- + `color_schemes/forest_gradient/keyboard_background/angle`
+- + `color_schemes/forest_gradient/keyboard_background/colors`
+- + `color_schemes/forest_gradient/keyboard_background/colors_dark`
+- + `color_schemes/forest_gradient/keyboard_background/type`
+- + `color_schemes/forest_gradient/name`
+- + `color_schemes/forest_gradient/primary_color`
+- + `color_schemes/kitosonita_landscape`
+- + `color_schemes/kitosonita_landscape/candidate_selected_text_color`
+- + `color_schemes/kitosonita_landscape/candidate_selected_text_color_dark`
+- + `color_schemes/kitosonita_landscape/candidate_text_color`
+- + `color_schemes/kitosonita_landscape/candidate_text_color_dark`
+- + `color_schemes/kitosonita_landscape/key_bg_color`
+- + `color_schemes/kitosonita_landscape/key_bg_color_dark`
+- + `color_schemes/kitosonita_landscape/key_text_color`
+- + `color_schemes/kitosonita_landscape/key_text_color_dark`
+- + `color_schemes/kitosonita_landscape/keyboard_background`
+- + `color_schemes/kitosonita_landscape/keyboard_background/fit`
+- + `color_schemes/kitosonita_landscape/keyboard_background/overlay_alpha`
+- + `color_schemes/kitosonita_landscape/keyboard_background/overlay_alpha_dark`
+- + `color_schemes/kitosonita_landscape/keyboard_background/src`
+- + `color_schemes/kitosonita_landscape/keyboard_background/type`
+- + `color_schemes/kitosonita_landscape/name`
+- + `color_schemes/lavender_purple/keyboard_background`
+- + `color_schemes/lavender_purple/keyboard_background/color`
+- + `color_schemes/lavender_purple/keyboard_background/color_dark`
+- … 共 235 个新增路径
+- − `color_schemes/coral_red`
+- − `color_schemes/coral_red/name`
+- − `color_schemes/coral_red/primary_color`
+- − `color_schemes/forest_green`
+- − `color_schemes/forest_green/name`
+- − `color_schemes/forest_green/primary_color`
+- − `keyboard/colors/candidate_bar_bg_color`
+- − `keyboard/colors/candidate_bar_bg_color_dark`
+- − `keyboard/colors/keyboard_bg_color`
+- − `keyboard/colors/keyboard_bg_color_dark`
+
+## v2.7.2 → v2.8.0（2026-09-09）
+- + `color_schemes/dynamic`
+- + `color_schemes/dynamic/dynamic_color`
+- + `color_schemes/dynamic/name`
+- + `keyboard/fonts`
+- + `keyboard/fonts/candidate_font`
+- + `keyboard/fonts/comment_font`
+- + `keyboard/fonts/key_font`
+- + `keyboard/fonts/key_label_font`
+- + `keyboard/key/number`
+- + `keyboard/key/spacing_x`
+- + `keyboard/key/spacing_y`
+- + `keyboard/key/stroke`
+- + `keyboard/key/symbol`
+- + `keyboard/key/t9`
+- + `keyboard/t9`
+- + `keyboard/t9/side_symbols`
+
+## v2.8.1 → v2.8.2（2026-09-16）
+- + `keyboard/qwerty_14`
+- + `keyboard/qwerty_14/button_layout`
+- + `keyboard/qwerty_14/keys`
+- + `keyboard/qwerty_14/keys/`
+- + `keyboard/qwerty_14/keys/as`
+- + `keyboard/qwerty_14/keys/bn`
+- + `keyboard/qwerty_14/keys/cv`
+- + `keyboard/qwerty_14/keys/df`
+- + `keyboard/qwerty_14/keys/earth`
+- + `keyboard/qwerty_14/keys/er`
+- + `keyboard/qwerty_14/keys/gh`
+- + `keyboard/qwerty_14/keys/jk`
+- + `keyboard/qwerty_14/keys/l`
+- + `keyboard/qwerty_14/keys/m`
+- + `keyboard/qwerty_14/keys/op`
+- + `keyboard/qwerty_14/keys/qw`
+- + `keyboard/qwerty_14/keys/ty`
+- + `keyboard/qwerty_14/keys/ui`
+- + `keyboard/qwerty_14/keys/zx`
+- + `keyboard/qwerty_14/layout`
+- + `keyboard/qwerty_14/layout/rows`
+- + `keyboard/qwerty_17`
+- + `keyboard/qwerty_17/button_layout`
+- + `keyboard/qwerty_17/keys`
+- + `keyboard/qwerty_17/keys/`
+- + `keyboard/qwerty_17/keys/a`
+- + `keyboard/qwerty_17/keys/bn`
+- + `keyboard/qwerty_17/keys/earth`
+- + `keyboard/qwerty_17/keys/fg`
+- + `keyboard/qwerty_17/keys/h`
+- + `keyboard/qwerty_17/keys/i`
+- + `keyboard/qwerty_17/keys/jk`
+- + `keyboard/qwerty_17/keys/l`
+- + `keyboard/qwerty_17/keys/m`
+- + `keyboard/qwerty_17/keys/op`
+- + `keyboard/qwerty_17/keys/q`
+- + `keyboard/qwerty_17/keys/rt`
+- + `keyboard/qwerty_17/keys/sd`
+- + `keyboard/qwerty_17/keys/v`
+- + `keyboard/qwerty_17/keys/we`
+- + `keyboard/qwerty_17/keys/xc`
+- + `keyboard/qwerty_17/keys/yu`
+- + `keyboard/qwerty_17/keys/z`
+- + `keyboard/qwerty_17/layout`
+- + `keyboard/qwerty_17/layout/rows`
+- + `keyboard/qwerty_18`
+- + `keyboard/qwerty_18/button_layout`
+- + `keyboard/qwerty_18/keys`
+- + `keyboard/qwerty_18/keys/`
+- + `keyboard/qwerty_18/keys/a`
+- + `keyboard/qwerty_18/keys/bn`
+- + `keyboard/qwerty_18/keys/earth`
+- + `keyboard/qwerty_18/keys/fg`
+- + `keyboard/qwerty_18/keys/h`
+- + `keyboard/qwerty_18/keys/io`
+- + `keyboard/qwerty_18/keys/jk`
+- + `keyboard/qwerty_18/keys/l`
+- + `keyboard/qwerty_18/keys/m`
+- + `keyboard/qwerty_18/keys/p`
+- + `keyboard/qwerty_18/keys/q`
+- … 共 90 个新增路径
+
+## v2.8.5 → v2.8.6（2026-09-22）
+- + `keyboard/handwriting`
+- + `keyboard/handwriting/schemas`
+- + `keyboard/qwerty_14/schemas`
+- + `keyboard/qwerty_17/schemas`
+- + `keyboard/qwerty_18/schemas`
+- + `keyboard/stroke/schemas`
+- + `keyboard/t9/schemas`
+
+## v2.8.6 → v3.0.0（2026-10-06）
+- + `color_schemes/sakura_pink/special_key_bg_color_dark`
+- + `color_schemes/slate_gray/candidate_selected_text_color_dark`
+- + `color_schemes/sunset_orange/special_key_bg_color_dark`
+- + `keyboard/qwerty/keys/comma`
+- + `keyboard/qwerty/keys/delete`
+- + `keyboard/qwerty/keys/enter`
+- + `keyboard/qwerty/keys/mode_change`
+- + `keyboard/qwerty/keys/shift`
+- + `keyboard/qwerty/keys/space`
+- + `keyboard/qwerty_14/keys/comma`
+- + `keyboard/qwerty_17/keys/comma`
+- + `keyboard/qwerty_18/keys/comma`
+- + `keyboard/qwerty_en/keys/comma`
+- + `keyboard/qwerty_en/keys/delete`
+- + `keyboard/qwerty_en/keys/enter`
+- + `keyboard/qwerty_en/keys/mode_change`
+- + `keyboard/qwerty_en/keys/shift`
+- + `keyboard/qwerty_en/keys/space`
+- + `keyboard/stroke/keys/space`
+- + `keyboard/t9/keys/space`
+- + `keyboard/t9/layout`
+- + `keyboard/t9/layout/left`
+- + `keyboard/t9/layout/right`
+- + `keyboard/t9/layout/rows`
+- − `keyboard/qwerty/keys/`
+- − `keyboard/qwerty_14/keys/`
+- − `keyboard/qwerty_17/keys/`
+- − `keyboard/qwerty_18/keys/`
+- − `keyboard/qwerty_en/keys/`
+
+## v3.0.0 → v3.1.0（2026-10-11）
+- + `keyboard/handwriting/type`
+- + `keyboard/stroke/type`
+- + `keyboard/t9/type`
+
+## v3.1.0 → v3.2.0（2026-10-15）
+- + `correction`
+- + `correction/schemas`
+- + `keyboard/common_symbols`
+- + `keyboard/common_symbols/keys`
+- + `keyboard/common_symbols/keys/back`
+- + `keyboard/common_symbols/keys/delete`
+- + `keyboard/common_symbols/keys/enter`
+- + `keyboard/common_symbols/keys/open_symbols`
+- + `keyboard/common_symbols/keys/space_key`
+- + `keyboard/common_symbols/layout`
+- + `keyboard/common_symbols/layout/rows`
+- + `keyboard/common_symbols/type`
+- + `keyboard/common_symbols_tablet`
+- + `keyboard/common_symbols_tablet/keys`
+- + `keyboard/common_symbols_tablet/keys/.`
+- + `keyboard/common_symbols_tablet/keys/back`
+- + `keyboard/common_symbols_tablet/keys/back_right`
+- + `keyboard/common_symbols_tablet/keys/caps`
+- + `keyboard/common_symbols_tablet/keys/delete`
+- + `keyboard/common_symbols_tablet/keys/enter`
+- + `keyboard/common_symbols_tablet/keys/open_symbols`
+- + `keyboard/common_symbols_tablet/keys/space_key`
+- + `keyboard/common_symbols_tablet/keys/tab`
+- + `keyboard/common_symbols_tablet/layout`
+- + `keyboard/common_symbols_tablet/layout/rows`
+- + `keyboard/common_symbols_tablet/type`
+- + `keyboard/key/number_tablet`
+- + `keyboard/key/stroke_tablet`
+- + `keyboard/key/symbol_tablet`
+- + `keyboard/key/t9_tablet`
+- + `keyboard/number`
+- + `keyboard/number/keys`
+- + `keyboard/number/keys/enter`
+- + `keyboard/number/layout`
+- + `keyboard/number/layout/left`
+- + `keyboard/number/layout/right`
+- + `keyboard/number/layout/rows`
+- + `keyboard/number/type`
+- + `keyboard/number_tablet`
+- + `keyboard/number_tablet/keys`
+- + `keyboard/number_tablet/keys/.`
+- + `keyboard/number_tablet/keys/0`
+- + `keyboard/number_tablet/keys/1`
+- + `keyboard/number_tablet/keys/2`
+- + `keyboard/number_tablet/keys/3`
+- + `keyboard/number_tablet/keys/4`
+- + `keyboard/number_tablet/keys/5`
+- + `keyboard/number_tablet/keys/6`
+- + `keyboard/number_tablet/keys/7`
+- + `keyboard/number_tablet/keys/8`
+- + `keyboard/number_tablet/keys/9`
+- + `keyboard/number_tablet/keys/back`
+- + `keyboard/number_tablet/keys/open_symbols`
+- + `keyboard/number_tablet/layout`
+- + `keyboard/number_tablet/layout/rows`
+- + `keyboard/number_tablet/type`
+- + `keyboard/qwerty_en_tablet`
+- + `keyboard/qwerty_en_tablet/button_layout`
+- + `keyboard/qwerty_en_tablet/keys`
+- + `keyboard/qwerty_en_tablet/keys/a`
+- … 共 142 个新增路径
+
+## v3.2.3 → v3.3.0（2026-10-21）
+- + `keyboard/qwerty_14/layout/row_align`
+- + `keyboard/qwerty_17/layout/row_align`
+- + `keyboard/qwerty_18/layout/row_align`
+
+## v3.4.0 → v3.4.1（2026-10-27）
+- + `color_schemes/forest_gradient/special_key_bg_color_dark`
+- + `color_schemes/lavender_purple/special_key_bg_color_dark`
+- + `color_schemes/ocean_blue/special_key_bg_color_dark`
+- + `color_schemes/ocean_gradient/special_key_bg_color_dark`
+- + `color_schemes/purple_gradient/special_key_bg_color_dark`
+- + `color_schemes/rose_gradient/special_key_bg_color_dark`
+- + `color_schemes/rose_pink/special_key_bg_color_dark`
+- + `color_schemes/sunset_gradient/special_key_bg_color_dark`
+
+## v3.4.3 → v3.5.0（2026-11-14）
+- + `fuzzy_pinyin`
+- + `fuzzy_pinyin/schemas`
+
+## v3.5.0 → v3.5.1（2026-11-16）
+- + `keyboard/qwerty_14/keys/delete`
+- + `keyboard/qwerty_14/keys/enter`
+- + `keyboard/qwerty_14/keys/mode_change`
+- + `keyboard/qwerty_14/keys/shift`
+- + `keyboard/qwerty_14/keys/space`
+- + `keyboard/qwerty_17/keys/delete`
+- + `keyboard/qwerty_17/keys/enter`
+- + `keyboard/qwerty_17/keys/mode_change`
+- + `keyboard/qwerty_17/keys/shift`
+- + `keyboard/qwerty_17/keys/space`
+- + `keyboard/qwerty_18/keys/delete`
+- + `keyboard/qwerty_18/keys/enter`
+- + `keyboard/qwerty_18/keys/mode_change`
+- + `keyboard/qwerty_18/keys/shift`
+- + `keyboard/qwerty_18/keys/space`
+
+## v3.5.1 → v3.6.0（2026-12-10）
+- + `keyboard/key/alpha`
+- + `keyboard/key/rim`
+- + `keyboard/numbers_pad`
+- + `keyboard/numbers_pad/button_layout`
+- + `keyboard/numbers_pad/keys`
+- + `keyboard/numbers_pad/keys/delete`
+- + `keyboard/numbers_pad/keys/earth`
+- + `keyboard/numbers_pad/keys/enter`
+- + `keyboard/numbers_pad/keys/mode_change`
+- + `keyboard/numbers_pad/keys/space`
+- + `keyboard/numbers_pad/keys/万`
+- + `keyboard/numbers_pad/keys/仟`
+- + `keyboard/numbers_pad/keys/佰`
+- + `keyboard/numbers_pad/keys/分`
+- + `keyboard/numbers_pad/keys/号`
+- + `keyboard/numbers_pad/keys/年`
+- + `keyboard/numbers_pad/keys/拾`
+- + `keyboard/numbers_pad/keys/日`
+- + `keyboard/numbers_pad/keys/星期`
+- + `keyboard/numbers_pad/keys/点`
+- + `keyboard/numbers_pad/keys/第`
+- + `keyboard/numbers_pad/keys/角`
+- + `keyboard/numbers_pad/layout`
+- + `keyboard/numbers_pad/layout/row_align`
+- + `keyboard/numbers_pad/layout/rows`
+- + `keyboard/numbers_pad/schemas`
+
+## 无基座变化的区段（差分无输出，特性来自渲染代码/解析器）
+
+- **v3.6.0 → v3.7.0 → v3.7.1/v3.7.2**：`xime.yaml` 键路径无变化。v3.7.0 的「按键级文字色 + 面板/T9/笔画/手写配色」「v3.6 的 keyboard.background 解析怪癖」等属于**解析器/渲染层能力**，不新增基座字段——版本目录中这类 Feature 的锚点要用 Kotlin 源码提交而非基座 diff。
+- v2.4.2 → v2.5.1、v2.5.2 → v2.5.4、v2.6.0 → v2.6.2、v2.6.4 → v2.7.0、v2.7.0 → v2.7.1、v2.8.0 → v2.8.1、v2.8.2 → v2.8.3、v3.2.0 → v3.2.1~3.2.3、v3.3.0 → v3.4.0 等区段基座无变化。
+- **`v3.6.1` 无 git tag**：liquidglass / liquidglass-round 模板声明 `>=3.6.1`，说明该版本以非 tag 形式发布（版本目录需支持非 tag 版本条目或归并到 v3.7.0）。
+- `nightly` / `2.4.2-debug2` 为浮动/调试标签，忽略。
+
+## 模板 metadata.app_version 锚点
+
+- adcd: app_version: ">=3.4.0"
+- colorful: (无)
+- comma_period: app_version: ">=3.0.0"
+- fcitx5: app_version: ">=3.0.0"
+- flypy: app_version: ">=2.4.2"
+- gboard: app_version: ">=3.5.0"
+- liquidglass: app_version: ">=3.6.1"
+- liquidglass-round: app_version: ">=3.6.1"
+- msdouble: app_version: ">=2.5.0"
+- no_bubble: (无)
+- number_rows: app_version: ">=3.0.0"
+- piano: (无)
+- sougou: app_version: ">=3.5.0"
+- wetype: app_version: ">=3.5.0"
+- wubi_compact: app_version: ">=2.4.2"

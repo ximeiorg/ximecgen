@@ -53,6 +53,20 @@ state: pressed / active / shift / caps
 - 输入：`PointerDown/Move/Up/Cancel` + 时间推进。
 - 输出：key 状态变化 + overlay 场景（气泡内容/锚点/选中项）+ 预览命令（`SetPanel/ToggleAscii/ShiftSingle|Caps/PressKey/ShowBubble/CommitText`）+ 动画参数（时长/曲线/缩放比）。
 
+## 6.1 编辑态 / 模拟态（已定稿）
+
+预览组件 `KeyboardPreview` 三种模式（props 声明，见 `docs/refactor-plan.md` §3.9）：
+
+| 模式 | 点击行为 | 输出事件 | 用途 |
+| --- | --- | --- | --- |
+| `Static` | 无交互（仅纹理展示） | — | 模板卡片/缩略图/文档 |
+| `Select`（编辑态） | 单击选中键 → 高亮 + 抛出 `key_selected(key_id, config_pointer)`，驱动右侧检查器/表单定位 | `key_selected` | 编辑配置、点键定位 |
+| `Interactive`（模拟态） | 单击触发按键反馈（按压态、气泡、面板切换、上屏文本） | `action_previewed / commit_text / panel_changed` | 手势演示与测试 |
+
+- 工具条提供模式切换；`Alt` 临时切换（编辑↔模拟）可选。
+- 交互状态与文档解耦：编辑配置不重置设备/明暗/面板/输入缓冲；交互不写入 YAML。
+- 语义树同时暴露给自动化测试与无障碍层（命中矩形/标签/手势分区/状态）。
+
 ## 7. 文本排版契约
 
 - 字号选择规则、多行/截断/省略、label 首行/多行、面板写死字号 —— **core 决定**；shaping/光栅化由共享渲染器（cosmic-text/swash）统一执行（`docs/font-policy.md`）。

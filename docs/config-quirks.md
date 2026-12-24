@@ -6,18 +6,18 @@
 | # | 怪癖 | 配置路径 | 源码定位 | 影响 | 状态 |
 | --- | --- | --- | --- | --- | --- |
 | 1 | `common_symbols` 段名 vs 渲染层间距/圆角查找键名是 `symbol` | `keyboard.key.symbol` | TODO（ui/keyboard） | 外观查找 | 已确认 |
-| 2 | `style.font_size` 疑似死字段（旧 gboard 注释称 Android 不生效） | `style.font_size` | TODO | 校验提示 | 待核对 |
-| 3 | 字号按文案长度兜底：`>2` 字符与 2 字符不同档；面板功能键 14sp 写死 | 键 label 长度 | TODO | 渲染字号 | 已确认 |
-| 4 | `mode_change` 目标记忆 vs `mode_change_number` / `mode_change_common_symbol` 显式目标 | 手势 command | TODO（KeyActionRegistry） | 交互 | 已确认 |
-| 5 | `earth` 文案 `@language` | keys.earth.tap.label | TODO | 渲染 | 已确认 |
+| 2 | `style.font_size` 疑似死字段（旧 gboard 注释称 Android 不生效） | `style.font_size` | `KeysConfigHelper`（StyleConfig 有字段；键盘渲染无读取点，仅 PC/设置层） | 校验提示 | 已确认（Android 不生效） |
+| 3 | 字号按文案长度兜底：主文案 `text.length > 2 ? 14.sp : 16.sp`（KeyButton/KeyStyle 同款兜底 13f/16f）；面板功能键 ctrl 14sp（number 面板 null→走默认）；面板 value 20sp | 键 label 长度 | `KeyButton.kt:483/963`、`PanelKeyboardLayout.kt:128/157`、`KeyStyle.kt` | 渲染字号 | 已确认（v3.5.0 增五档设置项 3174fc2b） |
+| 4 | `mode_change` 目标记忆 vs `mode_change_number` / `mode_change_common_symbol` 显式目标：记忆存 `SettingsPreferences`（跨会话），显式命令切换时同步改写记忆；`KeyboardView.kt` `modeChangeTarget` remember 状态；命令闭集在 `KeyboardGestureRouting.kt` | 手势 command | `KeyboardView.kt:916-950`、`KeyboardGestureRouting.kt` | 交互 | 已确认 |
+| 5 | `earth` 文案 `@language`（基座 tap.label 字面量 `@language`，`toggle_ascii`；长按 `show_ime_picker`；部分段 `bubble: false`） | keys.earth.tap.label | `fixtures/xime/base/xime.yaml`（qwerty/qwerty_en 等段）+ `KeyboardLayout.kt` EarthCell | 渲染 | 已确认 |
 | 6 | Kaml / YAML 1.2 core schema：`y`/`n` 保持字符串 | 全局 | Kaml 解析 | 解析 | 已确认 |
-| 7 | `keyboard.background` 源码内部类名 `KeyboardGlassConfig`，注释写 `keyboard.glass`，实际解析 `keyboard.background` | `keyboard.background.*` | TODO | 解析 | 已确认 |
+| 7 | `keyboard.background` 源码内部类名 `KeyboardGlassConfig`（注释写 `keyboard.glass`，实际解析 `keyboard.background`） | `keyboard.background.*` | `KeysConfigHelper.kt:149`（KeyboardGlassConfig）+ `ui/theme/KeyboardGlass.kt`/`KeyboardBackground.kt` | 解析 | 已确认 |
 | 8 | `schemas` 并集追加而非整段替换（易误归入列表替换） | `keyboard.<s>.schemas`、`correction.schemas`、`fuzzy_pinyin.schemas` | TODO（KeysConfigHelper） | 合并 | 已确认 |
 | 9 | `long_press` 新版 `{display?, values}`，`display` 仅支持 `bubble`（写 key/both 按 bubble 处理并告警），但源码兼容直写单动作字段 | 手势槽 | TODO（KeysConfigHelper/KeyBinding） | 解析/合并 | 已确认 |
 | 10 | `double_tap` 仅 `shift` 生效，其余键写了不生效 | `keys.<id>.double_tap` | TODO | 校验提示 | 已确认 |
 | 11 | 仅外观覆盖（style-only merge）：`corner_radius/background(_dark)/text_color(_dark)` 覆盖保留原点按/长按/滑动 | `keys.<id>.*` | TODO（合并逻辑） | 合并 | 已确认 |
 | 12 | 玻璃态（key alpha <100）阴影一律不画；暗色键帽透明度只压低不抬高 | `keyboard.key.alpha` | TODO | 渲染 | 已确认 |
-| 13 | `shadow.elevation` 默认值：文档 1 / xime.yaml 0.5 / 源码 1 —— 核对 | `keyboard.shadow.elevation` | TODO | 渲染 | 待核对 |
+| 13 | `shadow.elevation` 默认值：源码 `KeyboardShadowConfig.elevation = 1`（Int）但 xime.yaml 写 0.5；`shape_radius` 源码默认 8（xime.yaml 未写） | `keyboard.shadow.elevation` | `KeysConfigHelper.kt`（KeyboardShadowConfig / tiered 回退 1）+ `fixtures/xime/base/xime.yaml` | 渲染 | 已确认（三处不一致，以源码 1 为默认） |
 | 14 | t9 `layout.rows` 与 26 键 `layout.rows` 结构不同（三列 left/rows/right） | `keyboard.t9.layout` | TODO | 布局 | 已确认 |
 | 15 | 笔画键 id 为键面标签（`一丨丿丶乛* 分词 ， 英`），`分词`/`英` 随 locale 变化 | `keyboard.stroke.keys` | TODO | 布局/解析 | 已确认 |
 | 16 | 九键 `candidates` 宽 3 / `space` 宽 1.8 / `enter` 宽 2 为默认覆盖 | `keyboard.t9.keys.*` | TODO | 布局 | 已确认 |

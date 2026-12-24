@@ -46,44 +46,44 @@
 - [x] 创建 `docs/font-policy.md`（捆绑字体、字体覆盖、文本测量规则、回退链）
 - [x] 创建 `docs/parity-testing.md`（截图环境、对比指标、阈值与豁免）
 - [x] 创建 `docs/preview-pipeline.md`（实时预览更新管线、失效范围表、性能目标）
-- [ ] 创建 `docs/cli-spec.md`（命令树、JSON 输出信封/退出码、路径/ops 语法、自描述输出 schema、AI 工作流）
+- [x] 创建 `docs/cli-spec.md`（命令树、JSON 输出信封/退出码、路径/ops 语法、自描述输出 schema、AI 工作流；源自计划 §3.11，现状与缺口已记录）
 - [x] 初步盘点配置项覆盖差距（见 `docs/config-coverage.md`：actions 预设、section type、面板/T9/笔画/手写、颜色 Background、字体、PC-only 字段等）
 
 ### 0.2 Xime 配置与渲染调研
 
-- [ ] 盘点 `xime.yaml` 全部字段并映射到解析 / 合并 / 视觉 / 交互
+- [ ] 盘点 `xime.yaml` 全部字段并映射到解析 / 合并 / 视觉 / 交互（0.3 素材已备：基座差分 627 路径，`version-diffs.json`）
 - [ ] 整理 `KeysConfigHelper.kt` 全部配置数据结构与默认值
-- [ ] 整理 `KeyBinding.kt` 手势模型（tap / double_tap / long_press / 四向滑动 / 动作类型 / display）
+- [x] 整理 `KeyBinding.kt` 手势模型（tap / double_tap / long_press / 四向滑动 / 动作类型 / display）→ `docs/gesture-model.md`（数据结构/槽位默认/long_press 两写法/style-only 合并/功能键 id/告警全集，源码逐行核对）
 - [ ] 整理 `ui/keyboard/*` 布局几何规则（行 / 键宽 / 间距 / 圆角 / 横屏 / 平板 / 面板 / T9 / 笔画 / 手写）
 - [ ] 整理 `ui/theme/*` 配色派生规则（色值为 `0xAARRGGBB`、`_dark`、对比文字色、选中态、alpha/rim、背景）
 - [ ] 整理字体配置查找规则（`key_font` / `key_label_font` / `candidate_font` / `comment_font`）
 - [ ] 整理按键级外观（`keys.<id>.corner_radius/background/background_dark/text_color/text_color_dark`）与仅外观覆盖规则
 - [ ] 整理平板档规则（`*_tablet` 段、`smallestWidth ≥ 600dp`、内衬 / 圆角 / 间距）
 - [ ] 整理横屏规则（拆分行、阶梯缩进、紧凑字号、行距）
-- [ ] 整理怪癖清单：`common_symbols` vs `symbol` 键名、`style.font_size` 死字段、字号长度兜底、`mode_change` 目标记忆、`earth` 文案、`y`/`n` 解析等
+- [x] 整理怪癖清单：`common_symbols` vs `symbol` 键名、`style.font_size` 死字段、字号长度兜底、`mode_change` 目标记忆、`earth` 文案、`y`/`n` 解析等（`docs/config-quirks.md` #1–#20 全部补源码定位；`y`/`n` 解析核对：布尔字段走 `toBooleanStrictOrNull`，`y`/`n` 字符串保持字符串不转布尔，见 config-coverage #13）
 - [ ] 整理候选栏样式与配色字段
 - [ ] 填写 `docs/parity-matrix.md` 首批 P0/P1/P2 条目
 - [ ] 核对 `docs/config-coverage.md`：逐字段对照最新 `xime.yaml` / `KeysConfigHelper.kt` / `KeyBinding.kt` / `KeyActionRegistry.kt` / `GestureAction.kt`，补齐类型、默认值、版本、平台、源码定位并转入 `docs/config-spec.md`（含旧版 `keyboard-config.html` 迁移差异）
-- [ ] 整理完整动作/命令权威表（GestureAction 全集 + command 全集 + 未知动作/命令降级告警）
+- [x] 整理完整动作/命令权威表（GestureAction 全集 + command 全集 + 未知动作/命令降级告警）→ `docs/action-registry.md`（源码逐行核对：27 动作 + 9 命令闭集 + 域分类；config-coverage §0.11 与源码一致，`commit_literal_digit` 为内部动作）
 - [ ] 整理 `keyboard.actions` 预设与 `{ use }` 引用语义（含未知预设告警）
 - [ ] 整理 section `type` / 任意段名 / `schemas` 并集追加 / 多 T9 笔画变体规则
 - [ ] 整理面板 `number`(columns: left/rows/right + 键柱) 与 `common_symbols`(full) 的布局、功能键 id、宽高/圆角规则
 - [ ] 整理 `t9`（layout/keys/side_symbols/内置默认/外观限制）、`stroke`（标签 id/locale/side_symbols）、`handwriting`（键 id/外观）细节
 - [ ] 整理颜色方案全部字段：三种 Background（keyboard/key/candidate_bar）、selected 变体、`dynamic_color`、派生/对比色规则
 - [ ] 整理全局/字体/PC-only/非视觉字段：`keyboard.background`（含 `KeyboardGlassConfig` 怪癖）、`keyboard.key`（alpha/rim/覆盖）、`shadow.shape_radius`、`keyboard.fonts` 路径规则与 ChaiPUA 回退、`style` PC 字段与旧字体别名、`correction`/`fuzzy_pinyin`
-- [ ] 确认预览「编辑态 / 模拟态」交互定义并写入文档
+- [x] 确认预览「编辑态 / 模拟态」交互定义并写入文档（`docs/scene-ir.md` §6.1：Static/Select/Interactive 三模式 + 事件语义，源自计划 §3.8.0/§3.9）
 - [ ] 确认字体方案初稿（首版捆绑字体清单与许可）
 - [ ] 确认 Android 路线：不做 JNI/Compose 预览；制定 GPUI Android 嵌入宿主 spike 用例与门槛（见阶段 0.5）
 
 ### 0.3 版本与特性调研
 
-- [ ] 拉取 Xime git 标签、发布日期与提交历史
-- [ ] 对比各版本 `xime.yaml` 差异，整理新增 / 改名 / 删除 / 默认值变化字段
-- [ ] 结合关键 Kotlin/渲染代码变更，整理「版本 → 特性 → 配置路径 → 源码依据」候选表
-- [ ] 整理 `Xime-layouts` 各模板 `metadata.app_version` 锚点（如 gboard `>=3.5.0`）
-- [ ] 识别首批受支持版本与基座快照清单（最新 + 常用历史版本）
-- [ ] 完成 `docs/version-model.md` 的版本条目 / 特性条目 / 版本规则草案
-- [ ] 完成特性矩阵初稿（按类别分组，标注引入版本与预览状态）
+- [x] 拉取 Xime git 标签、发布日期与提交历史（稳定 tag 表见 `docs/research/03-version-feature-matrix.md` §1；上游 `~/StudioProjects/Xime` 本地镜像）
+- [x] 对比各版本 `xime.yaml` 差异，整理新增 / 改名 / 删除 / 默认值变化字段（v3.3.0 起机器产出 `docs/research/version-diffs.{md,json}`；早期归档 `02-version-anchors.md`；脚本 `scripts/research/version_diff.py`）
+- [x] 结合关键 Kotlin/渲染代码变更，整理「版本 → 特性 → 配置路径 → 源码依据」候选表（`03-version-feature-matrix.md` §3；提交用 `git tag --contains` 核验首次进入稳定 tag）
+- [x] 整理 `Xime-layouts` 各模板 `metadata.app_version` 锚点（如 gboard `>=3.5.0`；全 15 模板见 `03-version-feature-matrix.md` §4）
+- [x] 识别首批受支持版本与基座快照清单（v3.3.0~v3.7.2 + 历史关键版本；`03-version-feature-matrix.md` §5；历史基座快照待阶段 0.4 补齐）
+- [ ] 完成 `docs/version-model.md` 的版本条目 / 特性条目 / 版本规则草案（§2 锚点表已更新，目录落库待 1.2）
+- [ ] 完成特性矩阵初稿（按类别分组，标注引入版本与预览状态；素材就绪，待转 `catalog/features.toml`）
 
 ### 0.4 Fixtures 与参考素材
 
@@ -92,10 +92,10 @@
 - [x] 收集 Xime `docs/config_examples` 全部样例
 - [x] 收集 `Xime-layouts` 全部 15 个模板配置与资源（含 piano `sounds/`、templates `themes/` 等）
 - [x] 记录 `Xime-layouts` 来源 commit、GPL-3.0 许可与归属
-- [ ] 核对第三方资源（如 piano 音效）许可
+- [x] 核对第三方资源（如 piano 音效）许可（结论：piano `sounds/piano/` 33 个 OGG 与模板同仓库同提交新增（2e7b31cb，作者 kingzcheung），非独立第三方素材，随仓库 GPL-3.0 分发、无独立声明；实测 Ogg Vorbis 单声道 22050Hz、总 ~264KB；已记入 `fixtures/xime-layouts/SOURCE.json` `source.piano_sounds_check`。模板 images/ 预览截图同理为本仓库产物）
 - [ ] 建立固定 AVD / 设备截图配置文档（分辨率 1080×2412 / density、平板、横屏、locale、关闭动画）
 - [ ] 按模板 × 页面 × 明暗采集 Xime 真机 / 模拟器参考截图
-- [ ] 建立 `docs/device-push.md` 调研记录（WirelessImportHelper 端点、libximep2p 现状）
+- [x] 建立 `docs/device-push.md` 调研记录（WirelessImportHelper 端点、libximep2p 现状；端点/模式/后缀白名单/P2P topic 扩展点已核对写入）
 
 ### 0.5 阶段 0 验收
 

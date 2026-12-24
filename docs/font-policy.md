@@ -15,12 +15,13 @@
 
 ## 2. 路径规则（Xime 行为）
 
-- `/` 开头 → 相对应用数据根目录
-- `rime/` 前缀 → 相对数据根目录
-- 含 `/` → 相对 `rime/`
-- 仅文件名 → 相对 `rime/`
+源码定位：`ui/keyboard/Fonts.kt`（AppFonts，头部注释即规则）。
+
+- `/` 开头（绝对路径）→ 从根目录找起（如 `/fonts/myfont.ttf`）
+- 含 `/` 但不以 `/` 开头 → 相对 `rime/` 目录（如 `fonts/myfont.ttf`）
+- 仅文件名 → 相对 `rime/` 目录查找（如 `myfont.ttf`）
 - 扩展名：`.ttf` / `.otf` / `.woff` / `.woff2`（导入到 `rime/fonts/`）
-- 加载失败 → 回退默认字体
+- 加载失败 → 回退默认字体；键标签 CJK 扩展区字根回退内置 `ChaiPUA-0.2.7-snow.ttf`（assets 内）
 
 ## 3. 本项目策略
 

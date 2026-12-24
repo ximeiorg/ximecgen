@@ -6,12 +6,33 @@
     "commit": "2e7b31cb4297c9acf1fd43ceba28af4d795341c6",
     "commit_date": "2026-12-23T22:31:00+08:00",
     "license": "GPL-3.0",
-    "license_file": "LICENSE"
+    "license_file": "LICENSE",
+    "piano_sounds_check": {
+      "checked_at": "2026-12-24",
+      "files": 33,
+      "total_size": "~264KB（单文件 5–6KB）",
+      "format": "Ogg Vorbis 单声道 22050 Hz（`file` 实测）",
+      "origin": "与模板同仓库同提交新增（2e7b31cb 2026-12-23，作者 kingzcheung），非独立第三方素材库",
+      "license": "随仓库 GPL-3.0 分发，无独立许可声明；导入 Xime 解压到 rime/sounds/piano/（piano 模板注释：单文件 ≤256KB、≤2 秒、最多 48 个、总计 ≤2MB）",
+      "xime_limits": "见 piano/xime.custom.yaml 头注；Xime 侧按键 sound 字段解析在 KeysConfigHelper.kt（\"sound\" -> ...）"
+    }
   },
   "templates": [
-    "adcd", "colorful", "comma_period", "fcitx5", "flypy", "gboard",
-    "liquidglass", "liquidglass-round", "msdouble", "no_bubble",
-    "number_rows", "piano", "sougou", "wetype", "wubi_compact"
+    "adcd",
+    "colorful",
+    "comma_period",
+    "fcitx5",
+    "flypy",
+    "gboard",
+    "liquidglass",
+    "liquidglass-round",
+    "msdouble",
+    "no_bubble",
+    "number_rows",
+    "piano",
+    "sougou",
+    "wetype",
+    "wubi_compact"
   ],
   "layout": "每个模板目录含 xime.custom.yaml + 可选 images/（预览素材，不进布局包）+ sounds/（piano）+ themes/ 等资源",
   "synced_at": "2026-12-24",
