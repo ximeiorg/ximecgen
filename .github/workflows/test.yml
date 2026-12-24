@@ -7,15 +7,21 @@ on:
 
 jobs:
   rust:
-    name: Rust core
+    name: Rust workspace
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: crates/xime-config-core
-      - run: cargo test -p xime-config-core
+          workspaces: .
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo test --workspace
+      - name: WASM target check (config-core 绑定保持编译)
+        run: cargo check -p xime-config-core --target wasm32-unknown-unknown
 
   android-unit:
     name: Android JVM unit tests
@@ -59,7 +65,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          workspaces: crates/xime-config-core
+          workspaces: .
       - name: Install deps
         working-directory: web
         run: npm ci

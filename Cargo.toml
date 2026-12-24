@@ -1,6 +1,17 @@
 [workspace]
 resolver = "2"
-members = ["crates/xime-config-core"]
+members = [
+  "crates/xime-config-core",
+  "crates/xime-versions",
+  "crates/xime-keyboard-core",
+  "crates/xime-keyboard-render",
+  "crates/xime-keyboard-gpui",
+  "crates/xime-layouts",
+  "crates/xime-device-link",
+  "tools/ximecgen-cli",
+]
+
+# apps/desktop 在阶段 4 加入（gpui-kit 依赖较重，暂不占 workspace）
 
 [profile.release]
 lto = true
@@ -20,3 +31,17 @@ serde-saphyr = "1.2"
 thiserror = "2"
 wasm-bindgen = "0.2"
 js-sys = "0.3"
+blake3 = "1"
+clap = { version = "4", features = ["derive"] }
+image = { version = "0.25", default-features = false, features = ["png"] }
+tiny-skia = "0.11"
+toml = "0.8"
+
+# 内部 crate
+xime-config-core = { path = "crates/xime-config-core" }
+xime-versions = { path = "crates/xime-versions" }
+xime-keyboard-core = { path = "crates/xime-keyboard-core" }
+
+[workspace.lints.cargo]
+# 阶段 1/2/3 逐步接入的占位依赖（如 keyboard-core 暂持有 config-core/versions）先不报警
+unused_dependencies = "allow"

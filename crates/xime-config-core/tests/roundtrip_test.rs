@@ -4,7 +4,9 @@ use std::path::Path;
 use xime_config_core::{ops, parser, validator};
 
 fn samples_dir() -> &'static Path {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/samples").leak()
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/samples")
+        .leak()
 }
 
 fn load_sample(name: &str) -> String {
@@ -36,16 +38,16 @@ fn default_yaml_key_fields_are_understood() {
         Some(0x60FF_FFFF)
     );
     // 浮点字段
-    assert_eq!(
-        config["keyboard"]["key"]["spacing_y"].as_f64(),
-        Some(4.25)
-    );
+    assert_eq!(config["keyboard"]["key"]["spacing_y"].as_f64(), Some(4.25));
     assert_eq!(
         config["keyboard"]["shadow"]["elevation"].as_f64(),
         Some(0.5)
     );
     // 行内 flow mapping 手势
-    assert_eq!(config["keyboard"]["qwerty"]["keys"]["q"]["swipe_up"], Value::String("1".into()));
+    assert_eq!(
+        config["keyboard"]["qwerty"]["keys"]["q"]["swipe_up"],
+        Value::String("1".into())
+    );
     assert_eq!(
         config["keyboard"]["qwerty"]["keys"]["earth"]["tap"]["action"],
         Value::String("toggle_ascii".into())
@@ -75,9 +77,18 @@ keyboard:
     let original: Value = parser::yaml_to_value(yaml).unwrap();
     let yaml_out = parser::value_to_yaml(&original).unwrap();
     let reparsed: Value = parser::yaml_to_value(&yaml_out).unwrap();
-    assert_eq!(reparsed["metadata"]["a_future_field"], Value::String("未来版本新增的字段".into()));
-    assert_eq!(reparsed["style"]["color_scheme"]["another_new_thing"], Value::Number(42.into()));
-    assert_eq!(reparsed["keyboard"]["some_new_section"]["nested"], serde_json::json!([1, 2, 3]));
+    assert_eq!(
+        reparsed["metadata"]["a_future_field"],
+        Value::String("未来版本新增的字段".into())
+    );
+    assert_eq!(
+        reparsed["style"]["color_scheme"]["another_new_thing"],
+        Value::Number(42.into())
+    );
+    assert_eq!(
+        reparsed["keyboard"]["some_new_section"]["nested"],
+        serde_json::json!([1, 2, 3])
+    );
 }
 
 #[test]
@@ -97,14 +108,21 @@ fn ops_edit_gesture_end_to_end() {
     let yaml_out = parser::value_to_yaml(&config).unwrap();
     let reparsed: Value = parser::yaml_to_value(&yaml_out).unwrap();
 
-    assert_eq!(reparsed["keyboard"]["qwerty"]["keys"]["a"]["swipe_up"]["label"], Value::String("～".into()));
+    assert_eq!(
+        reparsed["keyboard"]["qwerty"]["keys"]["a"]["swipe_up"]["label"],
+        Value::String("～".into())
+    );
     assert_eq!(
         reparsed["color_schemes"]["lavender_purple"]["primary_color"].as_u64(),
         Some(15132390)
     );
-    let symbols = reparsed["keyboard"]["t9"]["side_symbols"].as_array().unwrap();
+    let symbols = reparsed["keyboard"]["t9"]["side_symbols"]
+        .as_array()
+        .unwrap();
     assert_eq!(symbols.last().unwrap(), &Value::String("、".into()));
-    assert!(reparsed["keyboard"]["qwerty"]["keys"]["z"].get("swipe_down").is_none());
+    assert!(reparsed["keyboard"]["qwerty"]["keys"]["z"]
+        .get("swipe_down")
+        .is_none());
 }
 
 #[test]
@@ -122,7 +140,10 @@ fn ops_color_scheme_crud() {
     ops::apply_ops(&mut config, &ops::parse_ops(&ops_json).unwrap()).unwrap();
 
     assert!(config["color_schemes"].get("ocean_blue").is_none());
-    assert_eq!(config["color_schemes"]["my_scheme"]["name"], Value::String("海洋蔚蓝".into()));
+    assert_eq!(
+        config["color_schemes"]["my_scheme"]["name"],
+        Value::String("海洋蔚蓝".into())
+    );
 
     let result = validator::validate(&config);
     assert!(result.valid, "增删方案后应仍然合法: {:?}", result.errors);
@@ -133,7 +154,11 @@ fn validate_default_yaml_has_no_errors() {
     let config: Value = parser::yaml_to_value(&load_sample("xime.default.yaml")).unwrap();
     let result = validator::validate(&config);
     assert!(result.valid, "默认配置不应有错误: {:?}", result.errors);
-    assert!(result.warnings.is_empty(), "默认配置不应有警告: {:?}", result.warnings);
+    assert!(
+        result.warnings.is_empty(),
+        "默认配置不应有警告: {:?}",
+        result.warnings
+    );
 }
 
 #[test]
@@ -171,7 +196,11 @@ fn validate_xime30_features() {
     });
     let result = validator::validate(&config);
     assert!(result.valid, "3.0 特性不应报错: {:?}", result.errors);
-    let real: Vec<_> = result.warnings.iter().filter(|w| !w.contains("color_schemes")).collect();
+    let real: Vec<_> = result
+        .warnings
+        .iter()
+        .filter(|w| !w.contains("color_schemes"))
+        .collect();
     assert!(real.is_empty(), "3.0 内置键/命令不应告警: {:?}", real);
 
     // 旧版遗留字段（when_composing）与非法 width 应有告警/错误
@@ -227,22 +256,33 @@ fn validate_catches_schema_violations() {
         "keyboard/qwerty/button_layout",
         "keyboard/qwerty/keys/a/long_press/display",
     ] {
-        assert!(paths.contains(&expected), "缺少预期错误 {}，实际: {:?}", expected, paths);
+        assert!(
+            paths.contains(&expected),
+            "缺少预期错误 {}，实际: {:?}",
+            expected,
+            paths
+        );
     }
 
     // dynamic_color: true 的方案跳过静态颜色检查
     assert!(!paths.iter().any(|p| p.contains("color_schemes/dyn")));
     // 未知动作按 Xime 的行为（只显示不执行）降级为警告
-    assert!(result.warnings.iter().any(|w| w.contains("fly_to_moon") && w.contains("只显示不执行")));
+    assert!(result
+        .warnings
+        .iter()
+        .any(|w| w.contains("fly_to_moon") && w.contains("只显示不执行")));
     // URL 末尾斜杠是警告；行内未定义的键走内置默认，是正常用法不告警
-    assert!(!result.warnings.iter().any(|w| w.contains("未在 keys 中定义")));
+    assert!(!result
+        .warnings
+        .iter()
+        .any(|w| w.contains("未在 keys 中定义")));
     assert!(result.warnings.iter().any(|w| w.contains("末尾建议带 /")));
     // ARGB 颜色（带 alpha）不应被判为非法
-    let mut ok_config = serde_json::json!({
+    let ok_config = serde_json::json!({
         "metadata": {"app_name": "Xime"},
         "keyboard": {"colors": {"key_bg_color_dark": 0x60FF_FFFFu64}, "qwerty": {"keys": {}}}
     });
-    let ok = validator::validate(&mut ok_config);
+    let ok = validator::validate(&ok_config);
     assert!(ok.valid, "ARGB 颜色应合法: {:?}", ok.errors);
 }
 
@@ -260,12 +300,16 @@ fn all_vendored_samples_roundtrip() {
 
     for name in names {
         let yaml = load_sample(&name);
-        let original: Value = parser::yaml_to_value(&yaml)
-            .unwrap_or_else(|e| panic!("{}: 解析失败: {}", name, e));
+        let original: Value =
+            parser::yaml_to_value(&yaml).unwrap_or_else(|e| panic!("{}: 解析失败: {}", name, e));
         let yaml_out = parser::value_to_yaml(&original)
             .unwrap_or_else(|e| panic!("{}: 序列化失败: {}", name, e));
-        let reparsed: Value = parser::yaml_to_value(&yaml_out)
-            .unwrap_or_else(|e| panic!("{}: 回读失败: {}\n--- 生成的 YAML ---\n{}", name, e, yaml_out));
+        let reparsed: Value = parser::yaml_to_value(&yaml_out).unwrap_or_else(|e| {
+            panic!(
+                "{}: 回读失败: {}\n--- 生成的 YAML ---\n{}",
+                name, e, yaml_out
+            )
+        });
         assert_eq!(original, reparsed, "{}: 往返语义不等价", name);
 
         let result = validator::validate(&reparsed);
@@ -287,7 +331,11 @@ fn validate_xime30_presets_and_label_array() {
         }
     });
     let r = validator::validate(&config);
-    let real: Vec<_> = r.warnings.iter().filter(|w| !w.contains("color_schemes")).collect();
+    let real: Vec<_> = r
+        .warnings
+        .iter()
+        .filter(|w| !w.contains("color_schemes"))
+        .collect();
     assert!(r.valid, "label 数组/use/repeat 不应报错: {:?}", r.errors);
     assert!(real.is_empty(), "合法写法不应告警: {:?}", real);
 
@@ -297,7 +345,10 @@ fn validate_xime30_presets_and_label_array() {
         "keyboard": {"qwerty": {"keys": {"q": {"tap": {"use": "ghost"}}}}}
     });
     let rb = validator::validate(&bad);
-    assert!(rb.warnings.iter().any(|w| w.contains("未知动作预设") && w.contains("ghost")));
+    assert!(rb
+        .warnings
+        .iter()
+        .any(|w| w.contains("未知动作预设") && w.contains("ghost")));
 
     // repeat 非布尔 → 错误
     let bad2: Value = serde_json::json!({
@@ -311,21 +362,40 @@ fn validate_xime30_presets_and_label_array() {
 #[test]
 fn field_descriptors_cover_sections() {
     let descriptors = parser::get_field_descriptors();
-    let sections: std::collections::HashSet<_> = descriptors.iter().map(|d| d.section.as_str()).collect();
-    for expected in ["metadata", "style", "keyboard_colors", "keyboard_key", "keyboard_shadow", "keyboard_fonts", "keyboard_layout", "color_scheme"] {
+    let sections: std::collections::HashSet<_> =
+        descriptors.iter().map(|d| d.section.as_str()).collect();
+    for expected in [
+        "metadata",
+        "style",
+        "keyboard_colors",
+        "keyboard_key",
+        "keyboard_shadow",
+        "keyboard_fonts",
+        "keyboard_layout",
+        "color_scheme",
+    ] {
         assert!(sections.contains(&expected), "描述符缺少分区 {}", expected);
     }
     // 配色方案字段使用 {id} 占位
-    assert!(descriptors.iter().any(|d| d.path == "/color_schemes/{id}/primary_color"));
+    assert!(descriptors
+        .iter()
+        .any(|d| d.path == "/color_schemes/{id}/primary_color"));
 }
 
 #[test]
 fn bundled_default_yaml_valid() {
     // Android"新建配置"内置模板随仓库更新，必须始终通过解析与校验
-    let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../../app/src/main/assets/default_xime.yaml");
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../app/src/main/assets/default_xime.yaml"
+    );
     let yaml = std::fs::read_to_string(path).unwrap();
     let v = parser::yaml_to_value(&yaml).unwrap();
     let r = validator::validate(&v);
     assert!(r.valid, "内置默认模板不应有错误: {:?}", r.errors);
-    assert!(r.warnings.is_empty(), "内置默认模板不应有警告: {:?}", r.warnings);
+    assert!(
+        r.warnings.is_empty(),
+        "内置默认模板不应有警告: {:?}",
+        r.warnings
+    );
 }

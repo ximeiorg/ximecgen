@@ -1,0 +1,13 @@
+[package]
+name = "xime-keyboard-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "共享渲染器：KeyboardScene → RGBA 位图（tiny-skia 纯 Rust 光栅化，计划 §3.2.4）"
+
+[dependencies]
+xime-keyboard-core.workspace = true
+tiny-skia.workspace = true
+image.workspace = true
+[lints]
+workspace = true

@@ -1,0 +1,12 @@
+[package]
+name = "ximecgen-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Xime 配置开发 CLI：校验、导出、字段表、黄金场景/快照（阶段 2/3 扩展）"
+
+[dependencies]
+xime-config-core.workspace = true
+clap.workspace = true
+[lints]
+workspace = true

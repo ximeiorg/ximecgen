@@ -1,0 +1,14 @@
+[package]
+name = "xime-keyboard-gpui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "可复用 GPUI 组件 KeyboardPreview：封装 xime-keyboard-core/render（阶段 4）"
+
+# 阶段 4 再加依赖：
+# gpui-kit = "1.1.0"
+# xime-keyboard-core / xime-keyboard-render
+
+[dependencies]
+[lints]
+workspace = true

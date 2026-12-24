@@ -8,11 +8,7 @@ use crate::{ops, parser, validator};
 
 /// 输入一个 Java 字符串、输出一个 Java 字符串的通用包装：
 /// 在 with_env 内完成读取→处理→new_string，JNI 异常由 ThrowRuntimeExAndDefault 兜底。
-fn map_java_string<'local, F>(
-    env: &mut EnvUnowned<'local>,
-    input: JString<'local>,
-    f: F,
-) -> jstring
+fn map_java_string<'local, F>(env: &mut EnvUnowned<'local>, input: JString<'local>, f: F) -> jstring
 where
     F: FnOnce(&str) -> String,
 {
@@ -59,22 +55,30 @@ pub extern "system" fn Java_com_kingzcheung_ximecgen_bridge_ConfigBridge_nativeV
     _class: JClass<'local>,
     json_str: JString<'local>,
 ) -> jstring {
-    map_java_string(&mut env, json_str, |json| match parser::json_to_value(json) {
-        Ok(value) => ApiResult::ok(serde_json::to_value(validator::validate(&value)).unwrap_or_default())
-            .to_json(),
-        Err(e) => ApiResult::err(e.to_string()).to_json(),
+    map_java_string(&mut env, json_str, |json| {
+        match parser::json_to_value(json) {
+            Ok(value) => {
+                ApiResult::ok(serde_json::to_value(validator::validate(&value)).unwrap_or_default())
+                    .to_json()
+            }
+            Err(e) => ApiResult::err(e.to_string()).to_json(),
+        }
     })
 }
 
 /// 字段描述符列表（驱动通用表单渲染）。
 #[no_mangle]
-pub extern "system" fn Java_com_kingzcheung_ximecgen_bridge_ConfigBridge_nativeGetFieldDescriptors<'local>(
+pub extern "system" fn Java_com_kingzcheung_ximecgen_bridge_ConfigBridge_nativeGetFieldDescriptors<
+    'local,
+>(
     mut env: EnvUnowned<'local>,
     _class: JClass<'local>,
 ) -> jstring {
     env.with_env(|e| -> JniResult<jstring> {
-        let json = ApiResult::ok(serde_json::to_value(parser::get_field_descriptors()).unwrap_or_default())
-            .to_json();
+        let json = ApiResult::ok(
+            serde_json::to_value(parser::get_field_descriptors()).unwrap_or_default(),
+        )
+        .to_json();
         Ok(e.new_string(json)?.into_raw())
     })
     .resolve::<ThrowRuntimeExAndDefault>()
