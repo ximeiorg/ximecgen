@@ -1,0 +1,1634 @@
+//! 工作台根视图（三栏布局；计划 §3.10.1）。
+//!
+//! 4.1b：可拖宽/可折叠三栏（gpui-base `h_resizable`，宽度随窗口 keyed state 记忆）。
+//! macOS 外壳：`TitleBar`（原生交通灯 + 文档标题 + 版本 Select + 侧栏开关）+
+//! 原生菜单栏（`menu.rs`：文件/视图动作）+ 左右栏 sidebar 底色 + Segmented 页签 +
+//! 舞台工具条（模拟态切换）。模板卡片点击套用内置模板 custom。
+
+use std::path::PathBuf;
+
+use gpui_kit::base::{h_resizable, resizable_panel, IndexPath, StyledExt};
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState};
+use gpui_kit::component::scroll::ScrollableElement;
+use gpui_kit::component::select::{Select, SelectEvent, SelectState};
+use gpui_kit::component::tab::{Tab, TabBar};
+use gpui_kit::component::theme::{Theme, ThemeColor, ThemeMode};
+use gpui_kit::component::{Icon, IconName, Sizable, TitleBar};
+use gpui_kit::{
+    container_query, div, prelude::FluentBuilder, px, rems, Action, App, AppContext, Context, Div,
+    Entity, Focusable, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    PathPromptOptions, Render, SharedString, Styled, Window,
+};
+mod assets;
+mod dialogs;
+mod export;
+mod formui;
+mod inspector;
+mod layout;
+mod left;
+mod matrix;
+mod palette;
+mod project;
+mod stage;
+mod start;
+
+use std::collections::HashMap;
+
+use serde_json::Value;
+use xime_config_core::model::{FieldDescriptor, FieldType};
+use xime_config_core::{compat, ops, parser, validator};
+use xime_versions::pattern_matches;
+
+use crate::form;
+use xime_keyboard_core::{DarkMode, DeviceProfile, PreviewMode};
+use xime_keyboard_gpui::{
+    device_dims, KeyboardPreview, PreviewEvent, PreviewFit, PreviewImage, PreviewProps, PreviewZoom,
+};
+use xime_layouts::builtin::builtin_library;
+use xime_versions::catalog::Catalog;
+
+use crate::menu::{
+    AppAbout, AppQuit, EditRedo, EditUndo, FileExportXly, FileExportYaml, FileImport,
+    FileNewProject, FileOpenProject, FileSave, FileSaveAs, FileTemplates, HelpShortcuts,
+    PaletteDown, PaletteEnter, PaletteEscape, PaletteUp, Settings, ViewInteractive, ViewMatrix,
+    ViewPalette, ViewPreviewWindow, ViewSelect, ViewStatic,
+};
+use crate::state::{
+    load_project, recent_load, recent_record, recent_remove, recovery_load, recovery_remove,
+    recovery_write, save_project, settings_load, settings_save, AppSettings, ConfigIssue,
+    InspectorTab, LeftTab, OpenProject, ProjectMeta, RecentEntry, TemplateCard, ValidationSummary,
+};
+use xime_versions::catalog::{Feature, FeatureCategory, XimeVersion};
+use xime_versions::compare_versions;
+
+/// 表单色块预览：0xRRGGBB[AA] / #RRGGBB → 0xRRGGBB（解析失败 None）。
+fn parse_color_hex(s: &str) -> Option<u32> {
+    let hex = s
+        .trim()
+        .strip_prefix("0x")
+        .or_else(|| s.trim().strip_prefix("0X"))
+        .unwrap_or(s.trim());
+    let hex = hex.strip_prefix('#').unwrap_or(hex);
+    if hex.len() != 6 && hex.len() != 8 {
+        return None;
+    }
+    let n = u32::from_str_radix(hex, 16).ok()?;
+    Some(if hex.len() == 8 { n & 0xFF_FF_FF } else { n })
+}
+
+/// 撤销栈上限（custom 文本快照）。编辑器改动接入后用（模板套用改走建工程）。
+#[allow(dead_code)]
+const UNDO_MAX: usize = 50;
+
+/// 未保存确认（切工程/新建/退出共用；`PendingAction` 存在时渲染确认卡片）。
+#[derive(Debug, Clone)]
+enum PendingAction {
+    /// 打开另一个工程目录。
+    OpenDir(PathBuf),
+    /// 在此目录新建工程。
+    NewDir(PathBuf),
+    /// 拖放导入文件（脏时确认）。
+    DropImport(PathBuf),
+    /// 套用模板（脏时确认；带资源模板确认后还要选目录）。
+    Template(String),
+    /// 删除当前工程目录（必确认，不论脏否）。
+    DeleteProject(PathBuf),
+    /// 退出（菜单 ⌘Q / 交通灯关闭拦截）。
+    Quit,
+}
+
+/// 新建工程默认 custom（原 Android 内置模板，随仓库 fixtures 保留）。
+const DEFAULT_CUSTOM_YAML: &str = include_str!("../../../fixtures/xime/default_custom.yaml");
+
+/// 预览字体文件：工程根 `assets/fonts`（与 CLI `preview render` 同规则）；
+/// 工程无字体/无工程回退仓库根 `assets/fonts`（dev 运行；打包字体随 4.4 资源批次）。
+fn preview_fonts(project_dir: Option<&std::path::Path>) -> Vec<PathBuf> {
+    let repo_root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts"));
+    let roots: Vec<std::path::PathBuf> = match project_dir {
+        // 工程字体优先；空集回退仓库（否则 FontStore 全空 → 文本落空）
+        Some(dir) => {
+            let project = dir.join("assets/fonts");
+            let found = scan_fonts(&project);
+            if found.is_empty() {
+                vec![repo_root]
+            } else {
+                vec![project]
+            }
+        }
+        None => vec![repo_root],
+    };
+    let mut out = Vec::new();
+    for root in roots {
+        out.extend(scan_fonts(&root));
+    }
+    out
+}
+
+fn scan_fonts(root: &std::path::Path) -> Vec<PathBuf> {
+    let mut out = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(root) {
+        for e in entries.flatten() {
+            let p = e.path();
+            let ext = p.extension().and_then(|e| e.to_str()).unwrap_or("");
+            if matches!(ext, "ttf" | "otf" | "ttc") {
+                out.push(p);
+            }
+        }
+    }
+    out
+}
+
+/// 工程白名单资源收集（`sounds/ themes/ fonts/` 递归；相对路径 → 字节，导出 xly 用）。
+fn project_assets(root: &std::path::Path) -> Vec<(String, Vec<u8>)> {
+    let mut out = Vec::new();
+    for sub in ["sounds", "themes", "fonts"] {
+        collect_asset_dir(&root.join(sub), root, &mut out);
+    }
+    out.sort_by(|a, b| a.0.cmp(&b.0));
+    out
+}
+
+fn collect_asset_dir(
+    base: &std::path::Path,
+    root: &std::path::Path,
+    out: &mut Vec<(String, Vec<u8>)>,
+) {
+    let Ok(entries) = std::fs::read_dir(base) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            collect_asset_dir(&p, root, out);
+        } else if let (Ok(rel), Ok(data)) = (p.strip_prefix(root), std::fs::read(&p)) {
+            out.push((rel.to_string_lossy().to_string(), data));
+        }
+    }
+}
+
+/// 目标版本 Select 的「跟随最新」标签。
+const LATEST_LABEL: &str = "最新";
+
+/// 顶层界面：启动屏（模板库 + 最近工程）/ 工作台。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum Screen {
+    #[default]
+    Start,
+    Workbench,
+}
+
+/// 模板预览图：内嵌快照字节 → 解码 → **裁底部键区**（整屏截图上部是状态栏，
+/// 键盘在下半；竖屏按卡片纵横比裁底，方形图原样）→ `RenderImage` 纹理。
+fn template_preview_image(rel: Option<&str>) -> Option<std::sync::Arc<gpui_kit::RenderImage>> {
+    const CARD_RATIO: f32 = 140.0 / 252.0; // 卡片缩略高/宽
+    let rel = rel?;
+    let bytes = builtin_library().file_bytes(rel)?;
+    let img = image::load_from_memory(bytes).ok()?.to_rgba8();
+    let (w, h) = (img.width(), img.height());
+    if w == 0 || h == 0 {
+        return None;
+    }
+    let ratio = h as f32 / w as f32;
+    let (x, y, cw, ch) = if ratio > CARD_RATIO * 1.15 {
+        // 竖屏整屏截图：底部键区裁到卡片纵横比
+        let ch = (w as f32 * CARD_RATIO).round() as u32;
+        (0, h.saturating_sub(ch), w, ch)
+    } else {
+        (0, 0, w, h)
+    };
+    let cropped = image::DynamicImage::ImageRgba8(img).crop(x, y, cw, ch);
+    let frame = image::Frame::new(cropped.to_rgba8());
+    Some(std::sync::Arc::new(gpui_kit::RenderImage::new(vec![frame])))
+}
+
+/// 模板卡片缩略图（预裁键区纹理；无图 → id 占位）。
+fn template_thumb(colors: &ThemeColor, t: &TemplateCard) -> Div {
+    match &t.preview {
+        Some(p) => div()
+            .h(px(140.))
+            .w_full()
+            .overflow_hidden()
+            .bg(colors.sidebar)
+            .flex()
+            .items_end()
+            .justify_center()
+            .child(PreviewImage::new(
+                format!("thumb-{}", t.id),
+                p.clone(),
+                px(252.),
+                px(140.),
+            )),
+        None => div()
+            .h(px(140.))
+            .w_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(colors.sidebar)
+            .child(
+                div()
+                    .text_sm()
+                    .text_color(colors.muted_foreground)
+                    .child(t.id.clone()),
+            ),
+    }
+}
+
+/// 设置对话框 UI 字表（显示名 → 字族；系统默认 = `.SystemUIFont`）。
+const UI_FONTS: [(&str, &str); 6] = [
+    ("系统默认", ".SystemUIFont"),
+    ("苹方 PingFang", "PingFang SC"),
+    ("冬青黑体 Hiragino", "Hiragino Sans GB"),
+    ("黑体 Heiti", "Heiti SC"),
+    ("宋体 Songti", "Songti SC"),
+    ("圆体 Yuanti", "Yuanti SC"),
+];
+
+/// 独立预览窗口根视图（复用 KeyboardPreview；props 随工作台 sync_preview 同步）。
+struct PreviewWindowRoot {
+    preview: Entity<KeyboardPreview>,
+}
+
+impl PreviewWindowRoot {
+    fn new(props: PreviewProps, cx: &mut Context<Self>) -> Self {
+        Self {
+            preview: cx.new(|_| KeyboardPreview::new(props)),
+        }
+    }
+}
+
+impl Render for PreviewWindowRoot {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .size_full()
+            .overflow_hidden()
+            .child(self.preview.clone())
+    }
+}
+
+/// 设置项 pick：外观。
+fn pick_appearance(i: usize, s: &mut AppSettings) {
+    s.appearance = ["light", "dark", "system"][i].to_string();
+}
+
+/// 设置项 pick：基础字号。
+fn pick_font_size(i: usize, s: &mut AppSettings) {
+    s.font_size = [13u32, 14, 16, 18][i];
+}
+
+/// 设置项 pick：等宽字号。
+fn pick_mono_font_size(i: usize, s: &mut AppSettings) {
+    s.mono_font_size = [11u32, 12, 13, 14][i];
+}
+
+/// 递归复制目录树（跳过 `.DS_Store`；目标须已建好或为空）。
+fn copy_dir_tree(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for e in std::fs::read_dir(src)? {
+        let e = e?;
+        if e.file_name() == ".DS_Store" {
+            continue;
+        }
+        let to = dst.join(e.file_name());
+        if e.path().is_dir() {
+            copy_dir_tree(&e.path(), &to)?;
+        } else {
+            std::fs::copy(e.path(), &to)?;
+        }
+    }
+    Ok(())
+}
+
+/// 配置键盘 section：`keyboard` 下带 `keys` 的段（可切换的键盘页）。
+fn sections_of(value: &serde_json::Value) -> Vec<String> {
+    value
+        .get("keyboard")
+        .and_then(|k| k.as_object())
+        .map(|obj| {
+            obj.iter()
+                .filter(|(_, v)| v.get("keys").is_some())
+                .map(|(k, _)| k.clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// 配色方案选项：config `color_schemes` 键（舞台方案试看）。
+fn color_schemes_of(value: &serde_json::Value) -> Vec<String> {
+    value
+        .get("color_schemes")
+        .and_then(|c| c.as_object())
+        .map(|o| o.keys().cloned().collect())
+        .unwrap_or_default()
+}
+
+/// 设备档显示名（状态栏/工具条）。
+fn device_label(d: DeviceProfile) -> &'static str {
+    match d {
+        DeviceProfile::PhonePortrait => "手机竖屏",
+        DeviceProfile::PhoneLandscape => "手机横屏",
+        DeviceProfile::Tablet => "平板",
+        DeviceProfile::FloatingWindow => "浮窗",
+    }
+}
+
+/// 舞台工具条选择（单选组回调 → 字段落点）。
+#[derive(Debug, Clone)]
+enum ToolPick {
+    Device(usize),
+    Dark(usize),
+    Zoom(usize),
+    Scheme(usize),
+    OutputToggle,
+}
+
+/// 版本兼容：目标（"latest" 或版本号）≥ 模板 `min_app_version`（数字段比较）。
+fn version_at_least(target: &str, min: &str) -> bool {
+    if target == "latest" {
+        return true;
+    }
+    let parse = |s: &str| -> (u32, u32, u32) {
+        let mut it = s.split('.');
+        (
+            it.next().and_then(|p| p.parse().ok()).unwrap_or(0),
+            it.next().and_then(|p| p.parse().ok()).unwrap_or(0),
+            it.next().and_then(|p| p.parse().ok()).unwrap_or(0),
+        )
+    };
+    parse(target) >= parse(min)
+}
+
+/// 资源类型短标签（资源页签行首）。
+fn kind_label(kind: xime_layouts::AssetKind) -> &'static str {
+    match kind {
+        xime_layouts::AssetKind::Sound => "音",
+        xime_layouts::AssetKind::Font => "字",
+        xime_layouts::AssetKind::Theme => "题",
+    }
+}
+
+/// 路径显示：`$HOME/…` → `~/…`（最近列表行短）。
+fn shorten_home(path: &str) -> String {
+    if let Some(home) = std::env::var_os("HOME") {
+        let home = home.to_string_lossy().to_string();
+        if let Some(rest) = path.strip_prefix(home.as_str()) {
+            return format!("~{rest}");
+        }
+    }
+    path.to_string()
+}
+
+/// 字节数人类可读。
+fn format_bytes(n: u64) -> String {
+    if n < 1024 {
+        format!("{n} B")
+    } else if n < 1024 * 1024 {
+        format!("{:.0} KB", n as f64 / 1024.0)
+    } else {
+        format!("{:.1} MB", n as f64 / (1024.0 * 1024.0))
+    }
+}
+
+/// 工作台根实体。
+pub struct Workspace {
+    /// 顶层界面（启动屏 / 工作台）
+    screen: Screen,
+    project: OpenProject,
+    templates: Vec<TemplateCard>,
+    left_tab: LeftTab,
+    inspector_tab: InspectorTab,
+    /// 状态栏消息
+    status: SharedString,
+    /// 左栏 / 右栏折叠
+    left_collapsed: bool,
+    inspector_collapsed: bool,
+    /// 预览模式（舞台工具条 Segmented；视图菜单同步）
+    mode: PreviewMode,
+    /// 舞台取景（固定键盘裁切；设备框随 4.2b 交互再议）
+    fit: PreviewFit,
+    /// 配置键盘 section（`keyboard.<段>` 带 `keys` 者 = 可切换键盘页）
+    sections: Vec<String>,
+    /// 当前舞台 section
+    stage_section: String,
+    /// 舞台 YAML 视图
+    stage_yaml: bool,
+    /// 舞台设备档
+    stage_device: DeviceProfile,
+    /// 舞台明暗
+    stage_dark: DarkMode,
+    /// 舞台配色方案（None = 默认）
+    stage_scheme: Option<String>,
+    /// 方案选项（config color_schemes 键）
+    scheme_options: Vec<String>,
+    /// 舞台缩放
+    stage_zoom: PreviewZoom,
+    /// 输出区显示开关
+    output_visible: bool,
+    /// 舞台输出缓冲（机器 OutputChanged）
+    stage_output: String,
+    /// 选中键（编辑态：key_id + config JSON Pointer）
+    stage_selected: Option<(String, Option<String>)>,
+    /// 当前目标版本（"latest" 或具体版本号）
+    target: String,
+    version_select: Entity<SelectState<Vec<String>>>,
+    /// 当前 custom 校验摘要
+    validation: Option<ValidationSummary>,
+    /// 预览组件（KeyboardPreview）
+    preview: Entity<KeyboardPreview>,
+    /// 实际基座版本（标题降级提示；Rendered 事件）
+    preview_base: Option<String>,
+    /// 独立预览窗口根（弱句柄；窗口关闭自动失效）
+    preview_win: Option<gpui_kit::WeakEntity<PreviewWindowRoot>>,
+    /// 最近工程（左栏「我的工程」页签；`~/.local/share/ximecgen/recent.json`）
+    recents: Vec<RecentEntry>,
+    /// 未保存确认挂起（确认卡片）
+    pending: Option<PendingAction>,
+    /// 用户已确认退出（窗口关闭拦截放行）
+    force_quit: bool,
+    /// 根焦点句柄（快捷键派发起点：无聚焦输入时 ⌘Q 等仍能进 "Workspace" keymap）
+    focus: gpui_kit::FocusHandle,
+    /// custom 文本撤销栈 / 重做栈
+    undo: Vec<String>,
+    redo: Vec<String>,
+    /// 拖放暂存（FileDropEvent::Entered 路径 → Submit 消费）
+    drop_paths: Option<Vec<PathBuf>>,
+    /// 最近一次成功预览耗时（状态栏 dev 耗时）
+    preview_ms: Option<u128>,
+    /// 最近一次预览请求发起时刻
+    preview_started: Option<std::time::Instant>,
+    /// 文件树展开目录（工程相对路径）
+    tree_open: std::collections::HashSet<String>,
+    /// 文件树选中（工程相对路径）
+    tree_selected: Option<String>,
+    /// 命令面板输入（构造期建好——on_action 无 Window）
+    palette_input: Entity<InputState>,
+    /// 命令面板开/关
+    palette_open: bool,
+    /// 应用设置（settings.json）
+    settings: AppSettings,
+    /// 设置对话框开/关
+    settings_open: bool,
+    /// 版本矩阵查看器开/关
+    matrix_open: bool,
+    /// 导出对话框开/关（格式选择 + 兼容报告）
+    export_open: bool,
+    /// 导出格式：false=YAML true=.xly
+    export_xly: bool,
+    /// 导出前按目标版本清理不支持字段
+    export_prune: bool,
+    /// 矩阵选中版本（降序列表索引）
+    matrix_sel: usize,
+    /// 矩阵搜索（名称/id/描述）
+    matrix_query: Entity<InputState>,
+    /// 矩阵对比模式（选中版本 vs 下一低版本）
+    matrix_compare: bool,
+    /// 关于对话框开/关
+    about_open: bool,
+    /// 快捷键帮助开/关
+    shortcuts_open: bool,
+    /// 未保存恢复缓冲区（启动读 recovery.json；恢复/丢弃一次）
+    recovery: Option<(Option<PathBuf>, String)>,
+    /// 设置对话框 UI 字选择
+    settings_font: Entity<SelectState<Vec<String>>>,
+    /// 设置打开后待同字选择（render 有 Window 时消费）
+    font_sync_pending: bool,
+    /// 命令面板选中行
+    palette_selected: usize,
+    /// 面板打开后待聚焦输入（render 有 Window 时消费）
+    palette_focus_pending: bool,
+    /// 启动屏模板搜索框
+    tpl_search: Entity<InputState>,
+    /// 启动屏风格过滤（单选 tag；None = 全部）
+    tpl_tag: Option<SharedString>,
+    /// 启动屏兼容过滤（仅显示与目标版本兼容；目标为 latest 时无意义）
+    tpl_compat_only: bool,
+    /// 模板详情覆盖层（templates 下标）
+    tpl_detail: Option<usize>,
+    /// custom 解析缓存（(文本, Value)）
+    form_cache: Option<(String, Value)>,
+    /// 表单输入订阅句柄（drop 即退订——必须持有）
+    form_subs: Vec<gpui_kit::Subscription>,
+    /// 表单输入框（懒建；key = 解析后 pointer）
+    form_inputs: HashMap<String, Entity<InputState>>,
+    /// pointer → 字段类型（Enter/失焦提交；含无输入框的 choice 字段）
+    form_types: HashMap<String, FieldType>,
+    /// 仅显示当前版本支持项（表单过滤）
+    version_filter: bool,
+    /// 配色分区选中方案（None = 首个/默认）
+    scheme_edit: Option<String>,
+    /// 检查器跳转字段高亮（矩阵/校验面板跳入）
+    inspector_highlight: Option<String>,
+    /// 布局分区编辑的键盘段（None = 跟随舞台 section）
+    layout_section: Option<String>,
+    /// 布局选中 chip（行下标, 元素下标）
+    layout_sel: Option<(usize, usize)>,
+    /// 布局按键检查器展开的手势槽（None = tap）
+    layout_slot_open: Option<String>,
+    /// 布局插入新键 id 输入
+    layout_new_key: Entity<InputState>,
+    /// YAML 编辑器（代码编辑器模式，YAML 高亮）
+    yaml_editor: Entity<EditorState>,
+    /// YAML 编辑会话起点（1.5s 内合并撤销项）
+    yaml_last_edit: Option<std::time::Instant>,
+    /// 格式化待执行（on_mouse_down 无 Window；render 有 Window 时消费）
+    yaml_format_pending: bool,
+    /// 最近有效 custom（解析失败时预览保留上一有效帧）
+    last_valid_custom: Option<String>,
+    /// 通用表单描述符（构造期取一次）
+    descriptors: Vec<FieldDescriptor>,
+}
+
+impl Workspace {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let lib = builtin_library();
+        let templates = lib
+            .templates
+            .iter()
+            .map(|t| TemplateCard {
+                id: t.id.clone().into(),
+                title: t.title.clone().into(),
+                description: t.description.clone().into(),
+                tags: t.tags.iter().map(|s| s.clone().into()).collect(),
+                min_app_version: t.min_app_version.clone().map(Into::into),
+                assets: t.assets.len(),
+                preview: template_preview_image(t.preview_image.as_deref()),
+            })
+            .collect();
+
+        let mut versions = vec![LATEST_LABEL.to_string()];
+        versions.extend(
+            Catalog::builtin()
+                .versions_sorted()
+                .iter()
+                .map(|v| v.version.clone()),
+        );
+        let version_select =
+            cx.new(|cx| SelectState::new(versions.clone(), Some(IndexPath::default()), window, cx));
+
+        // 启动屏模板搜索框
+        let tpl_search = cx.new(|cx| InputState::new(window, cx).placeholder("搜索模板…"));
+        // 命令面板输入（构造期建好；on_action 无 Window）
+        let palette_input = cx.new(|cx| InputState::new(window, cx).placeholder("输入命令…"));
+        let layout_new_key = cx.new(|cx| InputState::new(window, cx).placeholder("新键 id…"));
+        let yaml_editor = cx.new(|cx| EditorState::new(window, cx).language("yaml"));
+        let matrix_query = cx.new(|cx| InputState::new(window, cx).placeholder("搜索特性…"));
+        // 设置对话框 UI 字选择
+        let settings_font = cx.new(|cx| {
+            SelectState::new(
+                UI_FONTS.iter().map(|(l, _)| l.to_string()).collect(),
+                Some(IndexPath::default()),
+                window,
+                cx,
+            )
+        });
+
+        // 设置 UI 字选择 → 设置生效
+        let _sub_matrix_q =
+            cx.subscribe(&matrix_query, |_t: &mut Self, _e, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change) {
+                    cx.notify();
+                }
+            });
+        let _sub_yaml = cx.subscribe(&yaml_editor, |this: &mut Self, _e, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                let text = this.yaml_editor.read(cx).value().to_string();
+                this.commit_yaml(text, cx);
+            }
+        });
+        let _sub_layout_key = cx.subscribe(&layout_new_key, |this: &mut Self, _e, ev, cx| {
+            if matches!(ev, InputEvent::PressEnter { .. }) {
+                let kid = this
+                    .layout_new_key
+                    .read(cx)
+                    .value()
+                    .to_string()
+                    .trim()
+                    .to_string();
+                if !kid.is_empty() {
+                    this.layout_chip_add(&kid, cx);
+                }
+            }
+        });
+        cx.subscribe(&settings_font, |this: &mut Self, _, ev, cx| {
+            if let SelectEvent::Confirm(Some(label)) = ev {
+                let fam = UI_FONTS
+                    .iter()
+                    .find(|(l, _)| l == label)
+                    .map(|(_, f)| *f)
+                    .unwrap_or(".SystemUIFont");
+                this.settings.ui_font = if fam == ".SystemUIFont" {
+                    String::new()
+                } else {
+                    fam.to_string()
+                };
+                this.change_settings(cx);
+            }
+        })
+        .detach();
+
+        // 根焦点：keymap（⌘Q 等）在无聚焦输入时的派发起点
+        let focus = cx.focus_handle();
+
+        let preview = cx.new(|_| KeyboardPreview::new(Default::default()));
+
+        // 目标版本选择 → meta + 预览重渲染（订阅须在 move 进结构体前建立）
+        cx.subscribe(&version_select, |this: &mut Self, _, ev, cx| {
+            if let SelectEvent::Confirm(Some(label)) = ev {
+                this.target = if label == LATEST_LABEL {
+                    "latest".into()
+                } else {
+                    label.clone()
+                };
+                this.project.meta.target = this.target.clone();
+                this.project.dirty = true;
+                this.status = format!("目标版本：{label}（保存后写入工程）").into();
+                this.sync_preview(cx);
+            }
+        })
+        .detach();
+
+        let mut this = Self {
+            screen: Screen::Start,
+            project: OpenProject::default(),
+            templates,
+            left_tab: LeftTab::default(),
+            inspector_tab: InspectorTab::default(),
+            status: "就绪".into(),
+            left_collapsed: false,
+            inspector_collapsed: false,
+            mode: PreviewMode::default(),
+            fit: PreviewFit::Keyboard,
+            sections: Vec::new(),
+            stage_section: "qwerty".into(),
+            stage_yaml: false,
+            stage_device: DeviceProfile::PhonePortrait,
+            stage_dark: DarkMode::FollowSystem,
+            stage_scheme: None,
+            scheme_options: Vec::new(),
+            stage_zoom: PreviewZoom::Fit,
+            output_visible: true,
+            stage_output: String::new(),
+            stage_selected: None,
+            target: "latest".into(),
+            version_select,
+            validation: None,
+            preview: preview.clone(),
+            preview_base: None,
+            preview_win: None,
+            recents: recent_load(),
+            pending: None,
+            force_quit: false,
+            focus: focus.clone(),
+            undo: Vec::new(),
+            redo: Vec::new(),
+            drop_paths: None,
+            preview_ms: None,
+            preview_started: None,
+            tree_open: std::collections::HashSet::new(),
+            tree_selected: None,
+            palette_input,
+            form_cache: None,
+            form_subs: Vec::new(),
+            form_inputs: HashMap::new(),
+            form_types: HashMap::new(),
+            version_filter: false,
+            scheme_edit: None,
+            inspector_highlight: None,
+            layout_section: None,
+            layout_sel: None,
+            layout_slot_open: None,
+            layout_new_key,
+            yaml_editor,
+            yaml_last_edit: None,
+            yaml_format_pending: false,
+            last_valid_custom: None,
+            descriptors: parser::get_field_descriptors(),
+            palette_open: false,
+            settings_font,
+            font_sync_pending: false,
+            settings: settings_load(),
+            settings_open: false,
+            matrix_open: false,
+            export_open: false,
+            export_xly: false,
+            export_prune: false,
+            matrix_sel: 0,
+            matrix_query,
+            matrix_compare: false,
+            about_open: false,
+            shortcuts_open: false,
+            recovery: recovery_load(),
+            palette_selected: 0,
+            palette_focus_pending: false,
+            tpl_search,
+            tpl_tag: None,
+            tpl_compat_only: false,
+            tpl_detail: None,
+        };
+
+        // 初始 sections（默认 custom 的键盘页）
+        this.revalidate();
+        // 设置生效（外观/字号；启动恢复上次设置）
+        let app: &mut App = cx;
+        this.apply_settings(app);
+
+        // 初始焦点（窗口激活后快捷键即达）
+        window.focus(&focus, cx);
+
+        // 窗口关闭拦截（交通灯）：未保存 → 弹确认卡片并放行 false
+        window.on_window_should_close(cx, {
+            let weak = cx.entity().downgrade();
+            move |_window: &mut Window, cx: &mut App| {
+                let Some(this) = weak.upgrade() else {
+                    return true;
+                };
+                let mut close = true;
+                this.update(cx, |this: &mut Self, cx| {
+                    if this.force_quit || !this.project.dirty {
+                        return;
+                    }
+                    this.pending = Some(PendingAction::Quit);
+                    cx.notify();
+                    close = false;
+                });
+                close
+            }
+        });
+
+        // 预览事件 → 状态栏
+        cx.subscribe(
+            &preview,
+            |this: &mut Self, _, ev: &PreviewEvent, _| match ev {
+                PreviewEvent::Rendered {
+                    key_count,
+                    base_version,
+                    ..
+                } => {
+                    this.preview_ms = this.preview_started.map(|t| t.elapsed().as_millis());
+                    this.preview_base = base_version.clone();
+                    this.status = format!("预览就绪（{key_count} 键）").into();
+                }
+                PreviewEvent::Error { message, .. } => {
+                    this.status = format!("预览错误：{message}").into();
+                }
+                PreviewEvent::PanelChanged { section } => {
+                    // 机器面板切换 → 舞台键盘页跟随
+                    this.stage_section = section.clone();
+                    this.status = format!("面板切换：{section}").into();
+                }
+                PreviewEvent::OutputChanged { output } => {
+                    this.stage_output = output.clone();
+                }
+                PreviewEvent::KeySelected {
+                    key_id,
+                    config_pointer,
+                } => {
+                    this.stage_selected = Some((key_id.clone(), config_pointer.clone()));
+                    this.inspector_tab = InspectorTab::General;
+                    this.status = match config_pointer {
+                        Some(p) => format!("选中键 {key_id} → {p}").into(),
+                        None => format!("选中键 {key_id}").into(),
+                    };
+                }
+                PreviewEvent::CommitText { text } => {
+                    this.status = format!("上屏：{}", text.replace('\n', "↵")).into();
+                }
+                PreviewEvent::ActionPreviewed { .. } => {}
+            },
+        )
+        .detach();
+
+        // 初始渲染：默认 custom（未打开工程时也可见键盘）
+        preview.update(cx, |pv, cx| {
+            let mut props = pv.props().clone();
+            props.custom = DEFAULT_CUSTOM_YAML.to_string();
+            props.font_files = preview_fonts(None);
+            pv.set_props(props, cx);
+        });
+
+        // 菜单栏 + 快捷键（macOS 风格：动作在菜单，titlebar 只留标题）
+        crate::menu::install(cx);
+        this.register_menu_actions(cx);
+        this
+    }
+
+    /// 菜单动作 → 工作台方法（`AppContext::on_action` 全局监听 + weak 实体）。
+    fn register_menu_actions(&self, cx: &mut Context<Self>) {
+        self.on::<FileNewProject>(cx, |t, cx| t.new_project(cx));
+        self.on::<FileOpenProject>(cx, |t, cx| t.open_project(cx));
+        self.on::<FileTemplates>(cx, |t, cx| {
+            t.screen = Screen::Start;
+            cx.notify();
+        });
+        self.on::<FileImport>(cx, |t, cx| t.import_dialog(cx));
+        self.on::<FileExportYaml>(cx, |t, cx| {
+            t.export_open = true;
+            t.export_xly = false;
+            cx.notify();
+        });
+        self.on::<FileExportXly>(cx, |t, cx| {
+            t.export_open = true;
+            t.export_xly = true;
+            cx.notify();
+        });
+        self.on::<EditUndo>(cx, |t, cx| t.undo(cx));
+        self.on::<EditRedo>(cx, |t, cx| t.redo(cx));
+        self.on::<FileSave>(cx, |t, cx| t.save(cx));
+        self.on::<FileSaveAs>(cx, |t, cx| t.save_as_dialog(cx));
+        self.on::<ViewStatic>(cx, |t, cx| t.set_mode(PreviewMode::Static, cx));
+        self.on::<ViewSelect>(cx, |t, cx| t.set_mode(PreviewMode::Select, cx));
+        self.on::<ViewInteractive>(cx, |t, cx| t.set_mode(PreviewMode::Interactive, cx));
+        self.on::<AppQuit>(cx, |t, cx| t.request_quit(cx));
+        self.on::<ViewPalette>(cx, |t, cx| t.open_palette(cx));
+        self.on::<Settings>(cx, |t, cx| {
+            t.settings_open = true;
+            // 字选择同步在 render 消费（on_action 无 Window）
+            t.font_sync_pending = true;
+            cx.notify();
+        });
+        self.on::<ViewMatrix>(cx, |t, cx| {
+            t.matrix_open = true;
+            t.matrix_sel = 0;
+            cx.notify();
+        });
+        self.on::<ViewPreviewWindow>(cx, |t, cx| t.open_preview_window(cx));
+        self.on::<HelpShortcuts>(cx, |t, cx| {
+            t.shortcuts_open = true;
+            cx.notify();
+        });
+        self.on::<PaletteEnter>(cx, |t, cx| {
+            if !t.palette_open {
+                return;
+            }
+            let list = t.palette_matches(cx);
+            if let Some((_, _, cmd)) =
+                list.get(t.palette_selected.min(list.len().saturating_sub(1)))
+            {
+                t.palette_exec(*cmd, cx);
+            }
+        });
+        self.on::<PaletteUp>(cx, |t, cx| {
+            if t.palette_open {
+                t.palette_selected = t.palette_selected.saturating_sub(1);
+                cx.notify();
+            }
+        });
+        self.on::<PaletteDown>(cx, |t, cx| {
+            if t.palette_open {
+                let n = t.palette_matches(cx).len();
+                t.palette_selected = (t.palette_selected + 1).min(n.saturating_sub(1));
+                cx.notify();
+            }
+        });
+        self.on::<PaletteEscape>(cx, |t, cx| {
+            if t.export_open {
+                t.export_open = false;
+                cx.notify();
+            } else if t.palette_open {
+                t.palette_open = false;
+                cx.notify();
+            } else if t.matrix_open {
+                t.matrix_open = false;
+                cx.notify();
+            } else if t.settings_open {
+                t.settings_open = false;
+                cx.notify();
+            } else if t.shortcuts_open || t.about_open {
+                t.shortcuts_open = false;
+                t.about_open = false;
+                cx.notify();
+            } else if t.tpl_detail.is_some() {
+                t.tpl_detail = None;
+                cx.notify();
+            }
+        });
+        self.on::<AppAbout>(cx, |t, cx| {
+            t.about_open = true;
+            cx.notify();
+        });
+    }
+
+    /// 注册一个菜单动作：分发到 weak 实体后执行 `f`。
+    fn on<A>(
+        &self,
+        cx: &mut Context<Self>,
+        f: impl Fn(&mut Workspace, &mut Context<Workspace>) + 'static,
+    ) where
+        A: Action + 'static,
+    {
+        let weak = cx.entity().downgrade();
+        // Context 固有 on_action（元素级）优先——显式取 App 级全局监听
+        let app: &mut App = cx;
+        app.on_action(move |_: &A, cx: &mut App| {
+            if let Some(this) = weak.upgrade() {
+                this.update(cx, |this, cx| f(this, cx));
+            }
+        });
+    }
+
+    /// 工程/目标版本/字体 → 预览 props 同步。
+    fn sync_preview(&mut self, cx: &mut Context<Self>) {
+        self.preview_started = Some(std::time::Instant::now());
+        let custom = self.effective_custom();
+        let props = self.preview_props(custom);
+        let pv = self.preview.clone();
+        pv.update(cx, |p, cx| p.set_props(props.clone(), cx));
+        // 独立预览窗口同步
+        if let Some(w) = self.preview_win.as_ref().and_then(|w| w.upgrade()) {
+            w.update(cx, |root, cx| {
+                let pv = root.preview.clone();
+                pv.update(cx, |p, cx| p.set_props(props, cx));
+            });
+        }
+    }
+
+    /// 预览有效 custom：解析失败时保留上一有效帧（错误显示在校验面板）。
+    fn effective_custom(&mut self) -> String {
+        let custom = if self.project.custom_text.trim().is_empty() {
+            DEFAULT_CUSTOM_YAML.to_string()
+        } else {
+            self.project.custom_text.clone()
+        };
+        if parser::yaml_to_value(&custom).is_ok() {
+            self.last_valid_custom = Some(custom.clone());
+            return custom;
+        }
+        self.last_valid_custom.clone().unwrap_or(custom)
+    }
+
+    /// 舞台预览 props（主舞台 + 独立窗口同源）。
+    fn preview_props(&self, custom: String) -> PreviewProps {
+        let target = if self.target == "latest" {
+            None
+        } else {
+            Some(self.target.clone())
+        };
+        let (w, h) = device_dims(self.stage_device);
+        PreviewProps {
+            custom,
+            target,
+            font_files: preview_fonts(self.project.dir.as_deref()),
+            fit: self.fit,
+            section: self.stage_section.clone(),
+            device: self.stage_device,
+            width_dp: w,
+            height_dp: h,
+            dark: self.stage_dark,
+            scheme: self.stage_scheme.clone(),
+            zoom: self.stage_zoom,
+            mode: self.mode,
+            home_section: self
+                .sections
+                .first()
+                .cloned()
+                .unwrap_or_else(|| "qwerty".into()),
+            ..Default::default()
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// 动作
+// ---------------------------------------------------------------------------
+
+impl Workspace {
+    fn revalidate(&mut self) {
+        let value = if self.project.custom_text.trim().is_empty() {
+            None
+        } else {
+            parser::yaml_to_value(&self.project.custom_text).ok()
+        };
+        self.validation = value.as_ref().map(|v| {
+            let r = validator::validate(v);
+            ValidationSummary {
+                errors: r.errors.len(),
+                warnings: r.warnings.len(),
+                issues: r
+                    .errors
+                    .iter()
+                    .map(|e| ConfigIssue {
+                        path: e.path.clone(),
+                        message: e.message.clone(),
+                        severity: e.severity.clone(),
+                    })
+                    .collect(),
+                notes: r.warnings.clone(),
+            }
+        });
+        // 键盘页（keyboard 下带 keys 的段）+ 当前 section 有效性
+        self.sections = value.as_ref().map(sections_of).unwrap_or_default();
+        // 配色方案选项 + 当前方案有效性
+        self.scheme_options = value.as_ref().map(color_schemes_of).unwrap_or_default();
+        if let Some(s) = &self.stage_scheme {
+            if !self.scheme_options.contains(s) {
+                self.stage_scheme = None;
+            }
+        }
+        if !self.sections.is_empty() && !self.sections.contains(&self.stage_section) {
+            self.stage_section = self.sections[0].clone();
+        }
+    }
+
+    /// 新目录对话框（NSSavePanel：**输入目录名** + 选父目录 → 应用 `create_dir_all`）。
+    /// 基目录 = 当前工程父目录 > HOME；默认名由调用方给（模板 id / 文件名 stem 等）。
+    fn prompt_new_directory(
+        &mut self,
+        default_name: &str,
+        cx: &mut Context<Self>,
+        on_dir: impl FnOnce(&mut Self, PathBuf, &mut Context<Self>) + 'static,
+    ) {
+        let base = self
+            .project
+            .dir
+            .as_deref()
+            .and_then(|d| d.parent())
+            .map(|p| p.to_path_buf())
+            .unwrap_or_else(|| {
+                std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default())
+            });
+        let rx = cx.prompt_for_new_path(&base, Some(default_name));
+        let weak = cx.entity().downgrade();
+        gpui_kit::App::spawn(cx, async move |cx| {
+            if let Ok(Ok(Some(path))) = rx.await {
+                cx.update(|cx| {
+                    if let Some(this) = weak.upgrade() {
+                        this.update(cx, |this, cx| match std::fs::create_dir_all(&path) {
+                            Ok(()) => on_dir(this, path, cx),
+                            Err(e) => {
+                                this.status = format!("创建目录失败：{e}").into();
+                                cx.notify();
+                            }
+                        });
+                    }
+                });
+            }
+        })
+        .detach();
+    }
+
+    fn apply_open(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
+        recovery_remove(Some(dir.as_path()));
+        match load_project(&dir) {
+            Ok(p) => {
+                self.target = if p.meta.target.is_empty() {
+                    "latest".into()
+                } else {
+                    p.meta.target.clone()
+                };
+                self.project = p;
+                self.pending = None;
+                // 打开工程必进工作台
+                self.screen = Screen::Workbench;
+                // 打开/新建工程是定界操作：清撤销栈
+                self.undo.clear();
+                self.redo.clear();
+                self.status = format!("已打开工程 {}", self.project.name()).into();
+                if let Some(d) = self.project.dir.as_deref() {
+                    recent_record(d, &self.target);
+                    self.recents = recent_load();
+                }
+            }
+            Err(e) => {
+                self.status = format!("打开失败：{e}").into();
+                self.pending = None;
+            }
+        }
+        self.revalidate();
+        self.sync_preview(cx);
+        cx.notify();
+    }
+
+    fn apply_new_project(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
+        let r = std::fs::create_dir_all(dir.join(".ximecgen")).and_then(|()| {
+            let custom_path = dir.join("xime.custom.yaml");
+            if !custom_path.exists() {
+                std::fs::write(&custom_path, DEFAULT_CUSTOM_YAML)?;
+            }
+            let meta = ProjectMeta {
+                schema_version: "1".into(),
+                target: self.target.clone(),
+                custom: "xime.custom.yaml".into(),
+                created: None,
+                template: None,
+            };
+            let text =
+                toml::to_string_pretty(&meta).map_err(|e| std::io::Error::other(e.to_string()))?;
+            std::fs::write(dir.join(".ximecgen/project.toml"), text)?;
+            Ok(())
+        });
+        match r {
+            Ok(()) => self.apply_open(dir, cx),
+            Err(e) => {
+                self.status = format!("新建失败：{e}").into();
+                cx.notify();
+            }
+        }
+    }
+
+    fn apply_save_as(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
+        self.project.dir = Some(dir);
+        match save_project(&self.project) {
+            Ok(()) => {
+                self.project.dirty = false;
+                self.status = "工程已另存".into();
+                if let Some(d) = self.project.dir.as_deref() {
+                    recent_record(d, &self.target);
+                    self.recents = recent_load();
+                }
+            }
+            Err(e) => self.status = format!("另存失败：{e}").into(),
+        }
+        cx.notify();
+    }
+
+    fn new_project(&mut self, cx: &mut Context<Self>) {
+        self.prompt_new_directory("new-project", cx, |this, dir, cx| this.request_new(dir, cx));
+    }
+
+    fn open_project(&mut self, cx: &mut Context<Self>) {
+        self.prompt_directory("选择工程目录", cx, |this, dir, cx| {
+            this.request_open(dir, cx)
+        });
+    }
+
+    /// 打开工程（脏 → 确认卡片）。
+    fn request_open(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
+        if self.project.dir.as_deref() == Some(dir.as_path()) && !self.project.dirty {
+            self.status = format!("已在工作台：{}", self.project.name()).into();
+            cx.notify();
+            return;
+        }
+        if self.project.dirty {
+            self.pending = Some(PendingAction::OpenDir(dir));
+            cx.notify();
+        } else {
+            self.apply_open(dir, cx);
+        }
+    }
+
+    /// 新建工程（脏 → 确认卡片）。
+    fn request_new(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
+        if self.project.dirty {
+            self.pending = Some(PendingAction::NewDir(dir));
+            cx.notify();
+        } else {
+            self.apply_new_project(dir, cx);
+        }
+    }
+
+    /// 确认卡片：保存当前工程（有目录才可能保存）。
+    fn confirm_save(&mut self) -> bool {
+        if self.project.dir.is_none() {
+            return false;
+        }
+        match save_project(&self.project) {
+            Ok(()) => {
+                self.project.dirty = false;
+                recovery_remove(self.project.dir.as_deref());
+                true
+            }
+            Err(e) => {
+                self.status = format!("保存失败：{e}").into();
+                false
+            }
+        }
+    }
+
+    /// 退出：未保存 → 确认卡片（⌘Q 菜单与窗口关闭拦截共用）。
+    fn request_quit(&mut self, cx: &mut Context<Self>) {
+        if self.force_quit || !self.project.dirty {
+            let app: &mut App = cx;
+            app.quit();
+            return;
+        }
+        self.pending = Some(PendingAction::Quit);
+        cx.notify();
+    }
+
+    /// 确认卡片取消。
+    fn cancel_pending(&mut self, cx: &mut Context<Self>) {
+        self.pending = None;
+        cx.notify();
+    }
+
+    /// 确认卡片「不保存」：OpenDir/NewDir/DropImport/Template/DeleteProject → 直接执行；Quit → 放行退出。
+    fn confirm_discard(&mut self, cx: &mut Context<Self>) {
+        match self.pending.take() {
+            Some(PendingAction::OpenDir(dir)) => self.apply_open(dir, cx),
+            Some(PendingAction::NewDir(dir)) => self.apply_new_project(dir, cx),
+            Some(PendingAction::DropImport(path)) => self.import_path(&path, cx),
+            Some(PendingAction::Template(id)) => self.apply_template(&id, cx),
+            Some(PendingAction::DeleteProject(dir)) => self.delete_project(&dir, cx),
+            Some(PendingAction::Quit) => {
+                self.force_quit = true;
+                let app: &mut App = cx;
+                app.quit();
+            }
+            None => {}
+        }
+    }
+
+    /// 确认卡片「保存并继续」。
+    fn confirm_save_and(&mut self, cx: &mut Context<Self>) {
+        if !self.confirm_save() {
+            return;
+        }
+        match self.pending.take() {
+            Some(PendingAction::OpenDir(dir)) => self.apply_open(dir, cx),
+            Some(PendingAction::NewDir(dir)) => self.apply_new_project(dir, cx),
+            Some(PendingAction::DropImport(path)) => self.import_path(&path, cx),
+            Some(PendingAction::Template(id)) => self.apply_template(&id, cx),
+            Some(PendingAction::DeleteProject(dir)) => self.delete_project(&dir, cx),
+            Some(PendingAction::Quit) => {
+                let app: &mut App = cx;
+                app.quit();
+            }
+            None => cx.notify(),
+        }
+    }
+
+    /// 最近列表移除一条。
+    fn remove_recent_dir(&mut self, dir: &std::path::Path) {
+        recent_remove(dir);
+        self.recents = recent_load();
+    }
+
+    // ―― 工程管理（文件页签树头）――
+
+    fn mutate_custom(&mut self, text: String, cx: &mut Context<Self>) {
+        if self.project.custom_text == text {
+            return;
+        }
+        // 外部改动（表单/布局）断 YAML 编辑会话
+        self.yaml_last_edit = None;
+        self.undo
+            .push(std::mem::take(&mut self.project.custom_text));
+        if self.undo.len() > UNDO_MAX {
+            self.undo.drain(..self.undo.len() - UNDO_MAX);
+        }
+        self.redo.clear();
+        self.project.custom_text = text;
+        self.project.dirty = true;
+        self.revalidate();
+        self.sync_preview(cx);
+        cx.notify();
+    }
+
+    /// YAML 编辑器提交（1.5s 会话内合并撤销项）。
+    fn commit_yaml(&mut self, text: String, cx: &mut Context<Self>) {
+        if self.project.custom_text == text {
+            self.yaml_last_edit = None;
+            return;
+        }
+        let coalesce = self
+            .yaml_last_edit
+            .is_some_and(|t| t.elapsed().as_millis() < 1500);
+        if !coalesce {
+            self.undo
+                .push(std::mem::take(&mut self.project.custom_text));
+            if self.undo.len() > UNDO_MAX {
+                self.undo.drain(..self.undo.len() - UNDO_MAX);
+            }
+            self.redo.clear();
+            self.project.custom_text = text.clone();
+        } else {
+            self.project.custom_text = text.clone();
+        }
+        self.yaml_last_edit = Some(std::time::Instant::now());
+        self.project.dirty = true;
+        self.revalidate();
+        self.sync_preview(cx);
+        cx.notify();
+    }
+
+    fn undo(&mut self, cx: &mut Context<Self>) {
+        if let Some(prev) = self.undo.pop() {
+            self.redo.push(self.project.custom_text.clone());
+            self.project.custom_text = prev;
+            self.project.dirty = true;
+            self.yaml_last_edit = None;
+            self.status = "已撤销".into();
+            self.revalidate();
+            self.sync_preview(cx);
+            cx.notify();
+        }
+    }
+
+    fn redo(&mut self, cx: &mut Context<Self>) {
+        if let Some(next) = self.redo.pop() {
+            self.undo.push(self.project.custom_text.clone());
+            self.project.custom_text = next;
+            self.project.dirty = true;
+            self.yaml_last_edit = None;
+            self.status = "已重做".into();
+            self.revalidate();
+            self.sync_preview(cx);
+            cx.notify();
+        }
+    }
+
+    // ―― 设置 ――
+
+    /// 设置生效：外观（light/dark/system 取窗口外观）+ 基础/等宽字号。
+    fn apply_settings(&self, cx: &mut App) {
+        match self.settings.appearance.as_str() {
+            "dark" => Theme::change(ThemeMode::Dark, None, cx),
+            "system" => Theme::sync_system_appearance(None, cx),
+            _ => Theme::change(ThemeMode::Light, None, cx),
+        }
+        Theme::update(cx, |t| {
+            t.font_size = gpui_kit::px(self.settings.font_size as f32);
+            t.mono_font_size = gpui_kit::px(self.settings.mono_font_size as f32);
+            t.font_family = if self.settings.ui_font.is_empty() {
+                ".SystemUIFont".into()
+            } else {
+                self.settings.ui_font.as_str().into()
+            };
+        });
+    }
+
+    /// 设置变更：生效 + 持久化。
+    fn change_settings(&mut self, cx: &mut Context<Self>) {
+        let app: &mut App = cx;
+        self.apply_settings(app);
+        settings_save(&self.settings);
+        cx.notify();
+    }
+
+}
+
+// ---------------------------------------------------------------------------
+// 渲染
+// ---------------------------------------------------------------------------
+
+impl Render for Workspace {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let colors = Theme::global(cx).colors;
+        // 命令面板聚焦消费（on_action 无 Window；set_value/focus 需 Window）
+        if self.palette_focus_pending {
+            self.palette_focus_pending = false;
+            self.palette_input
+                .update(cx, |i, cx| i.set_value("", window, cx));
+            let fh = self.palette_input.focus_handle(cx);
+            window.focus(&fh, cx);
+        }
+        let mut root = div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(colors.background)
+            .relative()
+            .track_focus(&self.focus);
+        // 拖放导入（Entered 存路径 → Submit 消费首个文件）
+        let weak_drop = cx.entity().downgrade();
+        root = root.on_drop(move |ev: &gpui_kit::FileDropEvent, _, cx| match ev {
+            gpui_kit::FileDropEvent::Entered { paths, .. } => {
+                if let Some(this) = weak_drop.upgrade() {
+                    this.update(cx, |this, _| this.drop_paths = Some(paths.0.to_vec()));
+                }
+            }
+            gpui_kit::FileDropEvent::Submit { .. } => {
+                if let Some(this) = weak_drop.upgrade() {
+                    this.update(cx, |this, cx| {
+                        if let Some(path) =
+                            this.drop_paths.as_ref().and_then(|p| p.first()).cloned()
+                        {
+                            this.drop_paths = None;
+                            // 脏 → 确认卡片（保存并导入 / 不保存导入）；干净直接导
+                            if this.project.dirty {
+                                this.pending = Some(PendingAction::DropImport(path));
+                                cx.notify();
+                            } else {
+                                this.import_path(&path, cx);
+                            }
+                        }
+                    });
+                }
+            }
+            _ => {}
+        });
+        match self.screen {
+            Screen::Start => {
+                root = root.child(self.render_start(&colors, cx));
+            }
+            Screen::Workbench => {
+                let project_name = self.project.name();
+                let dirty_mark = if self.project.dirty { " ●" } else { "" };
+                root = root
+                    .child(self.render_titlebar(project_name, dirty_mark, &colors, cx))
+                    .child(self.render_body(&colors, window, cx))
+                    .child(self.render_statusbar(&colors, cx));
+            }
+        }
+        // 未保存确认卡片（两屏共用覆盖层）
+        if self.pending.is_some() {
+            root = root.child(self.render_confirm(&colors, cx));
+        }
+        // 模板详情覆盖层
+        if self.tpl_detail.is_some() {
+            root = root.child(self.render_template_detail(&colors, cx));
+        }
+        // 命令面板覆盖层（⌘P）
+        if self.palette_open {
+            root = root.child(self.render_palette(&colors, cx));
+        }
+        // 设置对话框（⌘,）
+        if self.settings_open {
+            root = root.child(self.render_settings(&colors, cx));
+        }
+        // 导出对话框
+        if self.export_open {
+            root = root.child(self.render_export_dialog(&colors, cx));
+        }
+        // 版本矩阵查看器 / 关于 / 快捷键帮助（互斥开但 Esc 链兜底）
+        if self.matrix_open {
+            root = root.child(self.render_matrix(&colors, window, cx));
+        }
+        // 未保存恢复缓冲区卡片（启动 recovery.json 有货）
+        if self.recovery.is_some() {
+            root = root.child(self.render_recovery(&colors, cx));
+        }
+        if self.about_open {
+            root = root.child(self.render_about(&colors, cx));
+        }
+        if self.shortcuts_open {
+            root = root.child(self.render_shortcuts(&colors, cx));
+        }
+        root
+    }
+}
+
+impl Workspace {
+    /// 三栏主体。容器查询取确定高度传给 group——`ResizablePanelGroup` 高度是
+    /// 内容驱动的（auto），不显式给高会撑爆子级约束（预览 fit 失效）。
+    fn render_body(
+        &mut self,
+        colors: &ThemeColor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        // 面板先在闭包外构建（闭包要求 'static，无法借用 self/colors/cx）
+        let left = resizable_panel()
+            .visible(!self.left_collapsed)
+            .size(px(288.))
+            .fixed()
+            .size_range(px(220.)..px(480.))
+            .child(self.render_left(colors, cx));
+        let stage = resizable_panel()
+            .size_range(px(420.)..px(4096.))
+            .child(self.render_stage(colors, cx));
+        let right = resizable_panel()
+            .visible(!self.inspector_collapsed)
+            .size(px(320.))
+            .fixed()
+            .size_range(px(260.)..px(560.))
+            .child(self.render_inspector(colors, window, cx));
+
+        container_query(move |size, _, _| {
+            div().size_full().flex().overflow_hidden().child(
+                h_resizable("workbench")
+                    .size(size.height)
+                    .child(left)
+                    .child(stage)
+                    .child(right),
+            )
+        })
+    }
+
+    /// macOS titlebar：交通灯（原生）+ 折叠开关 + 文档标题；尾部版本 Select +
+    /// 检查器开关。工程动作在菜单栏（`menu.rs`），不放这里。
+    fn render_titlebar(
+        &mut self,
+        name: String,
+        dirty: &'static str,
+        _colors: &ThemeColor,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let weak = cx.entity().downgrade();
+        // 折叠开关（左/右）：ghost 图标按钮
+        let toggle = |id: &'static str, icon: IconName, left: bool| {
+            let weak = weak.clone();
+            Button::new(id)
+                .ghost()
+                .icon(Icon::new(icon))
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = weak.upgrade() {
+                        this.update(cx, |this, _| {
+                            if left {
+                                this.left_collapsed = !this.left_collapsed;
+                            } else {
+                                this.inspector_collapsed = !this.inspector_collapsed;
+                            }
+                        });
+                    }
+                })
+        };
+
+        TitleBar::new()
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(rems(0.5))
+                    .child(toggle("collapse-left", IconName::PanelLeft, true))
+                    .child(
+                        div()
+                            .font_semibold()
+                            .text_sm()
+                            .child(format!("{name}{dirty}")),
+                    ),
+            )
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(rems(0.5))
+                    .child(
+                        Select::new(&self.version_select)
+                            .id("target-version")
+                            .w(px(130.)),
+                    )
+                    .child(toggle("collapse-right", IconName::PanelRight, false)),
+            )
+    }
+
+    fn render_statusbar(&mut self, colors: &ThemeColor, cx: &mut Context<Self>) -> Div {
+        let save_state = if self.project.dir.is_none() {
+            "无工程"
+        } else if self.project.dirty {
+            "未保存 *"
+        } else {
+            "已保存"
+        };
+        let validation = match &self.validation {
+            Some(v) if v.errors == 0 && v.warnings == 0 => "通过".to_string(),
+            Some(v) => format!("{} 错 / {} 警", v.errors, v.warnings),
+            None => "—".into(),
+        };
+        let target = if self.target == "latest" {
+            "最新".to_string()
+        } else {
+            self.target.clone()
+        };
+        // 校验计数可点 → 检查器「版本校验」页签
+        let v_weak = cx.entity().downgrade();
+        let validation_cell = div()
+            .id("sb-validation")
+            .cursor_pointer()
+            .hover(|s| s.text_color(colors.foreground))
+            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                if let Some(this) = v_weak.upgrade() {
+                    this.update(cx, |t, cx| {
+                        t.inspector_tab = InspectorTab::Validate;
+                        cx.notify();
+                    });
+                }
+            })
+            .child(format!("校验 {validation}"));
+        let preview_ms = match self.preview_ms {
+            Some(ms) => format!("预览 {ms}ms"),
+            None => "预览 —".to_string(),
+        };
+        // 面板：当前舞台视图（点击 → 跳回键盘舞台）
+        let panel_label = if self.stage_yaml {
+            "面板 YAML（舞台）".to_string()
+        } else {
+            format!("面板 {stage}", stage = self.stage_section)
+        };
+        let p_weak = cx.entity().downgrade();
+        let panel_cell = div()
+            .id("sb-panel")
+            .cursor_pointer()
+            .hover(|s| s.text_color(colors.foreground))
+            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                if let Some(this) = p_weak.upgrade() {
+                    this.update(cx, |t, cx| {
+                        t.stage_yaml = false;
+                        cx.notify();
+                    });
+                }
+            })
+            .child(panel_label);
+        div()
+            .h(rems(1.75))
+            .flex()
+            .flex_row()
+            .items_center()
+            .px(rems(0.75))
+            .gap(rems(1.))
+            .border_t_1()
+            .border_color(colors.border)
+            .text_xs()
+            .text_color(colors.muted_foreground)
+            .child(self.status.clone())
+            .child(div().flex_1())
+            .child(save_state.to_string())
+            .child(validation_cell)
+            .child(preview_ms)
+            .child(panel_cell)
+            .child(format!("设备 {0}", device_label(self.stage_device)))
+            .child(format!("目标 Xime {target}"))
+            .child(format!("{} 模板", self.templates.len()))
+    }
+}

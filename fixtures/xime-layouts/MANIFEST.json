@@ -1,0 +1,344 @@
+{
+  "description": "Xime-layouts 模板快照（15 模板）；上游 README/LICENSE 与 previews/scripts 开发工具不随快照",
+  "generated_at": "2026-12-24",
+  "upstream": "https://github.com/ximeiorg/xime-layouts",
+  "templates": [
+    "adcd",
+    "colorful",
+    "comma_period",
+    "fcitx5",
+    "flypy",
+    "gboard",
+    "liquidglass",
+    "liquidglass-round",
+    "msdouble",
+    "no_bubble",
+    "number_rows",
+    "piano",
+    "sougou",
+    "wetype",
+    "wubi_compact"
+  ],
+  "files": {
+    "adcd/0.jpg": {
+      "bytes": 287582,
+      "sha256": "a9f0b7732f79be3e74d3ba674bc41e671a30368d209d3cc06430cccf08358a60"
+    },
+    "adcd/xime.custom.yaml": {
+      "bytes": 2357,
+      "sha256": "afd9fdee1681bb573756e99a6345858f2d5c85e217f78e3caa9086444e5a45dd"
+    },
+    "fcitx5/xime.custom.yaml": {
+      "bytes": 27498,
+      "sha256": "1612416c72eccb87f86f31fb1caf100d5255cd300cd347c27eb6d5c8825a5373"
+    },
+    "no_bubble/0.jpg": {
+      "bytes": 274126,
+      "sha256": "04cfb29bc300096d391560d5bc18793cfe8bd4fae7147b2f8124c7e6ed757d4f"
+    },
+    "no_bubble/xime.custom.yaml": {
+      "bytes": 28335,
+      "sha256": "a2d9a4a389fbea72a0a641602ca3e0f967015f3c9b2a4d524d4f97fba420fa30"
+    },
+    "piano/xime.custom.yaml": {
+      "bytes": 19687,
+      "sha256": "4aaf813f7374b3fef887ed75101fbdf2b6684b90035af58745f4087e307350e6"
+    },
+    "piano/images/full-dark.png": {
+      "bytes": 217984,
+      "sha256": "e832c76d9c088020b0020f9aadefee551f9d203fd535227c91bdac7756dac0c6"
+    },
+    "piano/images/full-light.png": {
+      "bytes": 214487,
+      "sha256": "60747bfc393eee3bda480c0a0e68cf2f7f9f1e2152932ba356258b11af16f7fd"
+    },
+    "piano/images/number-light.png": {
+      "bytes": 179011,
+      "sha256": "ffa4183e21d5dea3c7da01921133c96a0763c601a09ef7c473c398a69f0dfd3a"
+    },
+    "piano/images/t9-light.png": {
+      "bytes": 235737,
+      "sha256": "c9ddf201fe8b80ad6e3d2607a47ad97484646ab3c9e77f3b037365e9cd66c48a"
+    },
+    "piano/sounds/piano/a3.ogg": {
+      "bytes": 5419,
+      "sha256": "e6b1480997f4322e705a5177c075ab723062bf9470d9192c74c8f3757823a2d2"
+    },
+    "piano/sounds/piano/a4.ogg": {
+      "bytes": 5810,
+      "sha256": "bfc4d0d74f469df64fd2bda23af960cea0779c79da8d4e0cb8d1e06aa1f19d95"
+    },
+    "piano/sounds/piano/a5.ogg": {
+      "bytes": 5897,
+      "sha256": "503acfe9f577f9637debc5130f8e8a684a0ee5d7eb2ee3f1f34dca7e28220828"
+    },
+    "piano/sounds/piano/as4.ogg": {
+      "bytes": 5850,
+      "sha256": "1a0b7e55de69a59046e5f3608f84930aceb186b16ec7e8633d967159372d8889"
+    },
+    "piano/sounds/piano/as5.ogg": {
+      "bytes": 5972,
+      "sha256": "8c9a003d6709516aa28273f68ab1691951bdc27de4b22c2016a9989be3866973"
+    },
+    "piano/sounds/piano/b3.ogg": {
+      "bytes": 5423,
+      "sha256": "cfcfa80eda411a1bd4df78b645419ae7b529a0a1cdb058e3682858a09b604f88"
+    },
+    "piano/sounds/piano/b4.ogg": {
+      "bytes": 5788,
+      "sha256": "7c8baf55e75113698cc62964658bbbec6854b6153dcf24aa9a8122b54d78dbc1"
+    },
+    "piano/sounds/piano/b5.ogg": {
+      "bytes": 5919,
+      "sha256": "e742b9c0fae21d27a635664a9d8abd7b571da0546ba147de9310ceac7cdc6acf"
+    },
+    "piano/sounds/piano/c3.ogg": {
+      "bytes": 5210,
+      "sha256": "ac4e50910177fb6ae0435a5fd4c2183862670b4cd54ada97c0bf6128e68e90cb"
+    },
+    "piano/sounds/piano/c4.ogg": {
+      "bytes": 5488,
+      "sha256": "15de22edd94ea33a4f9a6dce555898dbb5c2004760e69c21883a5be948657316"
+    },
+    "piano/sounds/piano/c5.ogg": {
+      "bytes": 5854,
+      "sha256": "1020d46b5e20702c915f5ef67d0c115e6f1a8e4220e4315f725c6ffb362d8a8e"
+    },
+    "piano/sounds/piano/c6.ogg": {
+      "bytes": 5921,
+      "sha256": "757f727849c4e90fefec4e8723e1858f7a3c509449a81827499ef64ba6108a4d"
+    },
+    "piano/sounds/piano/cs4.ogg": {
+      "bytes": 5524,
+      "sha256": "4c88b82cc0d53336b1917aebb097c12980b9000d3ca0d90024e063d7dbce3ceb"
+    },
+    "piano/sounds/piano/cs5.ogg": {
+      "bytes": 5862,
+      "sha256": "256cf566dcf89d84765ebbc56ad40b96c15fb8974ab3746902a3d8d3e59063de"
+    },
+    "piano/sounds/piano/cs6.ogg": {
+      "bytes": 5973,
+      "sha256": "8a1d2b204748e22e42c17597af441b479dc54ba83052e322a066c30e5063303f"
+    },
+    "piano/sounds/piano/d3.ogg": {
+      "bytes": 5200,
+      "sha256": "f702eaa818bb2b6fc01d974836b19471729285b75674a6bbb61a5b3941185385"
+    },
+    "piano/sounds/piano/d4.ogg": {
+      "bytes": 5550,
+      "sha256": "466d548dea40363a14f8293c4386a149f310bdc011cae56f08048fa080bc0b91"
+    },
+    "piano/sounds/piano/d5.ogg": {
+      "bytes": 5969,
+      "sha256": "e108018383d8e2fb0ab09915717e90414f3c1c508b134307436886bce3bad79a"
+    },
+    "piano/sounds/piano/ds4.ogg": {
+      "bytes": 5531,
+      "sha256": "ccbe4907f88950bb1b35d4720399345e7802105d1051f23b2abbe2d050352f0d"
+    },
+    "piano/sounds/piano/ds5.ogg": {
+      "bytes": 6029,
+      "sha256": "34083e13f3dfc314ebcc6c8362dec947d36306564c6afb6921cc9071d6d62813"
+    },
+    "piano/sounds/piano/e3.ogg": {
+      "bytes": 5289,
+      "sha256": "45098c52325cd14161d0b216791725867c8018c56eb82f08af3f2b8c71ea1bf5"
+    },
+    "piano/sounds/piano/e4.ogg": {
+      "bytes": 5516,
+      "sha256": "a9a4e8b5b6a69558b7c853f184c36a6bbc3950338ed48b520c27294651c40107"
+    },
+    "piano/sounds/piano/e5.ogg": {
+      "bytes": 5988,
+      "sha256": "26782c26e105218055f49538af2fc7972a6b1aaac9f9c7603c4b550aed911efb"
+    },
+    "piano/sounds/piano/f3.ogg": {
+      "bytes": 5407,
+      "sha256": "4209bd722197bd44a4897aee73e7a211a999e939a8e395a670cafc238639a1b0"
+    },
+    "piano/sounds/piano/f4.ogg": {
+      "bytes": 5711,
+      "sha256": "f6c3b5f3558cc2632bf5c16aa016a9d0d13e920c393e61865fbf07022b164330"
+    },
+    "piano/sounds/piano/f5.ogg": {
+      "bytes": 6037,
+      "sha256": "39579cc03c27e7a99f5b29de8c6bad954765fcedaddd3a699cb41145d7971845"
+    },
+    "piano/sounds/piano/fs4.ogg": {
+      "bytes": 5736,
+      "sha256": "cfd5605c9a084e7419857fd1a8da5bcdc65ba6ae259bd762d1f2aaa7f4cd0482"
+    },
+    "piano/sounds/piano/fs5.ogg": {
+      "bytes": 5900,
+      "sha256": "8850febd02d73fc39076ed5e81c0111f5bf422f07d70d0715d03a9d7dc12e5b4"
+    },
+    "piano/sounds/piano/g3.ogg": {
+      "bytes": 5422,
+      "sha256": "9814fe6c2fdeb5a9d8f1919e71b06c8cf83b2f39fae279708009de2ac8f09516"
+    },
+    "piano/sounds/piano/g4.ogg": {
+      "bytes": 5786,
+      "sha256": "9a99ee037816e9a2a927edbb307cfe7ae092d771199e259ca0310ec4519c2d2d"
+    },
+    "piano/sounds/piano/g5.ogg": {
+      "bytes": 5991,
+      "sha256": "2f0876fafead69447d35e4fb486880366444527753a977d2660c0d84f22276df"
+    },
+    "piano/sounds/piano/gs4.ogg": {
+      "bytes": 5814,
+      "sha256": "64a48e5327dd428ca49ccea2edf1ed55ba4966ca719bde3b73bda2ae70a590c7"
+    },
+    "piano/sounds/piano/gs5.ogg": {
+      "bytes": 5956,
+      "sha256": "f1c65c819ad9cdf8e38a964af3619aa0980957c6b2272403ad019eb6de70c4a6"
+    },
+    "number_rows/LICENSE": {
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "number_rows/xime.custom.yaml": {
+      "bytes": 2591,
+      "sha256": "88d6e994f193a74ae8be95e134f46cbccbb39d970aed68e6e720dff560b0e271"
+    },
+    "number_rows/images/number_rows.jpg": {
+      "bytes": 258922,
+      "sha256": "793b8fc0651a4bfa2fb4f05062d362cab744d104bf30005c180d1489b44a4510"
+    },
+    "wetype/0.jpg": {
+      "bytes": 297106,
+      "sha256": "1c40b8670d8a644a6f42039ae9901b8933615cb7aaeba7c5ecc7a822bcf74d5a"
+    },
+    "wetype/1.jpg": {
+      "bytes": 287640,
+      "sha256": "6e58967b0ba07d282dcb7520d66ee33964dfec51b4dc256f6a12c74dc07873a3"
+    },
+    "wetype/2.jpg": {
+      "bytes": 248290,
+      "sha256": "6ab301c520d3b62b36a998ec3e26b5ecbac6fca138419b17e2d6739d01782159"
+    },
+    "wetype/3.jpg": {
+      "bytes": 262149,
+      "sha256": "42e56dc3f886d06ab5e06aa9c346647e074acd78757a9caf1c41272e22bf2324"
+    },
+    "wetype/xime.custom.yaml": {
+      "bytes": 19440,
+      "sha256": "bc9a15b97e96702163eb9c2d069839b3155a8abd684db7f1314462a8071dac78"
+    },
+    "sougou/0.jpg": {
+      "bytes": 274171,
+      "sha256": "67e2e11b7fd24aad02a5872b86661fcdcab254dc1d78851be4da9fabe89ddcae"
+    },
+    "sougou/1.jpg": {
+      "bytes": 257566,
+      "sha256": "f10423ae7dc6cfdbe5e698a9036a849f35c58622f66467544963f98a2f3c52e8"
+    },
+    "sougou/2.jpg": {
+      "bytes": 238509,
+      "sha256": "b85dbc9c0f002096c19d5b79734c38f816b73019570e16ceb87b6372c344de42"
+    },
+    "sougou/xime.custom.yaml": {
+      "bytes": 22508,
+      "sha256": "704e346ca3ec149212a4c4d107b3f94d03c228d4187742f26e4d6fdb61b68967"
+    },
+    "flypy/xime.custom.yaml": {
+      "bytes": 12145,
+      "sha256": "374436059654282d191cbaef10eeb2a33fc00d8566e268556a6434cb9429a7c4"
+    },
+    "flypy/images/0.jpg": {
+      "bytes": 318605,
+      "sha256": "8a2d7b5ae4dce018eafbaff0e49b3c9e2c024c191817dcb2d8c5ffc8bc8f241d"
+    },
+    "msdouble/xime.custom.yaml": {
+      "bytes": 13974,
+      "sha256": "546818990de4e6ed93a4b7f3ea7534141d317b9f89b47d59ddd5d5a54142fb33"
+    },
+    "msdouble/images/0.jpg": {
+      "bytes": 273556,
+      "sha256": "8c07d220e5a6c3dded5a8c7331704e8eea9e392ebf49edb98380cbdb3ecd0b00"
+    },
+    "liquidglass-round/0.png": {
+      "bytes": 1083216,
+      "sha256": "cef3170f622ec0cc7d6ddef08f48bf6fa011566f14a33f7ef0e8abd6302accea"
+    },
+    "liquidglass-round/1.png": {
+      "bytes": 959065,
+      "sha256": "cb271ccf468fe992cb177f47a114bd50ec961c134e528d5571034ba6330ff5ad"
+    },
+    "liquidglass-round/xime.custom.yaml": {
+      "bytes": 1513,
+      "sha256": "cf0292d04e5030acade45601121c6a8d8ffe1f6f52b2522092788f81452c22d6"
+    },
+    "gboard/xime.custom.yaml": {
+      "bytes": 46079,
+      "sha256": "4914450a590fa8c552ecf35987b3ee10a30a434b192605e05b6325a4172aa3fc"
+    },
+    "gboard/images/0.jpg": {
+      "bytes": 190459,
+      "sha256": "9119086934c9f9c818e5417bce7e282f486d3224a602329b5677d926c11d2e87"
+    },
+    "gboard/images/1.jpg": {
+      "bytes": 178360,
+      "sha256": "34103fbd4b4eea38475419700b880f0d43de02c6c2f6a25da3d73500cdac573c"
+    },
+    "gboard/images/2.jpg": {
+      "bytes": 165361,
+      "sha256": "78ad5146742804774dbaa3273294a1fa31fba7ffb0e6f93bcec4829b0d195c1a"
+    },
+    "gboard/images/3.jpg": {
+      "bytes": 185119,
+      "sha256": "141576db8bf56078098fcd8065e976c64fb5b66f958c1be5138d4a0773541fb4"
+    },
+    "comma_period/0.jpg": {
+      "bytes": 270589,
+      "sha256": "78eaa197add29b4dabe7cc90fcf944287e6430b528f3c12e065b624c018f5c0e"
+    },
+    "comma_period/xime.custom.yaml": {
+      "bytes": 1478,
+      "sha256": "3727498bc94c0867affb14a4af1942572855d720a3cdbae2a93cd8ce651b4099"
+    },
+    "liquidglass/0.png": {
+      "bytes": 753882,
+      "sha256": "4f13fa933b4d1462d9abb6ec528998ffa076cc458a1ed98d7117a2b2c84e0d08"
+    },
+    "liquidglass/1.png": {
+      "bytes": 1105129,
+      "sha256": "3b34ffd629106803eeb524248012b29c2471ef51e1f56cdcce6018d7fdd6bb45"
+    },
+    "liquidglass/xime.custom.yaml": {
+      "bytes": 1452,
+      "sha256": "b2da4b6633baf697fb09d2deb615729daf91914dda3563667cb8d1edda9b6cdd"
+    },
+    "colorful/xime.custom.yaml": {
+      "bytes": 24296,
+      "sha256": "1a4729ff391c2fb919970a1f0a4a3c9c279bf128a3e285636e179925d68e9411"
+    },
+    "colorful/images/full-dark.png": {
+      "bytes": 287004,
+      "sha256": "bebb3b1866e58596bc738dc9d507f28aae9a11580fbd92ff72da9ca684073abf"
+    },
+    "colorful/images/full-light.png": {
+      "bytes": 283291,
+      "sha256": "3f24de8f11c0289680563a635e53be682553c2067d43b6f464f7620b4b4c3ff6"
+    },
+    "colorful/images/symbols-dark.png": {
+      "bytes": 255133,
+      "sha256": "d99c05930aea40b39d820fa451e89ca9ea11361a418b79acf4bb6799e4550209"
+    },
+    "colorful/images/t9-dark.png": {
+      "bytes": 248515,
+      "sha256": "3ca92f8eb2e1b5a7ae08d8d08e3d41de77714fa903cc3e3cdc8d471c8c523dc8"
+    },
+    "wubi_compact/LICENSE": {
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "wubi_compact/xime.custom.yaml": {
+      "bytes": 10685,
+      "sha256": "30684dc7767d5a654031f3c38dfb7b3973a70140e2fd1012468c59b18dbe10a9"
+    },
+    "wubi_compact/images/0.jpg": {
+      "bytes": 348306,
+      "sha256": "fe703480e6de672e2a1213cb56bfe9bcadfc148d758843f8e36d7fb7212f003a"
+    }
+  }
+}

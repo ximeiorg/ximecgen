@@ -17,7 +17,7 @@ local.properties
 /.idea
 /target
 /web/src/pkg/
-/web/node_modules/
+/*/node_modules/
 /web/dist/
 app/src/main/jniLibs/
 /.kotlin/dist/

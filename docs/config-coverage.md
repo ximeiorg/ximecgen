@@ -3,7 +3,8 @@
 > 对照对象：
 > - 文档：`https://ime.ximei.me/features/keyboard-config-v2.html`（新版）、`.../keyboard-config.html`（旧版）
 > - 源码/基座：`Xime/app/src/main/assets/xime.yaml`、`KeysConfigHelper.kt`、`KeyBinding.kt`、`KeyActionRegistry.kt`、`GestureAction.kt`、`docs/config_examples/*`
-> - 结论：**旧计划只覆盖了大部分「布局/按键」主路径，并未覆盖全部配置项**；以下为完整盘点与已发现的缺口。详细字段/默认值/怪癖在阶段 0 转成 `docs/config-spec.md`。
+> - 结论：**旧计划只覆盖了大部分「布局/按键」主路径，并未覆盖全部配置项**；以下为完整盘点与已发现的缺口。
+> - **阶段 0.2 已完成**：详细字段/默认值/合并/几何/配色/字体/怪癖/测试矩阵已转入 `docs/config-spec.md`、`docs/config-merge-rules.md`、`docs/layout-geometry.md`、`docs/theme-color-rules.md`、`docs/font-policy.md`、`docs/config-quirks.md`、`docs/parity-matrix.md`（源码基线 Xime `b9e7b678` ≈ v3.7.2）。
 
 ## 0. 已发现的关键遗漏/修正（需回写计划）
 

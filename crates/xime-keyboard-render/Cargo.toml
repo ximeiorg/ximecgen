@@ -9,5 +9,13 @@ description = "共享渲染器：KeyboardScene → RGBA 位图（tiny-skia 纯 R
 xime-keyboard-core.workspace = true
 tiny-skia.workspace = true
 image.workspace = true
+cosmic-text.workspace = true
+fontdb.workspace = true
+swash.workspace = true
+
+[dev-dependencies]
+xime-config-core.workspace = true
+xime-versions.workspace = true
+serde_json.workspace = true
 [lints]
 workspace = true

@@ -20,9 +20,20 @@
     "path": "config_examples/",
     "upstream_path": "docs/config_examples/",
     "dirs": [
-      "cangjie", "colorful", "comma_period", "flypy", "full", "gesture_verify",
-      "glass", "msdouble", "no_bubble", "number_row", "shortcut",
-      "theme", "theme_accent", "wubi_compact"
+      "cangjie",
+      "colorful",
+      "comma_period",
+      "flypy",
+      "full",
+      "gesture_verify",
+      "glass",
+      "msdouble",
+      "no_bubble",
+      "number_row",
+      "shortcut",
+      "theme",
+      "theme_accent",
+      "wubi_compact"
     ],
     "synced_at": "2026-12-24"
   },
@@ -30,5 +41,22 @@
     "基座快照用于解析合并回归、Resolved 模型 golden 与版本目录锚点。",
     "历史版本基座快照后续按版本目录补充到 base/<version>/。",
     "更新流程见 docs/version-model.md（上游差异检查 SOP）。"
-  ]
+  ],
+  "historical_bases": {
+    "manifest": "base/MANIFEST.json",
+    "supported_window": "最近 3 个稳定版本（3.7.0 / 3.7.1 / 3.7.2）+ 最新 HEAD 基线快照（3.7.3-dev.b9e7b678）",
+    "snapshots": [
+      "3.7.0",
+      "3.7.1",
+      "3.7.2"
+    ],
+    "note": "只适配最近 3 个版本；更早版本基座已从 fixtures 移除，历史锚点保留在 docs/research/ 供参考"
+  },
+  "screenshots": {
+    "path": "screenshots/",
+    "upstream": "docs/Screenshot/",
+    "count": 19,
+    "device_path": "screenshots/device-3.7.0-1272x2800/",
+    "note": "上游参考截图 + 连接真机（Xime 3.7.0，1272x2800@560）按模板/明暗采集的 26 键中文参考图；采集脚本 scripts/research/capture_reference.sh"
+  }
 }

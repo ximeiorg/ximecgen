@@ -384,10 +384,11 @@ fn field_descriptors_cover_sections() {
 
 #[test]
 fn bundled_default_yaml_valid() {
-    // Android"新建配置"内置模板随仓库更新，必须始终通过解析与校验
+    // "新建配置"内置默认模板随仓库更新，必须始终通过解析与校验
+    // （原为 Android assets 内置模板，Android 删除后移至 fixtures 保留回归）
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../../app/src/main/assets/default_xime.yaml"
+        "/../../fixtures/xime/default_custom.yaml"
     );
     let yaml = std::fs::read_to_string(path).unwrap();
     let v = parser::yaml_to_value(&yaml).unwrap();

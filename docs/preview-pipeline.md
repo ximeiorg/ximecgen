@@ -1,6 +1,8 @@
 # 实时预览管线（preview-pipeline）
 
-> 状态：骨架（源自计划 §3.8）。落地于阶段 2.5 / 4.2。
+> 状态：核心侧落地（阶段 2.5）。失效映射 `xime-keyboard-core::invalidation`、
+> 渲染/整形缓存与单飞 `xime-keyboard-render::{render_cache, text}`、
+> 性能基准 `tests/preview_perf_test.rs`；宿主线程接线（§5）随阶段 3/4。
 
 ## 1. 数据流
 
@@ -57,6 +59,9 @@
 
 ## 7. TODO
 
-- 失效范围映射表实现（阶段 2.5）
-- 性能基准：单键编辑 / 主题切换 / 布局修改 / 拖动取色
-- revision 单飞与取消测试
+- ~~场景差值输出~~ 已实现（阶段 2.1）：`KeyboardScene::diff()` / `layer_hashes()` / `Node::content_hash()`（`xime-keyboard-core` `diff.rs`）
+- ~~失效范围映射表实现（配置路径 → diff 消费，阶段 2.5）~~ 已实现：`xime-keyboard-core::invalidation`（`scopes_for_pointers`，InvalidScope 六档 + Full 吸收）
+- ~~性能基准：单键编辑 / 主题切换 / 布局修改~~ 已实现（阶段 2.5）：`xime-keyboard-render` `tests/preview_perf_test.rs`（debug 放宽 5×防回归；拖动取色随宿主阶段）
+- ~~revision 单飞与取消测试~~ 已实现：`render_cache::RevisionGate`（过期 revision 丢弃）
+- 缓存粒度说明：渲染缓存当前为**层**粒度（`RenderCache`，4 键有界）；节点级/脏矩形细化留阶段 3 GPUI 接线后按实测决定
+- shaping 缓存正确性前提：文本原点整数对齐（缓存相对坐标 blit）+ `CacheKey` 子像素分箱 + 字体纪元整体失效（`ShapeCache`）

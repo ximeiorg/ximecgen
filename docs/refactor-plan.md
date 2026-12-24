@@ -113,7 +113,7 @@ Xime-layouts / 远端索引 / 本地 .yaml .xly / 用户工程
 | `crates/xime-layouts` | 模板库索引、内置快照、`.yaml`/`.xly` 导入导出、资源与安全校验 | 远端同步逻辑可选 |
 | `crates/xime-device-link` | 设备推送抽象与协议客户端（先接口 + 手动 URI/上传实现，后续补 P2P） | 见 §4.9 |
 | `apps/desktop` | GPUI Kit 应用（macOS / Windows / Linux；若 spike 通过则同源 Web/Android 入口） | 取代现有 Web/Android 编辑器成为主产品 |
-| `tools/ximecgen-cli` | AI 友好命令行：工程/配置查询与批量修改、版本特性查询、校验、预览渲染 PNG/场景、模板/资源、导入导出、后续设备推送 | 与桌面端共享 core/versions/layouts/render，不依赖 GPUI；供 AI/CI/脚本使用（§3.11） |
+| `apps/cli` | AI 友好命令行：工程/配置查询与批量修改、版本特性查询、校验、预览渲染 PNG/场景、模板/资源、导入导出、后续设备推送 | 与桌面端共享 core/versions/layouts/render，不依赖 GPUI；供 AI/CI/脚本使用（§3.11） |
 | `web/`（现有） | 候选 fallback：保留 React 壳 + 接入 core/render WASM 位图；若阶段 0.5 spike 通过，可由统一 GPUI Web 入口替代/退役 | 仅在 GPUI Web 方案未通过时投入 |
 | `app/`（现有 Android） | 冻结，不再投入 JNI/Compose 预览；仅当 GPUI Android spike 通过时改为 GPUI 宿主接入 | 条件性统一 GPUI |
 
@@ -613,7 +613,7 @@ GPUI Kit 官方对 WebAssembly 的定位仍是「仅用于演示」：单 canvas
   - 首版：三栏 + 预览组件交互态、模板/工程、直接导入 yaml/xly、四分区+原始 YAML、版本选择器/版本兼容校验、资源列表与导入、导出 yaml/xly、三端打包。
   - 后续：资源包分享/另存模板/模板缩略图管理、特性矩阵独立窗口增强、独立预览窗口、设备推送、自动更新/版本数据包。
 
-### 3.11 AI 友好的命令行工具（tools/ximecgen-cli）
+### 3.11 AI 友好的命令行工具（apps/cli）
 
 目标：让 AI / 脚本 / CI 可以**不经过 GUI** 完成「读配置 → 查询字段与版本能力 → 修改 → 校验 → 渲染预览图 → 导出/导入」的完整闭环；CLI 与桌面端复用同一套 core/versions/layouts/render 库，不维护第二套逻辑。
 
@@ -623,13 +623,13 @@ GPUI Kit 官方对 WebAssembly 的定位仍是「仅用于演示」：单 canvas
 - **稳定退出码与错误结构**：0 成功；1 校验/操作失败；2 用法错误；3 未找到；4 版本不兼容（按需细化）；错误含 `code`、`message`、`path`、`hint`，可定位到 JSON Pointer。
 - **可脚本化**：支持 `-` 表示 stdin/stdout；非交互模式永不提问（破坏性操作要显式 `--yes`/`--force`）；原子写文件；`--dry-run` 输出将发生的变化而不落盘；`--json` 输出禁止混入人类提示。
 - **同一文档模型**：操作与桌面编辑器一致走 WorkingDocument + ops（保留字段顺序、未知字段、YAML 1.2 `y/n` 字符串）；导出规范化不保留注释；所有修改先经过 validate。
-- **可发现性（供 AI 自描述）**：`ximecgen help --json` / `commands --json` 输出命令树、参数、输出 schema 版本；`schema --json` 提供字段描述/默认值/版本/平台；`actions --json` 提供合法动作与命令；`version features` 提供版本特性矩阵。
+- **可发现性（供 AI 自描述）**：`xcg help --json` / `commands --json` 输出命令树、参数、输出 schema 版本；`schema --json` 提供字段描述/默认值/版本/平台；`actions --json` 提供合法动作与命令；`version features` 提供版本特性矩阵。
 - **安全边界**：路径限制在项目/指定文件内；`.xly` 解包沿用白名单/防穿越；不执行布局包或用户内容中的任何脚本/命令；网络相关命令（模板远端同步、设备推送）显式参数开启。
 
 #### 3.11.2 命令树（规划）
 
 ```
-ximecgen
+xcg
 ├── project
 │   ├── init [--template <id>] [--blank] [--target-version <v>] --dir <path>
 │   ├── import <file.yaml|file.xly> --dir <path>
@@ -684,18 +684,18 @@ ximecgen
 
 #### 3.11.3 AI 典型工作流（示例意义）
 
-1. `ximecgen template list --json` 找合适模板 → `ximecgen project init --template gboard --dir ./my-layout`。
-2. `ximecgen doc schema --target latest --json` / `doc describe ./my-layout /keyboard/qwerty/keys/q/swipe_up --json` 了解字段与限制。
-3. `ximecgen doc apply ./my-layout --ops - --dry-run --json`（AI 通过 stdin 提交批量路径修改）→ 确认 diff 后再执行（去掉 dry-run）。
-4. `ximecgen doc validate --json` 检查结构/版本兼容 → 失败则按返回 `path`/`code` 修正。
-5. `ximecgen preview render ./my-layout --out preview.png --device phone --dark --section qwerty --interaction 'q:long_press' --meta meta.json` 生成图片+命中图供 AI/人类检查；多设备多状态批量渲染。
-6. `ximecgen export ./my-layout --format xly --out my-layout.xly` 或后续 `device push`。
+1. `xcg template list --json` 找合适模板 → `ximecgen project init --template gboard --dir ./my-layout`。
+2. `xcg doc schema --target latest --json` / `doc describe ./my-layout /keyboard/qwerty/keys/q/swipe_up --json` 了解字段与限制。
+3. `xcg doc apply ./my-layout --ops - --dry-run --json`（AI 通过 stdin 提交批量路径修改）→ 确认 diff 后再执行（去掉 dry-run）。
+4. `xcg doc validate --json` 检查结构/版本兼容 → 失败则按返回 `path`/`code` 修正。
+5. `xcg preview render ./my-layout --out preview.png --device phone --dark --section qwerty --interaction 'q:long_press' --meta meta.json` 生成图片+命中图供 AI/人类检查；多设备多状态批量渲染。
+6. `xcg export ./my-layout --format xly --out my-layout.xly` 或后续 `device push`。
 - 所有命令输出结果写入临时文件/指定路径，AI 可只读必要 JSON + PNG，不依赖 GUI；同一 ops 文件可重复执行、结果确定。
-- 桌面端与 CLI 共享库：CLI 不另写渲染/校验；CLI 的 ops 格式同时可作为桌面端/未来 MCP/自动化的接口基础（后续可加 `ximecgen mcp` 包装，不在首版承诺）。
+- 桌面端与 CLI 共享库：CLI 不另写渲染/校验；CLI 的 ops 格式同时可作为桌面端/未来 MCP/自动化的接口基础（后续可加 `xcg mcp` 包装，不在首版承诺）。
 
 #### 3.11.4 实现与验收
 
-- CLI 作为 `tools/ximecgen-cli` 独立二进制（`cargo install --path tools/ximecgen-cli` / 随 release 附带各平台二进制）；仅依赖 core/versions/layouts/render，不依赖 GPUI（便于在服务器/CI/低资源环境运行）。
+- CLI 作为 `apps/cli` 独立二进制（二进制名 `xcg`）（`cargo install --path apps/cli` / 随 release 附带各平台二进制）；仅依赖 core/versions/layouts/render，不依赖 GPUI（便于在服务器/CI/低资源环境运行）。
 - 阶段 1 先实现 `doc get/set/apply/validate/schema/actions`、`version`、`project` 基础；阶段 2 加 `preview render/scene/hitmap`；阶段 3 加 `template/resource/export/import`；阶段 7 加 `device`。
 - **验收**：
   - 在无 GUI 的 Linux CI 容器内完成示例闭环（模板→修改→校验→PNG 渲染→导出 xly）。

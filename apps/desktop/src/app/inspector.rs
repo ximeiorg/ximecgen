@@ -1,0 +1,872 @@
+//! 检查器：六页签（常规/配色/外观/布局手势/校验/YAML）+ 表单引擎接线 + 布局编辑器。
+
+use super::*;
+
+impl Workspace {
+    pub(super) fn render_inspector(
+        &mut self,
+        colors: &ThemeColor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let weak = cx.entity().downgrade();
+        let idx = InspectorTab::ALL
+            .iter()
+            .position(|t| *t == self.inspector_tab)
+            .unwrap_or(0);
+        let tabs = TabBar::new("inspector-tabs")
+            .segmented()
+            .selected_index(idx)
+            .children(InspectorTab::ALL.iter().enumerate().map(|(i, tab)| {
+                let weak = weak.clone();
+                let label = tab.label().to_string();
+                Tab::new().label(label).on_click(move |_, _, cx| {
+                    if let Some(this) = weak.upgrade() {
+                        this.update(cx, |this, cx| {
+                            this.inspector_tab = InspectorTab::ALL[i];
+                            cx.notify();
+                        });
+                    }
+                })
+            }));
+        div()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(colors.sidebar)
+            .border_l_1()
+            .border_color(colors.sidebar_border)
+            .child(div().px(rems(0.75)).py(rems(0.5)).child(tabs))
+            .child(match self.inspector_tab {
+                InspectorTab::General => self.render_inspector_general(colors, window, cx),
+                InspectorTab::Theme => self.render_inspector_theme(colors, window, cx),
+                InspectorTab::Appearance => self.render_inspector_appearance(colors, window, cx),
+                InspectorTab::Layout => self.render_inspector_layout(colors, window, cx),
+                InspectorTab::Validate => self.render_inspector_validate(colors, cx),
+                InspectorTab::Yaml => self.render_inspector_yaml(colors, window, cx),
+            })
+    }
+
+    pub(super) fn render_inspector_general(
+        &mut self,
+        colors: &ThemeColor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let root = self.cfg_value();
+        let row = |label: SharedString, value: String| {
+            div()
+                .flex()
+                .flex_row()
+                .justify_between()
+                .py(rems(0.25))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child(label),
+                )
+                .child(div().text_xs().child(value))
+        };
+        let dir = self
+            .project
+            .dir
+            .as_ref()
+            .map(|d| d.display().to_string())
+            .unwrap_or_else(|| "（未命名）".into());
+        let target = if self.target == "latest" {
+            "最新".into()
+        } else {
+            self.target.clone()
+        };
+        let validation = match &self.validation {
+            Some(v) if v.errors == 0 && v.warnings == 0 => "通过".into(),
+            Some(v) => format!("{} 错误 / {} 警告", v.errors, v.warnings),
+            None => "（无配置）".into(),
+        };
+        div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .p(rems(0.75))
+            .child(row("工程".into(), self.project.name()))
+            .child(row("目录".into(), dir))
+            .child(row("目标版本".into(), target))
+            .child(row(
+                "模板来源".into(),
+                self.project
+                    .meta
+                    .template
+                    .clone()
+                    .unwrap_or_else(|| "—".into()),
+            ))
+            .child(row(
+                "保存状态".into(),
+                if self.project.dir.is_none() {
+                    "未命名".into()
+                } else if self.project.dirty {
+                    "未保存".into()
+                } else {
+                    "已保存".into()
+                },
+            ))
+            .child(row("校验".into(), validation))
+            .child(match &self.stage_selected {
+                Some((id, ptr)) => row(
+                    "已选键".into(),
+                    format!(
+                        "{id}{}",
+                        ptr.as_ref().map(|p| format!(" · {p}")).unwrap_or_default()
+                    ),
+                ),
+                None => div(),
+            })
+            // ―― 常规表单（4.3）：metadata / 显示模式 / 主题引用 / 索引端点 ――
+            .child(
+                div()
+                    .border_t_1()
+                    .border_color(colors.sidebar_border)
+                    .mx(rems(0.75)),
+            )
+            .child(self.render_form_sections(
+                colors,
+                &["metadata", "style"],
+                None,
+                &root,
+                window,
+                cx,
+            ))
+    }
+
+    // ══════════════════════════════════════════════════════════════════
+    // 表单引擎（4.3）：descriptor 渲染 + pointer 读写 + 版本徽标
+    // ══════════════════════════════════════════════════════════════════
+
+    pub(super) fn render_inspector_yaml(
+        &mut self,
+        colors: &ThemeColor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        // 格式化消费（on_mouse_down 无 Window）
+        if self.yaml_format_pending {
+            self.yaml_format_pending = false;
+            match self.normalized_yaml() {
+                Ok(y) => {
+                    self.yaml_editor
+                        .update(cx, |e, cx| e.set_value(y.clone(), window, cx));
+                    self.commit_yaml(y, cx);
+                    self.status = "已格式化（不保留注释）".into();
+                }
+                Err(e) => self.status = format!("格式化失败：{e}").into(),
+            }
+        }
+        // 非聚焦时跟随 custom_text（表单/撤销/布局改动同步进编辑器）
+        let cur = self.yaml_editor.read(cx).value().to_string();
+        if cur != self.project.custom_text {
+            let fh = self.yaml_editor.focus_handle(cx);
+            if !fh.is_focused(window) {
+                self.yaml_editor.update(cx, |e, cx| {
+                    e.set_value(self.project.custom_text.clone(), window, cx)
+                });
+            }
+        }
+
+        let issues = self
+            .validation
+            .as_ref()
+            .map(|v| (v.errors, v.warnings))
+            .unwrap_or((0, 0));
+        let weak = cx.entity().downgrade();
+
+        let toolbar = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(rems(0.5))
+            .px(rems(0.75))
+            .py(rems(0.375))
+            .border_b_1()
+            .border_color(colors.sidebar_border)
+            .child({
+                let w = weak.clone();
+                div()
+                    .id("yaml-format")
+                    .cursor_pointer()
+                    .text_xs()
+                    .px(rems(0.5))
+                    .py(rems(0.125))
+                    .rounded_md()
+                    .bg(colors.sidebar_accent.opacity(0.5))
+                    .hover(|s| s.bg(colors.sidebar_accent.opacity(0.8)))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        if let Some(this) = w.upgrade() {
+                            this.update(cx, |t, cx| {
+                                t.yaml_format_pending = true;
+                                cx.notify();
+                            });
+                        }
+                    })
+                    .child("格式化")
+            })
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child(format!("{} 错 / {} 警", issues.0, issues.1)),
+            )
+            .child(
+                div()
+                    .flex_1()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child("与表单双向同步"),
+            );
+
+        div().flex_1().flex().flex_col().child(toolbar).child(
+            div()
+                .flex_1()
+                .overflow_hidden()
+                .child(Editor::new(&self.yaml_editor).h(gpui_kit::DefiniteLength::Fraction(1.0))),
+        )
+    }
+
+    // ―― 校验页签（4.3）：错误/警告/版本兼容分组 + 点击定位 ――
+
+    pub(super) fn render_inspector_validate(
+        &mut self,
+        colors: &ThemeColor,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let root = self.cfg_value();
+        let catalog = Catalog::builtin();
+        let target = if self.target == "latest" {
+            catalog
+                .latest_version()
+                .map(|v| v.version.clone())
+                .unwrap_or_else(|| "latest".into())
+        } else {
+            self.target.clone()
+        };
+        let report = compat::compat_report(&root, &catalog, &target);
+        let summary = self.validation.clone();
+
+        let weak = cx.entity().downgrade();
+        let issue_row = |label: String,
+                         path: String,
+                         weak: &gpui_kit::WeakEntity<Workspace>,
+                         colors: &ThemeColor| {
+            let w = weak.clone();
+            div()
+                .id(gpui_kit::ElementId::from(format!("val-{path}-{label}")))
+                .flex()
+                .flex_col()
+                .gap(rems(0.125))
+                .px(rems(0.25))
+                .py(rems(0.25))
+                .rounded_sm()
+                .cursor_pointer()
+                .hover(|s| s.bg(colors.sidebar_accent.opacity(0.3)))
+                .child(div().text_xs().child(label))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.primary)
+                        .child(path.clone()),
+                )
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    if let Some(this) = w.upgrade() {
+                        this.update(cx, |t, cx| t.jump_to_path(&path, cx));
+                    }
+                })
+        };
+
+        let mut col = div().flex().flex_col().gap(rems(0.5)).p(rems(0.75));
+
+        // ―― 错误/警告 ――
+        let head = |title: String, n: usize, colors: &ThemeColor| {
+            div()
+                .text_xs()
+                .text_color(colors.muted_foreground)
+                .child(format!("{title}（{n}）"))
+        };
+        col = col.child(head(
+            "错误".into(),
+            summary.as_ref().map(|v| v.errors).unwrap_or(0),
+            colors,
+        ));
+        match summary.as_ref() {
+            Some(v) if v.issues.is_empty() => {
+                col = col.child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child("通过"),
+                )
+            }
+            Some(v) => {
+                for issue in &v.issues {
+                    let label = format!(
+                        "{}{}",
+                        issue.message,
+                        if issue.severity.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" · {}", issue.severity)
+                        }
+                    );
+                    col = col.child(issue_row(label, issue.path.clone(), &weak, colors));
+                }
+            }
+            None => {
+                col = col.child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child("（无配置）"),
+                )
+            }
+        }
+        if let Some(v) = summary.as_ref().filter(|v| !v.notes.is_empty()) {
+            col = col.child(head("警告".into(), v.warnings, colors));
+            for note in &v.notes {
+                col = col.child(
+                    div()
+                        .px(rems(0.25))
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child(note.clone()),
+                );
+            }
+        }
+
+        // ―― 版本兼容分组 ――
+        col = col.child(head(
+            format!("版本兼容（Xime {target}）"),
+            report.unsupported.len(),
+            colors,
+        ));
+        if let (Some(entry), Some(from)) = (&report.resolved_entry, &report.approximated_from) {
+            col = col.child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child(format!("目录未精确命中——近似自 {entry}（{from}）")),
+            );
+        }
+        if report.unsupported.is_empty() {
+            col = col.child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child("无不支持字段"),
+            );
+        }
+        for u in &report.unsupported {
+            col = col.child(issue_row(
+                format!("{} · 需 ≥ {}", u.feature_id, u.introduced_in),
+                u.path.clone(),
+                &weak,
+                colors,
+            ));
+        }
+
+        // app_version 建议
+        if !report.app_version.satisfied {
+            col = col.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(rems(0.25))
+                    .p(rems(0.5))
+                    .rounded_md()
+                    .border_1()
+                    .border_color(colors.sidebar_border)
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .child(format!(
+                                "metadata.app_version：当前 {} → 建议 {}",
+                                report.app_version.current.as_deref().unwrap_or("（未写）"),
+                                report.app_version.suggested,
+                            )),
+                    )
+                    .child({
+                        let w = weak.clone();
+                        let sug = report.app_version.suggested.clone();
+                        div()
+                            .id("val-appver-apply")
+                            .cursor_pointer()
+                            .self_start()
+                            .text_xs()
+                            .px(rems(0.5))
+                            .py(rems(0.125))
+                            .rounded_md()
+                            .bg(colors.sidebar_accent.opacity(0.6))
+                            .hover(|s| s.bg(colors.sidebar_accent.opacity(0.9)))
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                if let Some(this) = w.upgrade() {
+                                    this.update(cx, |t, cx| {
+                                        t.form_types.insert(
+                                            "/metadata/app_version".into(),
+                                            FieldType::Text,
+                                        );
+                                        t.commit_form_field(
+                                            "/metadata/app_version",
+                                            sug.clone(),
+                                            cx,
+                                        );
+                                        t.status = "已应用 app_version 建议".into();
+                                    });
+                                }
+                            })
+                            .child("应用建议")
+                    }),
+            );
+        }
+
+        // 按目标版本清理
+        if !report.unsupported.is_empty() {
+            col = col.child({
+                let w = weak.clone();
+                div()
+                    .id("val-prune")
+                    .cursor_pointer()
+                    .self_start()
+                    .text_xs()
+                    .px(rems(0.5))
+                    .py(rems(0.125))
+                    .rounded_md()
+                    .bg(colors.sidebar_accent.opacity(0.5))
+                    .hover(|s| s.bg(colors.sidebar_accent.opacity(0.85)))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        if let Some(this) = w.upgrade() {
+                            this.update(cx, |t, cx| {
+                                let root = t.cfg_value();
+                                let (pruned, removed) =
+                                    compat::prune_for_target(&root, &Catalog::builtin(), &t.target);
+                                match parser::value_to_yaml(&pruned) {
+                                    Ok(y) => {
+                                        let n = removed.len();
+                                        t.mutate_custom(y, cx);
+                                        t.status = format!("已清理 {n} 个不支持字段").into();
+                                    }
+                                    Err(e) => t.status = format!("清理失败：{e}").into(),
+                                }
+                            });
+                        }
+                    })
+                    .child("按目标版本清理不支持字段")
+            });
+        }
+
+        div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .child(div().flex().flex_col().overflow_y_scrollbar().child(col))
+    }
+
+    pub(super) fn render_inspector_theme(
+        &mut self,
+        colors: &ThemeColor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let root = self.cfg_value();
+        let options = self.scheme_options.clone();
+        let sel: Option<String> = self
+            .scheme_edit
+            .as_ref()
+            .filter(|s| options.contains(s))
+            .or(options.first())
+            .cloned();
+
+        // 方案管理条
+        let weak = cx.entity().downgrade();
+        let chip = |label: SharedString, active: bool, w: &gpui_kit::WeakEntity<Workspace>| {
+            let w = w.clone();
+            div()
+                .id(gpui_kit::ElementId::from(format!("sch-{label}")))
+                .cursor_pointer()
+                .text_xs()
+                .px(rems(0.5))
+                .py(rems(0.125))
+                .rounded_md()
+                .bg(if active {
+                    colors.sidebar_accent.opacity(0.7)
+                } else {
+                    colors.sidebar.opacity(0.4)
+                })
+                .text_color(if active {
+                    colors.foreground
+                } else {
+                    colors.muted_foreground
+                })
+                .on_mouse_down(MouseButton::Left, {
+                    let label = label.clone();
+                    move |_, _, cx| {
+                        if let Some(this) = w.upgrade() {
+                            this.update(cx, |t, cx| {
+                                t.scheme_edit = Some(label.to_string());
+                                cx.notify();
+                            });
+                        }
+                    }
+                })
+                .child(label)
+        };
+        let action_btn = |label: &'static str, weak: &gpui_kit::WeakEntity<Workspace>| {
+            let w = weak.clone();
+            div()
+                .id(gpui_kit::ElementId::from(format!("sch-act-{label}")))
+                .cursor_pointer()
+                .text_xs()
+                .px(rems(0.5))
+                .py(rems(0.125))
+                .rounded_md()
+                .text_color(colors.muted_foreground)
+                .hover(|s| s.text_color(colors.foreground))
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    if let Some(this) = w.upgrade() {
+                        this.update(cx, |t, cx| t.scheme_action(label, cx));
+                    }
+                })
+                .child(label)
+        };
+        let mut bar = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(rems(0.25));
+        for o in &options {
+            bar = bar.child(chip(
+                SharedString::from(o.as_str()),
+                sel.as_deref() == Some(o.as_str()),
+                &weak,
+            ));
+        }
+        if options.is_empty() {
+            bar = bar.child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child("（无方案——+ 新建）"),
+            );
+        }
+        for l in ["复制", "删除", "+ 新建"] {
+            bar = bar.child(action_btn(l, &weak));
+        }
+
+        let scheme_form = match &sel {
+            Some(_) => self.render_form_sections(
+                colors,
+                &["color_scheme"],
+                sel.as_deref(),
+                &root,
+                window,
+                cx,
+            ),
+            None => div()
+                .p(rems(0.75))
+                .text_xs()
+                .text_color(colors.muted_foreground)
+                .child("选中或新建方案后编辑颜色"),
+        };
+
+        div().flex_1().flex().flex_col().child(
+            div()
+                .flex()
+                .flex_col()
+                .overflow_y_scrollbar()
+                .child(
+                    div()
+                        .p(rems(0.75))
+                        .border_b_1()
+                        .border_color(colors.sidebar_border)
+                        .child(bar),
+                )
+                .child(scheme_form),
+        )
+    }
+
+    /// 方案管理动作：复制 / 删除 / 新建。
+    pub(super) fn scheme_action(&mut self, label: &str, cx: &mut Context<Self>) {
+        let root = self.cfg_value();
+        let schemes = root.get("color_schemes").and_then(Value::as_object);
+        let options: Vec<String> = schemes
+            .map(|o| o.keys().cloned().collect())
+            .unwrap_or_default();
+        let sel: Option<String> = self
+            .scheme_edit
+            .as_ref()
+            .filter(|s| options.contains(s))
+            .or(options.first())
+            .cloned();
+        match label {
+            "+ 新建" => {
+                let id = Self::unique_scheme_id(&options, "scheme");
+                self.commit_pointer(
+                    &format!("/color_schemes/{id}"),
+                    Some(Value::Object(Default::default())),
+                    cx,
+                );
+                self.scheme_edit = Some(id);
+                self.status = "已新建配色方案".into();
+            }
+            "复制" => {
+                if let (Some(id), Some(map)) = (&sel, schemes) {
+                    if let Some(v) = map.get(id) {
+                        let new_id = Self::unique_scheme_id(&options, id);
+                        self.commit_pointer(
+                            &format!("/color_schemes/{new_id}"),
+                            Some(v.clone()),
+                            cx,
+                        );
+                        self.status = format!("已复制方案 {id} → {new_id}").into();
+                        self.scheme_edit = Some(new_id);
+                    }
+                }
+            }
+            "删除" => {
+                if let Some(id) = &sel {
+                    self.commit_pointer(&format!("/color_schemes/{id}"), None, cx);
+                    self.scheme_edit = None;
+                    self.status = format!("已删除方案 {id}").into();
+                }
+            }
+            _ => {}
+        }
+        cx.notify();
+    }
+
+    // ―― 外观分区（4.3）：colors / key / shadow / fonts / background ――
+
+    pub(super) fn render_inspector_appearance(
+        &mut self,
+        colors: &ThemeColor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let root = self.cfg_value();
+        let desc = self.render_form_sections(
+            colors,
+            &[
+                "keyboard_colors",
+                "keyboard_key",
+                "keyboard_shadow",
+                "keyboard_fonts",
+            ],
+            None,
+            &root,
+            window,
+            cx,
+        );
+        let bg = self.render_background_block(colors, &root, window, cx);
+        div().flex_1().flex().flex_col().child(
+            div()
+                .flex()
+                .flex_col()
+                .overflow_y_scrollbar()
+                .child(desc)
+                .child(bg),
+        )
+    }
+
+    // ══════════════════════════════════════════════════════════════════
+    // 布局与手势分区（4.3）：段选择 / 行编辑 / 键 chips / 按键检查器
+    // ══════════════════════════════════════════════════════════════════
+
+    /// keyboard.background（v3.6.0+ 玻璃/底板）自定义块：类型 + 内容 + 透明度/模糊/圆角。
+    pub(super) fn render_background_block(
+        &mut self,
+        colors: &ThemeColor,
+        root: &Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let bg_type = ops::get_by_pointer(root, "/keyboard/background/type")
+            .and_then(Value::as_str)
+            .unwrap_or("solid")
+            .to_string();
+
+        // 类型 choice
+        let weak = cx.entity().downgrade();
+        let mut type_row = div().flex().flex_row().gap(rems(0.25));
+        for t in ["solid", "gradient", "image"] {
+            let w = weak.clone();
+            let active = bg_type == t;
+            let tstr = t.to_string();
+            type_row = type_row.child(
+                div()
+                    .id(gpui_kit::ElementId::from(format!("bg-type-{t}")))
+                    .cursor_pointer()
+                    .text_xs()
+                    .px(rems(0.5))
+                    .py(rems(0.125))
+                    .rounded_md()
+                    .bg(if active {
+                        colors.sidebar_accent.opacity(0.7)
+                    } else {
+                        colors.sidebar.opacity(0.4)
+                    })
+                    .text_color(if active {
+                        colors.foreground
+                    } else {
+                        colors.muted_foreground
+                    })
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        if let Some(this) = w.upgrade() {
+                            this.update(cx, |t, cx| {
+                                t.form_types
+                                    .insert("/keyboard/background/type".into(), FieldType::Text);
+                                t.commit_form_field("/keyboard/background/type", tstr.clone(), cx);
+                            });
+                        }
+                    })
+                    .child(t),
+            );
+        }
+
+        let mut content = div().flex().flex_col().gap(rems(0.125));
+        match bg_type.as_str() {
+            "gradient" => {
+                content = content.child(self.form_pointer_row(
+                    "/keyboard/background/colors",
+                    "背景渐变色列表",
+                    "0xRRGGBB 逗号分隔（≥2 色）",
+                    FieldType::StringList,
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ))
+            }
+            "image" => {
+                content = content.child(self.form_pointer_row(
+                    "/keyboard/background/image",
+                    "背景图片",
+                    "内置名 standard/none 或相对资源路径",
+                    FieldType::Text,
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ))
+            }
+            _ => {
+                content = content.child(self.form_pointer_row(
+                    "/keyboard/background/color",
+                    "背景色",
+                    "0xRRGGBB 或 0xAARRGGBB",
+                    FieldType::Color,
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ))
+            }
+        }
+
+        div()
+            .flex()
+            .flex_col()
+            .gap(rems(0.125))
+            .p(rems(0.75))
+            .border_t_1()
+            .border_color(colors.sidebar_border)
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child("键盘背景（keyboard.background · v3.6.0+）"),
+            )
+            .child(type_row)
+            .child(content)
+            .child(self.form_pointer_row(
+                "/keyboard/background/alpha",
+                "底板不透明度",
+                "10–100（亮色）；对纯色/渐变/图片一律生效",
+                FieldType::Number,
+                root,
+                colors,
+                window,
+                cx,
+            ))
+            .child(self.form_pointer_row(
+                "/keyboard/background/alpha_dark",
+                "底板不透明度（暗）",
+                "缺省沿用亮色 alpha",
+                FieldType::Number,
+                root,
+                colors,
+                window,
+                cx,
+            ))
+            .child(self.form_pointer_row(
+                "/keyboard/background/blur_radius",
+                "窗口模糊半径",
+                "0–150 px；系统允许才生效",
+                FieldType::Number,
+                root,
+                colors,
+                window,
+                cx,
+            ))
+            .child(self.form_pointer_row(
+                "/keyboard/background/corner_radius",
+                "顶部圆角",
+                "0–96 dp",
+                FieldType::Number,
+                root,
+                colors,
+                window,
+                cx,
+            ))
+    }
+
+    /// 独立 pointer 字段行（非 descriptor 来源：background 等自定义块）。
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn form_pointer_row(
+        &mut self,
+        path: &str,
+        label: &str,
+        desc: &str,
+        ft: FieldType,
+        root: &Value,
+        colors: &ThemeColor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        self.form_pointer_row_opts(path, label, desc, ft, None, root, colors, window, cx)
+    }
+
+    /// 同上 + Select 选项（choice 渲染）。
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn form_pointer_row_opts(
+        &mut self,
+        path: &str,
+        label: &str,
+        desc: &str,
+        ft: FieldType,
+        options: Option<Vec<String>>,
+        root: &Value,
+        colors: &ThemeColor,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let d = FieldDescriptor {
+            path: path.to_string(),
+            label: label.to_string(),
+            section: "custom".to_string(),
+            field_type: ft,
+            description: desc.to_string(),
+            default: String::new(),
+            options,
+            validation: None,
+        };
+        self.form_row(&d, path, colors, root, window, cx)
+    }
+}

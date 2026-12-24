@@ -21,7 +21,7 @@
 - **几何/颜色断言优先**（键矩形、色值采样）。
 - 像素差异率阈值 + 差异热图。
 - 阈值与豁免清单：Android-only 效果（动态取色/窗口模糊近似）、抗锯齿差异、hinting。
-- 工具：`tools/ximecgen-cli` 子命令（`snapshot` / `compare`，阶段 2 实现）。
+- 工具：`apps/cli` 子命令（`snapshot` / `compare`，阶段 2 实现）。
 
 ## 4. 黄金快照流水线
 

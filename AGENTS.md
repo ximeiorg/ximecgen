@@ -1,6 +1,6 @@
 # Xime Config Generator (ximecgen)
 
-可视化编辑 Xime 输入法 `xime.yaml` / `xime.custom.yaml` 的跨平台工具，当前在重构为「纯 Rust 共享核心 + GPUI 桌面（三端）+ Web」。`app/` Android 已废弃；`web/` 保留为 fallback。规划与进度见 `docs/refactor-plan.md`、`docs/TODO.md`、`docs/config-coverage.md`。
+可视化编辑 Xime 输入法 `xime.yaml` / `xime.custom.yaml` 的跨平台工具，当前在重构为「纯 Rust 共享核心 + GPUI 桌面（三端）+ Web」。Android 已废弃（根目录 `app/` 已删除）；`web/` 保留为 fallback。规划与进度见 `docs/refactor-plan.md`、`docs/TODO.md`、`docs/config-coverage.md`。
 
 ## 常用命令
 
@@ -9,7 +9,7 @@ cargo test --workspace
 cargo fmt --all -- --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo check -p xime-config-core --target wasm32-unknown-unknown
-cargo run -p ximecgen-cli -- --help
+cargo run -p ximecgen-cli -- --help   # 二进制名 xcg
 
 cd web && pnpm install && pnpm test && pnpm run build   # 前端只用 pnpm
 ```
@@ -18,7 +18,7 @@ cd web && pnpm install && pnpm test && pnpm run build   # 前端只用 pnpm
 
 - **中文回复**；文档/注释以中文为主。
 - **前端统一 pnpm，禁止 npm / npx**；只维护 `web/pnpm-lock.yaml`。
-- **Android 已废弃**：不要编写/修改 Android 代码、不做 Android 适配或 spike、不主动跑 Android 构建。
+- **Android 已废弃**：`app/` 已删除（内置默认模板移至 `fixtures/xime/default_custom.yaml` 保留回归）；不要编写/修改 Android 代码、不做 Android 适配或 spike、不主动跑 Android 构建。
 - 不自行 `git commit`（除非用户明确要求）；最小修改，一次只做一个功能点并端到端验证。
 - 禁止 clean 构建、不要覆盖用户未提交改动或删除未知产物。
 - 代码注释简洁；不执行布局包内容；`.xly` 解包必须白名单 + 防路径穿越。

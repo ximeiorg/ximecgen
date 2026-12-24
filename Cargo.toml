@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+  "apps/desktop",
   "crates/xime-config-core",
   "crates/xime-versions",
   "crates/xime-keyboard-core",
@@ -8,10 +9,9 @@ members = [
   "crates/xime-keyboard-gpui",
   "crates/xime-layouts",
   "crates/xime-device-link",
-  "tools/ximecgen-cli",
+  "apps/cli",
 ]
 
-# apps/desktop 在阶段 4 加入（gpui-kit 依赖较重，暂不占 workspace）
 
 [profile.release]
 lto = true
@@ -25,6 +25,8 @@ edition = "2021"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
+# GPUI Kit 1.1.0：GPUI + base + component + assets 一揽子（阶段 4 桌面）
+gpui-kit = { version = "1.1.0", features = ["x11"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 serde-saphyr = "1.2"
@@ -32,15 +34,28 @@ thiserror = "2"
 wasm-bindgen = "0.2"
 js-sys = "0.3"
 blake3 = "1"
-clap = { version = "4", features = ["derive"] }
 image = { version = "0.25", default-features = false, features = ["png"] }
 tiny-skia = "0.11"
 toml = "0.8"
+# 文本栈（阶段 2.1 确认版本，TODO 2.4 落地整形/光栅化；wasm 需可编译）
+# cosmic-text 0.19 内部用 harfrust（rustybuzz 分支）整形，无需直依赖 rustybuzz
+cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
+fontdb = { version = "0.23", default-features = false, features = ["std"] }
+swash = { version = "0.2", default-features = false, features = ["std"] }
+include_dir = "0.7"
+sha2 = "0.10"
+# CLI 远端模板索引/Release 附件拉取（阻塞 HTTP + rustls）
+ureq = "2"
+# .xly 布局包（zip 子集：deflate/stored 读写；不引 bzip2/xz/zstd/aes）
+zip = { version = "9", default-features = false, features = ["deflate"] }
 
 # 内部 crate
 xime-config-core = { path = "crates/xime-config-core" }
 xime-versions = { path = "crates/xime-versions" }
 xime-keyboard-core = { path = "crates/xime-keyboard-core" }
+xime-keyboard-render = { path = "crates/xime-keyboard-render" }
+xime-keyboard-gpui = { path = "crates/xime-keyboard-gpui" }
+xime-layouts = { path = "crates/xime-layouts" }
 
 [workspace.lints.cargo]
 # 阶段 1/2/3 逐步接入的占位依赖（如 keyboard-core 暂持有 config-core/versions）先不报警

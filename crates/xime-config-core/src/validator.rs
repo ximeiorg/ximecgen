@@ -841,20 +841,21 @@ fn validate_layout(
                                 "合并键组不能为空",
                             ));
                         }
-                        for (gi, g) in group.iter().enumerate() {
-                            if g.as_str().map(|s| !s.is_empty()) != Some(true) {
+                        for g in group.iter() {
+                            if g.as_str().map(|s| !s.is_empty()) != Some(true) && !g.is_number() {
                                 errors.push(err(
                                     &format!("{}/layout/rows/{}/{}", prefix, ri, ki),
                                     "合并键组内必须是字符串",
                                 ));
                             }
-                            let _ = gi;
                         }
                     }
                     Value::String(s) if !s.is_empty() => {
                         // rows 引用未在 keys 中定义的键是正常用法（Xime 走内置默认行为），不告警
                         let _ = s;
                     }
+                    // 数字键面（YAML 裸 1/2/3；kaml 标量强制为字符串）
+                    Value::Number(_) => {}
                     _ => errors.push(err(
                         &format!("{}/layout/rows/{}/{}", prefix, ri, ki),
                         "键位必须是字符串",
@@ -1001,64 +1002,69 @@ fn validate_gesture(
                 }
             }
             if let Some(action) = map.get("action") {
-                match action.as_str() {
-                    Some(a) if GESTURE_ACTIONS.contains(&a) => match a {
-                        "command" => match map.get("value").and_then(Value::as_str) {
-                            Some(v) if COMMAND_VALUES.contains(&v) => {}
-                            Some(v) => warn(
-                                warnings,
-                                format!(
-                                    "{}：未知 command 值 {}（内置命令: {}）",
-                                    path,
-                                    v,
-                                    COMMAND_VALUES.join(", ")
-                                ),
-                            ),
-                            None => {
-                                errors.push(err(path, "action=command 时必须提供 value 命令名"))
-                            }
-                        },
-                        "switch_route" => match map.get("value").and_then(Value::as_str) {
-                            Some(v) if SWITCH_ROUTE_VALUES.contains(&v) => {}
-                            Some(v) => warn(
-                                warnings,
-                                format!(
-                                    "{}：未知 switch_route 值 {}（可选 {}）",
-                                    path,
-                                    v,
-                                    SWITCH_ROUTE_VALUES.join(", ")
-                                ),
-                            ),
-                            None => warn(
-                                warnings,
-                                format!("{}：switch_route 未指定 value 面板", path),
-                            ),
-                        },
-                        "repeat_space" => {
-                            if let Some(v) = map.get("value") {
-                                if v.as_f64().is_none()
-                                    && v.as_str().map(|s| s.parse::<i64>().is_ok()) != Some(true)
-                                {
-                                    errors.push(err(
+                if action.is_null() {
+                    // 显式 null = 无动作（如笔画键 `tap: {action: null, bubble: false}`）
+                } else {
+                    match action.as_str() {
+                        Some(a) if GESTURE_ACTIONS.contains(&a) => match a {
+                            "command" => match map.get("value").and_then(Value::as_str) {
+                                Some(v) if COMMAND_VALUES.contains(&v) => {}
+                                Some(v) => warn(
+                                    warnings,
+                                    format!(
+                                        "{}：未知 command 值 {}（内置命令: {}）",
                                         path,
-                                        "repeat_space 的 value 必须是数字（次数，默认 5）",
-                                    ));
+                                        v,
+                                        COMMAND_VALUES.join(", ")
+                                    ),
+                                ),
+                                None => {
+                                    errors.push(err(path, "action=command 时必须提供 value 命令名"))
+                                }
+                            },
+                            "switch_route" => match map.get("value").and_then(Value::as_str) {
+                                Some(v) if SWITCH_ROUTE_VALUES.contains(&v) => {}
+                                Some(v) => warn(
+                                    warnings,
+                                    format!(
+                                        "{}：未知 switch_route 值 {}（可选 {}）",
+                                        path,
+                                        v,
+                                        SWITCH_ROUTE_VALUES.join(", ")
+                                    ),
+                                ),
+                                None => warn(
+                                    warnings,
+                                    format!("{}：switch_route 未指定 value 面板", path),
+                                ),
+                            },
+                            "repeat_space" => {
+                                if let Some(v) = map.get("value") {
+                                    if v.as_f64().is_none()
+                                        && v.as_str().map(|s| s.parse::<i64>().is_ok())
+                                            != Some(true)
+                                    {
+                                        errors.push(err(
+                                            path,
+                                            "repeat_space 的 value 必须是数字（次数，默认 5）",
+                                        ));
+                                    }
                                 }
                             }
-                        }
-                        _ => {}
-                    },
-                    // Xime 对未知动作按“仅显示不执行”降级处理，因此这里给警告而非错误
-                    Some(a) => warn(
-                        warnings,
-                        format!(
-                            "{}：未知动作 {}（可选 {}），该手势将只显示不执行",
-                            path,
-                            a,
-                            GESTURE_ACTIONS.join("/")
+                            _ => {}
+                        },
+                        // Xime 对未知动作按“仅显示不执行”降级处理，因此这里给警告而非错误
+                        Some(a) => warn(
+                            warnings,
+                            format!(
+                                "{}：未知动作 {}（可选 {}），该手势将只显示不执行",
+                                path,
+                                a,
+                                GESTURE_ACTIONS.join("/")
+                            ),
                         ),
-                    ),
-                    None => errors.push(err(path, "action 必须是字符串")),
+                        None => errors.push(err(path, "action 必须是字符串")),
+                    }
                 }
             }
             if let Some(d) = map.get("display") {

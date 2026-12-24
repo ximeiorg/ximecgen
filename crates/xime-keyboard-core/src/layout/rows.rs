@@ -1,0 +1,505 @@
+//! 行布局键盘（`docs/layout-geometry.md` §2/§4）：
+//! - QWERTY 全键盘（qwerty/qwerty_en/合并键段/自定义全键盘段）；
+//! - 常用符号面板（`common_symbols` rows 模式）。
+//!
+//! 共用行/键几何；差异在内衬名、字号档与功能键呈现。
+
+use crate::ir::{KeyboardScene, Node, Rect, TextAlign};
+use xime_config_core::resolved::{ButtonLayout, ResolvedSection, SectionLayout};
+use xime_config_core::rows::{ResolvedRow, RowAlign, RowKey};
+
+use super::geometry::{self, text_len};
+use super::{
+    attach_gestures, button_layout, default_qwerty_rows, distribute, emit_key, estimate_text_width,
+    main_icon, main_label, text_node, text_node_alpha, truncate, FontRoles, KeyCell, LayoutCtx,
+};
+
+/// 行面板模式（常用符号）判定：段名为 common_symbols（含平板变体）。
+fn is_symbol_panel(section: &ResolvedSection) -> bool {
+    let id = section.id.strip_suffix("_tablet").unwrap_or(&section.id);
+    id == "common_symbols"
+}
+
+/// 行规范化（`normalizeQwertyRows`）：最多 5 行；缺行按默认同索引补；
+/// 全空回落默认 4 行。
+fn normalize_rows(rows: &[ResolvedRow]) -> Vec<ResolvedRow> {
+    let defaults: Vec<ResolvedRow> = default_qwerty_rows()
+        .into_iter()
+        .map(|keys| ResolvedRow {
+            keys: keys
+                .into_iter()
+                .map(|id| RowKey {
+                    id: id.to_string(),
+                    merged: false,
+                    parts: Vec::new(),
+                })
+                .collect(),
+            ..Default::default()
+        })
+        .collect();
+    let mut out: Vec<ResolvedRow> = rows.to_vec();
+    if out.iter().all(|r| r.keys.is_empty()) {
+        return defaults;
+    }
+    out.truncate(5);
+    while out.len() < defaults.len() && out.len() < 5 {
+        out.push(defaults[out.len()].clone());
+    }
+    out.retain(|r| !r.keys.is_empty());
+    out
+}
+
+pub(crate) fn build(lctx: &LayoutCtx, section: &ResolvedSection, scene: &mut KeyboardScene) {
+    let panel = is_symbol_panel(section);
+    let (sx, sy) = if panel {
+        lctx.spacing_for("symbol")
+    } else {
+        lctx.spacing_for("qwerty")
+    };
+    // 外围留白：面板 panelOuterPadding / 全键盘 outer_padding（两侧 + 底部）
+    let (ox, bottom_pad) = if panel {
+        let (l, _r, b) = geometry::panel_outer_padding(lctx.is_tablet, lctx.is_landscape);
+        (l, b)
+    } else {
+        let (l, b) = geometry::outer_padding(lctx.is_tablet, lctx.is_landscape);
+        (l, b)
+    };
+
+    let (rows, columns, row_align) = match &section.layout {
+        SectionLayout::Rows {
+            rows,
+            columns,
+            row_align,
+        } => (rows.clone(), *columns, *row_align),
+        _ => (Vec::new(), None, RowAlign::Uniform),
+    };
+    let rows = if panel { rows } else { normalize_rows(&rows) };
+    if rows.is_empty() {
+        return;
+    }
+
+    let stage = lctx.stage;
+    let left = stage.x + ox;
+    let content_w = (stage.w - 2.0 * ox).max(0.0);
+    let content_h = (stage.h - bottom_pad).max(0.0);
+    let row_h = content_h / rows.len() as f32;
+
+    let first_row_keys = rows[0].keys.len().max(1);
+    let fonts = FontRoles::from_config(lctx.cfg, lctx.ctx);
+    let compact = !panel && button_layout(section) == ButtonLayout::Compact;
+    let mut merged_position = 0usize;
+
+    for (ri, row) in rows.iter().enumerate() {
+        let row_y = stage.y + ri as f32 * row_h;
+
+        // 行宽占比与水平居中（面板行恒满宽）
+        let fraction = if panel {
+            1.0
+        } else {
+            geometry::row_width_fraction(
+                row,
+                row_align,
+                Some(columns.unwrap_or(first_row_keys as u32)),
+                first_row_keys,
+            )
+        };
+        let row_w = content_w * fraction;
+        let row_x = left + (content_w - row_w) / 2.0;
+
+        // 键宽权重
+        let weights: Vec<f32> = row
+            .keys
+            .iter()
+            .map(|k| {
+                if panel {
+                    // panelKeyWeight：width > 0 否则 1
+                    section
+                        .keys
+                        .get(&k.id)
+                        .and_then(|b| b.width)
+                        .filter(|w| *w > 0.0)
+                        .map(|w| w as f32)
+                        .unwrap_or(1.0)
+                } else if k.merged {
+                    // 合并键作为普通键：无 width 配置 → 1
+                    section
+                        .keys
+                        .get(&k.id)
+                        .and_then(|b| b.width)
+                        .filter(|w| *w > 0.0)
+                        .map(|w| w as f32)
+                        .unwrap_or(1.0)
+                } else {
+                    geometry::key_width(
+                        &k.id,
+                        section.keys.get(&k.id).and_then(|b| b.width),
+                        super::is_function_key(&k.id),
+                    )
+                }
+            })
+            .collect();
+        let spans = distribute(row_w, &weights);
+
+        for (ki, key) in row.keys.iter().enumerate() {
+            let (x, w) = spans[ki];
+            let cell_rect = Rect {
+                x: row_x + x,
+                y: row_y,
+                w,
+                h: row_h,
+            };
+            let mut merged_pos = 0;
+            if key.merged {
+                merged_pos = merged_position;
+                merged_position += 1;
+            }
+            build_key(
+                lctx, section, &fonts, key, cell_rect, sx, sy, panel, compact, merged_pos, scene,
+            );
+        }
+    }
+
+    attach_gestures(scene, section);
+}
+
+/// 单键构建 + 发射。
+#[allow(clippy::too_many_arguments)]
+fn build_key(
+    lctx: &LayoutCtx,
+    section: &ResolvedSection,
+    fonts: &FontRoles,
+    key: &RowKey,
+    cell_rect: Rect,
+    sx: f32,
+    sy: f32,
+    panel: bool,
+    compact: bool,
+    merged_pos: usize,
+    scene: &mut KeyboardScene,
+) {
+    let cap = KeyCell::inset(cell_rect, sx, sy);
+    let id = key.id.clone();
+
+    // 绑定回退：合并键默认手势
+    let owned_binding;
+    let binding = if !section.keys.contains_key(&id) && key.merged {
+        owned_binding = xime_config_core::rows::merged_key_defaults(&id, merged_pos);
+        Some(&owned_binding)
+    } else {
+        section.keys.get(&id)
+    };
+    let style = lctx.key_style(section, &id);
+    let tap = binding.and_then(|b| b.tap.as_ref());
+
+    let is_fn = super::is_function_key(&id);
+    let special = if panel {
+        panel_special(&id)
+    } else {
+        matches!(
+            id.as_str(),
+            "shift" | "delete" | "enter" | "mode_change" | "shift_left" | "shift_right" | "caps"
+        )
+    };
+    let radius = lctx.key_corner("qwerty", &style, false);
+    let radii = [radius; 4];
+    let bg = lctx.keycap_bg(&style, special);
+    let text_color = lctx.keycap_text(&style, special);
+    let shadow = lctx.shadow(radius);
+    let rim = if lctx.palette.glass && lctx.palette.rim > 0.0 {
+        Some(lctx.palette.rim)
+    } else {
+        None
+    };
+
+    // 自适应缩放
+    let cs = geometry::content_scale(cap.h);
+    let hint_extra = if lctx.is_tablet {
+        geometry::TABLET_HINT_EXTRA_SCALE
+    } else {
+        1.0
+    };
+    let hint_size = 9.0 * geometry::hint_scale(cs) * hint_extra;
+    let hint_offset = geometry::hint_offset(cs);
+
+    let mut content: Vec<Node> = Vec::new();
+
+    if !panel && id == "space" {
+        // 空格键：主文案（英文态 "English"/方案名）+ 左下「空格」提示
+        let label = if lctx.ctx.is_ascii {
+            "English".to_string()
+        } else {
+            lctx.ctx.language.clone().unwrap_or_else(|| "空格".into())
+        };
+        content.push(text_node(
+            &label,
+            cap,
+            14.0 * cs,
+            text_color,
+            fonts.key,
+            false,
+            TextAlign::Center,
+        ));
+        content.push(text_node_alpha(
+            "空格",
+            Rect {
+                x: cap.x + 6.0,
+                y: cap.y + cap.h - 16.0,
+                w: 40.0,
+                h: 12.0,
+            },
+            10.0,
+            text_color,
+            0.3,
+            fonts.label,
+            TextAlign::Left,
+        ));
+    } else if let Some(icon) = main_icon(tap).or_else(|| builtin_icon(lctx, &id)) {
+        // 图标键
+        let size = (if compact { 16.0 } else { 20.0 }) * cs;
+        content.push(Node::Icon(crate::ir::IconNode {
+            icon,
+            rect: Rect {
+                x: cap.x + (cap.w - size) / 2.0,
+                y: cap.y + (cap.h - size) / 2.0,
+                w: size,
+                h: size,
+            },
+            color: text_color,
+        }));
+    } else {
+        // 文本键
+        let label = main_label(tap)
+            .or_else(|| {
+                if key.merged || !is_fn || panel {
+                    // 自定义/合并/面板键：键面 = id
+                    Some(id.clone())
+                } else {
+                    fn_text_default(&id).map(str::to_string)
+                }
+            })
+            .unwrap_or_default();
+        if !label.is_empty() {
+            let size_base = if panel {
+                if is_fn {
+                    14.0
+                } else {
+                    20.0
+                }
+            } else if text_len(&label) > 2 {
+                14.0
+            } else {
+                18.0
+            };
+            let bold = text_len(&label) > 2;
+            let size = if panel { size_base } else { size_base * cs };
+            let (rect, align) = if compact {
+                (
+                    Rect {
+                        x: cap.x + 4.0,
+                        y: cap.y + 2.0,
+                        w: cap.w - 8.0,
+                        h: cap.h / 2.0,
+                    },
+                    TextAlign::Left,
+                )
+            } else {
+                (cap, TextAlign::Center)
+            };
+            content.push(text_node(
+                &label, rect, size, text_color, fonts.key, bold, align,
+            ));
+        }
+    }
+
+    // 滑动手势提示（面板值键无滑动）
+    if !panel {
+        // 上滑：最多 2 字符，中心上方（提示只取显式 label；无 label 不上提示）
+        if let Some(a) = binding.and_then(|b| b.swipe_up.as_ref()) {
+            if a.display != xime_config_core::gesture::DisplayMode::Bubble {
+                let label = truncate(a.hint_text(), 2);
+                if !label.is_empty() {
+                    let w = (estimate_text_width(&label, hint_size) + 4.0).min(cap.w);
+                    content.push(text_node_alpha(
+                        &label,
+                        Rect {
+                            x: cap.x + (cap.w - w) / 2.0,
+                            y: cap.y + cap.h / 2.0 - hint_offset - hint_size,
+                            w,
+                            h: hint_size * 1.4,
+                        },
+                        hint_size,
+                        text_color,
+                        if lctx.is_tablet { 0.72 } else { 0.5 },
+                        fonts.label,
+                        TextAlign::Center,
+                    ));
+                }
+            }
+        }
+        // 下滑：最多 12 字符，中心下方（中文提示 ×0.85；只取显式 label）
+        if let Some(a) = binding.and_then(|b| b.swipe_down.as_ref()) {
+            if a.display != xime_config_core::gesture::DisplayMode::Bubble {
+                let label = truncate(a.hint_text(), 12);
+                if !label.is_empty() {
+                    let size = hint_size * if has_cjk(&label) { 0.85 } else { 1.0 };
+                    let w = estimate_text_width(&label, size).min(cap.w - 4.0);
+                    content.push(text_node_alpha(
+                        &label,
+                        Rect {
+                            x: cap.x + (cap.w - w) / 2.0,
+                            y: cap.y + cap.h / 2.0 + hint_offset,
+                            w,
+                            h: size * 1.4,
+                        },
+                        size,
+                        text_color,
+                        0.6,
+                        fonts.label,
+                        TextAlign::Center,
+                    ));
+                }
+            }
+        }
+        // 左右滑：键边缘空档
+        for (action, align) in [
+            (binding.and_then(|b| b.swipe_left.as_ref()), TextAlign::Left),
+            (
+                binding.and_then(|b| b.swipe_right.as_ref()),
+                TextAlign::Right,
+            ),
+        ] {
+            if let Some(a) = action {
+                if a.display != xime_config_core::gesture::DisplayMode::Bubble {
+                    let label = truncate(a.hint_text(), 2);
+                    if !label.is_empty() {
+                        let w = (estimate_text_width(&label, hint_size) + 4.0).min(cap.w / 2.0);
+                        let x = if align == TextAlign::Left {
+                            cap.x + 2.0
+                        } else {
+                            cap.x + cap.w - w - 2.0
+                        };
+                        content.push(text_node_alpha(
+                            &label,
+                            Rect {
+                                x,
+                                y: cap.y,
+                                w,
+                                h: cap.h,
+                            },
+                            hint_size,
+                            text_color,
+                            0.5,
+                            fonts.label,
+                            align,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+
+    let cell = KeyCell {
+        id: id.clone(),
+        rect: cell_rect,
+        cap,
+        radii,
+        bg,
+        text_color,
+        special,
+        shadow,
+        rim,
+    };
+    emit_key(
+        lctx,
+        &section.id,
+        &mut scene.layers.keys,
+        &mut scene.keys,
+        cell,
+        content,
+    );
+}
+
+/// 功能键内置图标（无配置 label/icon 时）。
+pub(super) fn builtin_icon(lctx: &LayoutCtx, id: &str) -> Option<crate::ir::IconId> {
+    use crate::ir::IconId;
+    Some(match id {
+        "shift" | "shift_left" | "shift_right" => {
+            if lctx.ctx.shift == crate::ShiftState::Caps {
+                IconId::ShiftCaps
+            } else {
+                IconId::Shift
+            }
+        }
+        "caps" => IconId::ShiftCaps,
+        "delete" => IconId::Delete,
+        "enter" => IconId::Enter,
+        "earth" => IconId::Earth,
+        _ => return None,
+    })
+}
+
+pub(super) use builtin_icon as builtin_icon_pub;
+
+/// 面板功能键特殊底色（layout-geometry §4）。
+fn panel_special(id: &str) -> bool {
+    matches!(
+        id,
+        "back" | "back_right" | "number" | "open_symbols" | "delete"
+    )
+}
+
+fn has_cjk(s: &str) -> bool {
+    !s.is_ascii()
+}
+
+/// 文本功能键默认文案。
+pub(super) fn fn_text_default(id: &str) -> Option<&'static str> {
+    match id {
+        "mode_change" | "number" => Some("?123"),
+        "space" | "space_bar" | "space_key" => Some("空格"),
+        "enter" => Some("确定"),
+        "clear" => Some("重输"),
+        "symbol" => Some("符号"),
+        _ => None,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn normalize_pads_defaults() {
+        let rows = vec![ResolvedRow {
+            keys: vec![RowKey {
+                id: "q".into(),
+                merged: false,
+                parts: Vec::new(),
+            }],
+            ..Default::default()
+        }];
+        let out = normalize_rows(&rows);
+        assert_eq!(out.len(), 4);
+        assert_eq!(out[3].keys.len(), 5); // 控制行
+    }
+
+    #[test]
+    fn normalize_empty_falls_back() {
+        let out = normalize_rows(&[]);
+        assert_eq!(out.len(), 4);
+    }
+
+    #[test]
+    fn normalize_truncates_five() {
+        let mk = |id: &str| ResolvedRow {
+            keys: vec![RowKey {
+                id: id.into(),
+                merged: false,
+                parts: Vec::new(),
+            }],
+            ..Default::default()
+        };
+        let out = normalize_rows(&(0..7).map(|i| mk(&i.to_string())).collect::<Vec<_>>());
+        assert_eq!(out.len(), 5);
+    }
+}

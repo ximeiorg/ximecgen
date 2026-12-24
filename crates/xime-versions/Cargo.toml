@@ -9,5 +9,12 @@ description = "Xime 版本目录、特性能力矩阵、基座快照索引（纯
 serde.workspace = true
 serde_json.workspace = true
 toml.workspace = true
+sha2 = "0.10"
+thiserror.workspace = true
+
+[dev-dependencies]
+# 覆盖检查测试需要 YAML → Value（复用 config-core 解析器；dev-dependency 环由 cargo 允许）
+xime-config-core = { workspace = true }
+
 [lints]
 workspace = true

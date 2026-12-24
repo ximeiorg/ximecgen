@@ -7,7 +7,12 @@ description = "模板库索引、内置快照、.yaml/.xly 导入导出、资源
 
 [dependencies]
 xime-config-core.workspace = true
+xime-versions.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+include_dir.workspace = true
+sha2.workspace = true
+zip.workspace = true
+
 [lints]
 workspace = true

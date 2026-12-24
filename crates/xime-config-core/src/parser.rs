@@ -122,6 +122,14 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
             "YYYY-MM-DD",
             "",
         ),
+        FieldDescriptor::new(
+            "/xime_index/base_urls",
+            "索引端点",
+            "metadata",
+            StringList,
+            "市场下载端点，末尾建议 /；空/缺省回退基座",
+            "https://index.ximei.me/",
+        ),
         // ── 样式 ──
         FieldDescriptor::new(
             "/style/dark_mode",

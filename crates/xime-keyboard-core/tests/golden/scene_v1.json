@@ -1,0 +1,341 @@
+{
+  "schema_version": 1,
+  "context": {
+    "device": "phoneportrait",
+    "width_dp": 360.0,
+    "height_dp": 640.0,
+    "scale": 3.0,
+    "safe_area": {
+      "top": 0.0,
+      "right": 0.0,
+      "bottom": 0.0,
+      "left": 0.0
+    },
+    "dark": "light",
+    "is_ascii": false,
+    "shift": "off",
+    "section": "qwerty",
+    "scheme": "lavender_purple",
+    "language": "zh-Hans",
+    "candidate_bar": {
+      "items": [
+        "啊",
+        "阿姨",
+        "阿"
+      ],
+      "selected": 0
+    },
+    "fonts": {
+      "Noto Sans SC": "fonts/noto-sc.ttf"
+    }
+  },
+  "target_version": "3.7.2",
+  "layers": {
+    "background": [
+      {
+        "type": "rounded_rect",
+        "rect": {
+          "x": 0.0,
+          "y": 0.0,
+          "w": 360.0,
+          "h": 264.0
+        },
+        "radii": [
+          0.0,
+          0.0,
+          16.0,
+          16.0
+        ],
+        "fill": {
+          "Gradient": {
+            "stops": [
+              {
+                "position": 0.0,
+                "color": 4294177781
+              },
+              {
+                "position": 1.0,
+                "color": 4293454060
+              }
+            ],
+            "angle": 90.0
+          }
+        },
+        "opacity": 1.0
+      }
+    ],
+    "candidate_bar": [
+      {
+        "type": "group",
+        "children": [
+          {
+            "type": "rounded_rect",
+            "rect": {
+              "x": 0.0,
+              "y": 0.0,
+              "w": 360.0,
+              "h": 44.0
+            },
+            "radii": [
+              0.0,
+              0.0,
+              0.0,
+              0.0
+            ],
+            "fill": {
+              "Color": 4294638332
+            },
+            "opacity": 1.0
+          },
+          {
+            "type": "text",
+            "text": "啊",
+            "rect": {
+              "x": 12.0,
+              "y": 8.0,
+              "w": 60.0,
+              "h": 28.0
+            },
+            "font_family": "Noto Sans SC",
+            "font_size": 16.0,
+            "bold": false,
+            "color": 4279900698,
+            "align": "center",
+            "vertical": "center",
+            "max_lines": 1,
+            "ellipsize": true
+          },
+          {
+            "type": "text",
+            "text": "阿姨",
+            "rect": {
+              "x": 84.0,
+              "y": 8.0,
+              "w": 60.0,
+              "h": 28.0
+            },
+            "font_family": "Noto Sans SC",
+            "font_size": 16.0,
+            "bold": false,
+            "color": 4284900966,
+            "align": "center",
+            "vertical": "center",
+            "max_lines": 1,
+            "ellipsize": true
+          }
+        ]
+      }
+    ],
+    "keys": [
+      {
+        "type": "group",
+        "children": [
+          {
+            "type": "rounded_rect",
+            "rect": {
+              "x": 6.0,
+              "y": 50.0,
+              "w": 110.0,
+              "h": 52.0
+            },
+            "radii": [
+              6.0,
+              6.0,
+              6.0,
+              6.0
+            ],
+            "fill": {
+              "Color": 4294967295
+            },
+            "opacity": 1.0
+          },
+          {
+            "type": "text",
+            "text": "q",
+            "rect": {
+              "x": 6.0,
+              "y": 62.0,
+              "w": 110.0,
+              "h": 28.0
+            },
+            "font_family": "Noto Sans SC",
+            "font_size": 22.0,
+            "bold": false,
+            "color": 4279900698,
+            "align": "center",
+            "vertical": "center",
+            "max_lines": 1,
+            "ellipsize": true
+          }
+        ]
+      },
+      {
+        "type": "group",
+        "children": [
+          {
+            "type": "rounded_rect",
+            "rect": {
+              "x": 122.0,
+              "y": 50.0,
+              "w": 110.0,
+              "h": 52.0
+            },
+            "radii": [
+              6.0,
+              6.0,
+              6.0,
+              6.0
+            ],
+            "fill": {
+              "Color": 4294967295
+            },
+            "opacity": 1.0
+          },
+          {
+            "type": "text",
+            "text": "w",
+            "rect": {
+              "x": 122.0,
+              "y": 62.0,
+              "w": 110.0,
+              "h": 28.0
+            },
+            "font_family": "Noto Sans SC",
+            "font_size": 22.0,
+            "bold": false,
+            "color": 4279900698,
+            "align": "center",
+            "vertical": "center",
+            "max_lines": 1,
+            "ellipsize": true
+          }
+        ]
+      },
+      {
+        "type": "group",
+        "children": [
+          {
+            "type": "rounded_rect",
+            "rect": {
+              "x": 238.0,
+              "y": 50.0,
+              "w": 110.0,
+              "h": 52.0
+            },
+            "radii": [
+              6.0,
+              6.0,
+              6.0,
+              6.0
+            ],
+            "fill": {
+              "Color": 4294967295
+            },
+            "opacity": 1.0
+          },
+          {
+            "type": "text",
+            "text": "e",
+            "rect": {
+              "x": 238.0,
+              "y": 62.0,
+              "w": 110.0,
+              "h": 28.0
+            },
+            "font_family": "Noto Sans SC",
+            "font_size": 22.0,
+            "bold": false,
+            "color": 4279900698,
+            "align": "center",
+            "vertical": "center",
+            "max_lines": 1,
+            "ellipsize": true
+          }
+        ]
+      }
+    ],
+    "overlays": [
+      {
+        "type": "bubble",
+        "rect": {
+          "x": 122.0,
+          "y": -8.0,
+          "w": 96.0,
+          "h": 52.0
+        },
+        "anchor_key": "w",
+        "items": [
+          {
+            "rect": {
+              "x": 122.0,
+              "y": -8.0,
+              "w": 96.0,
+              "h": 26.0
+            },
+            "label": "七",
+            "icon": null
+          },
+          {
+            "rect": {
+              "x": 122.0,
+              "y": 18.0,
+              "w": 96.0,
+              "h": 26.0
+            },
+            "label": "✕",
+            "icon": null
+          }
+        ],
+        "selected": 0
+      }
+    ]
+  },
+  "keys": [
+    {
+      "key_id": "q",
+      "section": "qwerty",
+      "hit_rect": {
+        "x": 6.0,
+        "y": 50.0,
+        "w": 110.0,
+        "h": 52.0
+      },
+      "gesture_regions": [],
+      "config_pointer": "/keyboard/qwerty/keys/q"
+    },
+    {
+      "key_id": "w",
+      "section": "qwerty",
+      "hit_rect": {
+        "x": 122.0,
+        "y": 50.0,
+        "w": 110.0,
+        "h": 52.0
+      },
+      "gesture_regions": [
+        {
+          "slot": "long_press",
+          "rect": {
+            "x": 122.0,
+            "y": 50.0,
+            "w": 110.0,
+            "h": 52.0
+          }
+        }
+      ],
+      "config_pointer": "/keyboard/qwerty/keys/w"
+    },
+    {
+      "key_id": "e",
+      "section": "qwerty",
+      "hit_rect": {
+        "x": 238.0,
+        "y": 50.0,
+        "w": 110.0,
+        "h": 52.0
+      },
+      "gesture_regions": [],
+      "config_pointer": "/keyboard/qwerty/keys/e"
+    }
+  ]
+}

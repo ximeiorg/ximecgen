@@ -12,6 +12,9 @@
 - **键盘默认高度**（`SettingsPreferences.getDefaultKeyboardHeightDp`）：
   - 竖屏：`screenHeightDp * 35 / 100`（`DEFAULT_KEYBOARD_HEIGHT_PERCENT = 35`）
   - 横屏：`portraitHeightDp * 25 / 100`（`DEFAULT_KEYBOARD_HEIGHT_PERCENT_LANDSCAPE = 25`）
+
+  > 预览实现：`build_scene` 键盘舞台高度 = `min(剩余高度, 默认键盘高)`（横屏以
+  > `max(w,h)` 近似 portraitHeightDp）；舞台之外的画布高度归底部留白，不摊给行。
   - 手写：`screenHeightDp / 2`
   - 用户可调；宿主承载区受限时按 `KeyboardHostFit.fitContentHeightDp` 夹取；浮动键盘按卡片几何缩放。
 - **底部安全区**：服务层计算 `activeBottomDp`（导航栏/手势条 inset 减去 shrink：竖屏 8dp、横屏 16dp；三键导航 raw≥120 再减 8dp；检测不到时兜底 18dp；`keyboardFlushBottom` 时 0），并在键盘内容下方追加 `keyboardBottomPaddingDp` 用户设置；键盘背景延伸到导航栏区。

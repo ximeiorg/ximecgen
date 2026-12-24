@@ -1,0 +1,675 @@
+//! 覆盖层对话框：关于/快捷键/未保存恢复/设置/命令面板/未保存确认。
+
+use super::*;
+
+impl Workspace {
+    /// 关于对话框：版本/目录规模/引用完整性/目标解析。
+    pub(super) fn render_about(&mut self, colors: &ThemeColor, cx: &mut Context<Self>) -> Div {
+        let weak = cx.entity().downgrade();
+        let catalog = Catalog::builtin();
+        let integrity = catalog.check_integrity();
+        let resolve = catalog.resolve(&self.target);
+        let row = |k: &'static str, v: String| {
+            div()
+                .flex()
+                .flex_row()
+                .justify_between()
+                .gap(rems(1.))
+                .child(div().text_xs().text_color(colors.muted_foreground).child(k))
+                .child(div().text_xs().child(v))
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui_kit::black().opacity(0.4))
+            .on_mouse_down(MouseButton::Left, {
+                let weak_bg = weak.clone();
+                move |_, _, cx| {
+                    if let Some(this) = weak_bg.upgrade() {
+                        this.update(cx, |t, cx| {
+                            t.close_overlay(OverlayKind::About);
+                            cx.notify();
+                        });
+                    }
+                }
+            })
+            .child(
+                div()
+                    .w(px(420.))
+                    .flex()
+                    .flex_col()
+                    .gap(rems(0.75))
+                    .p(rems(1.25))
+                    .rounded_xl()
+                    .bg(colors.background)
+                    .border_1()
+                    .border_color(colors.border)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(
+                        div()
+                            .font_semibold()
+                            .text_sm()
+                            .child("关于 Xime Config Generator"),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .child("Xime 输入法配置可视化编辑器 · 纯 Rust 共享核心 + GPUI"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(rems(0.25))
+                            .child(row("应用版本", env!("CARGO_PKG_VERSION").to_string())),
+                    )
+                    .child(div().flex().flex_col().gap(rems(0.25)).child(row(
+                        "版本目录",
+                        format!(
+                            "{} 版本 · {} 特性",
+                            catalog.versions.len(),
+                            catalog.features.len()
+                        ),
+                    )))
+                    .child(div().flex().flex_col().gap(rems(0.25)).child(row(
+                        "引用完整性",
+                        if integrity.is_empty() {
+                            "✓ 通过".into()
+                        } else {
+                            format!("{} 处问题", integrity.len())
+                        },
+                    )))
+                    .child(div().flex().flex_col().gap(rems(0.25)).child(row(
+                        "目标版本",
+                        format!(
+                                "{}{}",
+                                resolve.requested,
+                                resolve
+                                    .approximated_from
+                                    .map(|f| format!("（近似自 {f}）"))
+                                    .unwrap_or_default(),
+                            ),
+                    )))
+                    .child(div().pt(rems(0.25)).flex().justify_end().child({
+                        let weak_c = weak.clone();
+                        Button::new("about-close").label("完成").small().on_click(
+                            move |_, _, cx| {
+                                if let Some(this) = weak_c.upgrade() {
+                                    this.update(cx, |t, cx| {
+                                        t.close_overlay(OverlayKind::About);
+                                        cx.notify();
+                                    });
+                                }
+                            },
+                        )
+                    })),
+            )
+    }
+
+    /// 快捷键帮助（⌘/）：静态表与 `menu.rs` 绑定同源。
+    pub(super) fn render_shortcuts(&mut self, colors: &ThemeColor, cx: &mut Context<Self>) -> Div {
+        let weak = cx.entity().downgrade();
+        let table = [
+            ("⌘N", "新建工程"),
+            ("⌘O", "打开工程…"),
+            ("⌘S", "保存"),
+            ("⇧⌘S", "另存为…"),
+            ("⌘I", "导入…"),
+            ("⌘E", "导出 YAML…"),
+            ("⌘⇧T", "模板库"),
+            ("⌘Z", "撤销"),
+            ("⇧⌘Z", "重做"),
+            ("⌘P", "命令面板"),
+            ("⌘⇧P", "独立预览窗口"),
+            ("⌘,", "设置…"),
+            ("⌘/", "键盘快捷键"),
+            ("⌘Q", "退出"),
+            ("↑ ↓", "面板/列表移动"),
+            ("Enter", "执行选中"),
+            ("Esc", "关闭覆盖层"),
+            ("双指滚动", "舞台平移"),
+            ("⌘ 滚动/捏合", "舞台缩放"),
+        ];
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui_kit::black().opacity(0.4))
+            .on_mouse_down(MouseButton::Left, {
+                let weak_bg = weak.clone();
+                move |_, _, cx| {
+                    if let Some(this) = weak_bg.upgrade() {
+                        this.update(cx, |t, cx| {
+                            t.close_overlay(OverlayKind::Shortcuts);
+                            cx.notify();
+                        });
+                    }
+                }
+            })
+            .child(
+                div()
+                    .w(px(440.))
+                    .flex()
+                    .flex_col()
+                    .gap(rems(0.75))
+                    .p(rems(1.25))
+                    .rounded_xl()
+                    .bg(colors.background)
+                    .border_1()
+                    .border_color(colors.border)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(div().font_semibold().text_sm().child("键盘快捷键"))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(rems(0.25))
+                            .children(table.into_iter().map(|(key, desc)| {
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .justify_between()
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.muted_foreground)
+                                            .child(desc),
+                                    )
+                                    .child(div().text_xs().child(key))
+                            })),
+                    )
+                    .child(div().pt(rems(0.25)).flex().justify_end().child({
+                        let weak_c = weak.clone();
+                        Button::new("sc-close")
+                            .label("完成")
+                            .small()
+                            .on_click(move |_, _, cx| {
+                                if let Some(this) = weak_c.upgrade() {
+                                    this.update(cx, |t, cx| {
+                                        t.close_overlay(OverlayKind::Shortcuts);
+                                        cx.notify();
+                                    });
+                                }
+                            })
+                    })),
+            )
+    }
+
+    /// 恢复卡片：上次退出未保存的缓冲区（恢复回编辑器 / 丢弃）。
+    pub(super) fn render_recovery(&self, colors: &ThemeColor, cx: &mut Context<Self>) -> Div {
+        let weak = cx.entity().downgrade();
+        let Some((dir, text)) = self.recovery.as_ref() else {
+            return div();
+        };
+        let from = dir
+            .as_deref()
+            .and_then(|d| d.file_name())
+            .map(|f| f.to_string_lossy().to_string())
+            .unwrap_or_else(|| "未命名工程".into());
+        let msg = format!(
+            "发现上次未保存的修改（{from} · {}）。恢复到编辑器？",
+            format_bytes(text.len() as u64)
+        );
+        let discard = {
+            let weak = weak.clone();
+            Button::new("rec-discard")
+                .label("丢弃")
+                .small()
+                .ghost()
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = weak.upgrade() {
+                        this.update(cx, |t, cx| t.discard_recovery(cx));
+                    }
+                })
+        };
+        let restore = {
+            let weak = weak.clone();
+            Button::new("rec-restore")
+                .label("恢复")
+                .small()
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = weak.upgrade() {
+                        this.update(cx, |t, cx| t.restore_recovery(cx));
+                    }
+                })
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui_kit::black().opacity(0.4))
+            .child(
+                div()
+                    .w(px(380.))
+                    .flex()
+                    .flex_col()
+                    .gap(rems(0.5))
+                    .p(rems(1.25))
+                    .rounded_xl()
+                    .bg(colors.background)
+                    .border_1()
+                    .border_color(colors.border)
+                    .child(div().font_semibold().text_sm().child("缓冲区恢复"))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .child(msg),
+                    )
+                    .child(
+                        div()
+                            .pt(rems(0.5))
+                            .flex()
+                            .flex_row()
+                            .justify_end()
+                            .gap(rems(0.5))
+                            .child(discard)
+                            .child(restore),
+                    ),
+            )
+    }
+
+    /// 设置对话框（⌘,）：外观 / 基础字号 / 等宽字号 / UI 字。改动即生效即持久化。
+    pub(super) fn render_settings(&mut self, colors: &ThemeColor, cx: &mut Context<Self>) -> Div {
+        let weak = cx.entity().downgrade();
+        let app_sel = match self.settings.appearance.as_str() {
+            "dark" => 1,
+            "system" => 2,
+            _ => 0,
+        };
+        let opt_row = |title: &'static str, seg: Div| {
+            div()
+                .flex()
+                .flex_col()
+                .gap(rems(0.25))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child(title),
+                )
+                .child(div().self_stretch().child(seg))
+        };
+        let row_appearance = opt_row(
+            "外观（系统 = 打开时跟随系统外观）",
+            Self::settings_seg(
+                &weak,
+                "settings-appearance",
+                &["浅色", "深色", "系统"],
+                app_sel,
+                pick_appearance,
+            ),
+        );
+        let row_font = opt_row(
+            "基础字号",
+            Self::settings_seg(
+                &weak,
+                "settings-font",
+                &["13", "14", "16", "18"],
+                [13u32, 14, 16, 18]
+                    .iter()
+                    .position(|&v| v == self.settings.font_size)
+                    .unwrap_or(1),
+                pick_font_size,
+            ),
+        );
+        let row_font_ui = {
+            div()
+                .flex()
+                .flex_col()
+                .gap(rems(0.25))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child("界面字体"),
+                )
+                .child(
+                    div().self_stretch().child(
+                        Select::new(&self.settings_font)
+                            .id("settings-ui-font")
+                            .w(px(220.)),
+                    ),
+                )
+        };
+        let row_mono = opt_row(
+            "等宽字号（YAML 视图）",
+            Self::settings_seg(
+                &weak,
+                "settings-mono",
+                &["11", "12", "13", "14"],
+                [11u32, 12, 13, 14]
+                    .iter()
+                    .position(|&v| v == self.settings.mono_font_size)
+                    .unwrap_or(2),
+                pick_mono_font_size,
+            ),
+        );
+        let close = {
+            let weak_c = weak.clone();
+            Button::new("settings-close")
+                .label("完成")
+                .small()
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = weak_c.upgrade() {
+                        this.update(cx, |t, cx| {
+                            t.close_overlay(OverlayKind::Settings);
+                            cx.notify();
+                        });
+                    }
+                })
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .flex_col()
+            .items_center()
+            .justify_center()
+            .bg(gpui_kit::black().opacity(0.4))
+            .on_mouse_down(MouseButton::Left, {
+                let weak_bg = weak.clone();
+                move |_, _, cx| {
+                    if let Some(this) = weak_bg.upgrade() {
+                        this.update(cx, |t, cx| {
+                            t.close_overlay(OverlayKind::Settings);
+                            cx.notify();
+                        });
+                    }
+                }
+            })
+            .child(
+                div()
+                    .w(px(480.))
+                    .flex()
+                    .flex_col()
+                    .gap(rems(0.75))
+                    .p(rems(1.25))
+                    .rounded_xl()
+                    .bg(colors.background)
+                    .border_1()
+                    .border_color(colors.border)
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(div().font_semibold().text_sm().child("设置"))
+                    .child(row_appearance)
+                    .child(row_font)
+                    .child(row_mono)
+                    .child(row_font_ui)
+                    .child(div().pt(rems(0.25)).flex().justify_end().child(close)),
+            )
+    }
+
+    /// 设置分段选择行（外观/字号共用）：点击 → `pick` 写设置 → 生效 + 持久化。
+    pub(super) fn settings_seg(
+        weak: &gpui_kit::WeakEntity<Workspace>,
+        id: &'static str,
+        labels: &[&'static str],
+        sel: usize,
+        pick: fn(usize, &mut AppSettings),
+    ) -> Div {
+        let mut seg = TabBar::new(id)
+            .segmented()
+            .selected_index(sel.min(labels.len().saturating_sub(1)));
+        for (i, label) in labels.iter().enumerate() {
+            let weak_t = weak.clone();
+            seg = seg.child(Tab::new().label(*label).on_click(move |_, _, cx| {
+                if let Some(this) = weak_t.upgrade() {
+                    this.update(cx, |t, cx| {
+                        pick(i, &mut t.settings);
+                        t.change_settings(cx);
+                    });
+                }
+            }));
+        }
+        div().child(seg)
+    }
+
+    /// 命令面板覆盖层（⌘P）：输入过滤 + 点击/Enter 执行、↑↓ 移动、Esc 关闭。
+    pub(super) fn render_palette(&mut self, colors: &ThemeColor, cx: &mut Context<Self>) -> Div {
+        let weak = cx.entity().downgrade();
+        let list = self.palette_matches(cx);
+        let sel = self.palette_selected.min(list.len().saturating_sub(1));
+        let rows: Div =
+            div()
+                .flex()
+                .flex_col()
+                .gap(rems(0.125))
+                .children(list.iter().enumerate().map(|(i, (sec, label, cmd))| {
+                    let weak_row = weak.clone();
+                    let cmd = *cmd; // Copy 进闭包（否则借 list 活不过函数）
+                    let active = i == sel;
+                    div()
+                        .id(gpui_kit::ElementId::from(format!("pal-{i}")))
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(rems(0.5))
+                        .px(rems(0.75))
+                        .py(rems(0.375))
+                        .rounded_md()
+                        .cursor_pointer()
+                        .bg(if active {
+                            colors.sidebar_accent.opacity(0.6)
+                        } else {
+                            colors.sidebar.opacity(0.0)
+                        })
+                        .hover(|s| s.bg(colors.sidebar_accent.opacity(0.4)))
+                        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                            if let Some(this) = weak_row.upgrade() {
+                                this.update(cx, |t, cx| t.palette_exec(cmd, cx));
+                            }
+                        })
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.muted_foreground)
+                                .w(rems(3.))
+                                .child(*sec),
+                        )
+                        .child(div().text_sm().child(*label))
+                }));
+        let empty = list.is_empty();
+        let body: Div = if empty {
+            div()
+                .p(rems(1.))
+                .text_sm()
+                .text_color(colors.muted_foreground)
+                .child("无匹配命令")
+        } else {
+            div().size_full().flex().overflow_hidden().child(
+                div()
+                    .size_full()
+                    .overflow_y_scrollbar()
+                    .p(rems(0.5))
+                    .child(rows),
+            )
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .flex_col()
+            .items_center()
+            .pt(rems(3.))
+            .bg(gpui_kit::black().opacity(0.4))
+            .on_mouse_down(MouseButton::Left, {
+                let weak_bg = weak.clone();
+                move |_, _, cx| {
+                    // 点背景关闭（卡片内 stop_propagation）
+                    if let Some(this) = weak_bg.upgrade() {
+                        this.update(cx, |t, cx| {
+                            t.close_overlay(OverlayKind::Palette);
+                            cx.notify();
+                        });
+                    }
+                }
+            })
+            .child(
+                div()
+                    .w(px(560.))
+                    .rounded_xl()
+                    .bg(colors.background)
+                    .border_1()
+                    .border_color(colors.border)
+                    .overflow_hidden()
+                    .flex()
+                    .flex_col()
+                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .child(
+                        div()
+                            .p(rems(0.75))
+                            .border_b_1()
+                            .border_color(colors.border)
+                            .child(Input::new(&self.palette_input).cleanable(true)),
+                    )
+                    .child(div().h(px(360.)).flex().overflow_hidden().child(body)),
+            )
+    }
+
+    /// 未保存确认卡片（切工程 / 新建 / 退出共用覆盖层）。
+    pub(super) fn render_confirm(&self, colors: &ThemeColor, cx: &mut Context<Self>) -> Div {
+        let weak = cx.entity().downgrade();
+        let name = self.project.name();
+        let (msg, save_label, discard_label) = match &self.pending {
+            Some(PendingAction::OpenDir(dir)) => {
+                let n = dir
+                    .file_name()
+                    .map(|f| f.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                (
+                    format!("「{name}」有未保存的修改。打开「{n}」？"),
+                    "保存并打开",
+                    "不保存打开",
+                )
+            }
+            Some(PendingAction::NewDir(dir)) => {
+                let n = dir
+                    .file_name()
+                    .map(|f| f.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                (
+                    format!("「{name}」有未保存的修改。在「{n}」新建工程？"),
+                    "保存并新建",
+                    "不保存新建",
+                )
+            }
+            Some(PendingAction::DropImport(path)) => {
+                let n = path
+                    .file_name()
+                    .map(|f| f.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                (
+                    format!("「{name}」有未保存的修改。导入「{n}」？"),
+                    "保存并导入",
+                    "不保存导入",
+                )
+            }
+            Some(PendingAction::Template(id)) => (
+                format!("「{name}」有未保存的修改。套用模板「{id}」？"),
+                "保存并套用",
+                "不保存套用",
+            ),
+            Some(PendingAction::DeleteProject(dir)) => {
+                let n = dir
+                    .file_name()
+                    .map(|f| f.to_string_lossy().to_string())
+                    .unwrap_or_default();
+                (format!("删除工程「{n}」及其全部文件？"), "删除", "删除")
+            }
+            Some(PendingAction::Quit) => (
+                format!("「{name}」有未保存的修改。"),
+                "保存并退出",
+                "不保存退出",
+            ),
+            None => return div(),
+        };
+        let can_save = self.project.dir.is_some()
+            && !matches!(self.pending, Some(PendingAction::DeleteProject(_)));
+
+        let cancel = {
+            let weak = weak.clone();
+            Button::new("pend-cancel")
+                .label("取消")
+                .small()
+                .ghost()
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = weak.upgrade() {
+                        this.update(cx, |t, cx| t.cancel_pending(cx));
+                    }
+                })
+        };
+        let save = can_save.then(|| {
+            let weak = weak.clone();
+            Button::new("pend-save")
+                .label(save_label)
+                .small()
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = weak.upgrade() {
+                        this.update(cx, |t, cx| t.confirm_save_and(cx));
+                    }
+                })
+        });
+        let discard = {
+            let weak = weak.clone();
+            Button::new("pend-discard")
+                .label(discard_label)
+                .small()
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = weak.upgrade() {
+                        this.update(cx, |t, cx| t.confirm_discard(cx));
+                    }
+                })
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui_kit::black().opacity(0.4))
+            .child(
+                div()
+                    .w(px(380.))
+                    .flex()
+                    .flex_col()
+                    .gap(rems(0.5))
+                    .p(rems(1.25))
+                    .rounded_xl()
+                    .bg(colors.background)
+                    .border_1()
+                    .border_color(colors.border)
+                    .child(div().font_semibold().text_sm().child(
+                        if matches!(self.pending, Some(PendingAction::DeleteProject(_))) {
+                            "删除工程"
+                        } else {
+                            "未保存"
+                        },
+                    ))
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .child(msg),
+                    )
+                    .child(
+                        div()
+                            .pt(rems(0.5))
+                            .flex()
+                            .flex_row()
+                            .justify_end()
+                            .gap(rems(0.5))
+                            .child(cancel)
+                            .children(save)
+                            .child(discard),
+                    ),
+            )
+    }
+}
