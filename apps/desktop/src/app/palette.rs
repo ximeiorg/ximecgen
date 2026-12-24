@@ -35,6 +35,13 @@ pub(super) enum PaletteCmd {
     About,
     PreviewWindow,
     ResetView,
+    DevicePortrait,
+    DeviceLandscape,
+    DeviceTablet,
+    DarkSystem,
+    DarkLight,
+    DarkDark,
+    OutputToggle,
 }
 
 /// 命令面板注册表（分组, 标签）。
@@ -60,6 +67,13 @@ pub(super) fn palette_commands() -> Vec<(&'static str, &'static str, PaletteCmd)
         ("视图", "版本矩阵…", PaletteCmd::Matrix),
         ("视图", "独立预览窗口", PaletteCmd::PreviewWindow),
         ("视图", "重置视图缩放", PaletteCmd::ResetView),
+        ("视图", "设备：手机竖屏", PaletteCmd::DevicePortrait),
+        ("视图", "设备：手机横屏", PaletteCmd::DeviceLandscape),
+        ("视图", "设备：平板", PaletteCmd::DeviceTablet),
+        ("视图", "明暗：跟随系统", PaletteCmd::DarkSystem),
+        ("视图", "明暗：浅色", PaletteCmd::DarkLight),
+        ("视图", "明暗：深色", PaletteCmd::DarkDark),
+        ("视图", "输出区开关", PaletteCmd::OutputToggle),
         ("帮助", "键盘快捷键", PaletteCmd::Shortcuts),
         ("帮助", "关于", PaletteCmd::About),
         ("面板", "文件（左栏）", PaletteCmd::LeftFiles),
@@ -137,6 +151,13 @@ impl Workspace {
                 pv.update(cx, |p, cx| p.reset_view(cx));
                 self.status = "视图已重置".into();
             }
+            PaletteCmd::DevicePortrait => self.apply_tool_pick(ToolPick::Device(0), cx),
+            PaletteCmd::DeviceLandscape => self.apply_tool_pick(ToolPick::Device(1), cx),
+            PaletteCmd::DeviceTablet => self.apply_tool_pick(ToolPick::Device(2), cx),
+            PaletteCmd::DarkSystem => self.apply_tool_pick(ToolPick::Dark(0), cx),
+            PaletteCmd::DarkLight => self.apply_tool_pick(ToolPick::Dark(1), cx),
+            PaletteCmd::DarkDark => self.apply_tool_pick(ToolPick::Dark(2), cx),
+            PaletteCmd::OutputToggle => self.apply_tool_pick(ToolPick::OutputToggle, cx),
         }
         cx.notify();
     }

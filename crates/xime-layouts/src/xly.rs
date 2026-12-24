@@ -106,6 +106,57 @@ pub fn export_xly(yaml: &[u8], assets: &[(&str, &[u8])]) -> Result<Vec<u8>, Stri
     Ok(buf.into_inner())
 }
 
+/// 导出多工程捆绑包（zip：`manifest.json` + `<id>/xime.custom.yaml` + 白名单资源）。
+/// 与 `.xly` 不同：允许多个 `<id>/` 子目录；id 仅字母数字 `_-.`，资源仍走扩展名白名单。
+pub type BundleProject = (String, Vec<u8>, Vec<(String, Vec<u8>)>);
+
+pub fn export_bundle(manifest: &[u8], projects: &[BundleProject]) -> Result<Vec<u8>, String> {
+    for (id, yaml, assets) in projects {
+        let id_ok = !id.is_empty()
+            && id
+                .chars()
+                .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-' || c == '.')
+            && !id.contains("..");
+        if !id_ok {
+            return Err(format!("非法工程 id: {id}"));
+        }
+        let _ = yaml;
+        for (rel, bytes) in assets {
+            crate::validate_xly_entry(rel, bytes.len() as u64)?;
+            asset_ext_allowed(rel)?;
+        }
+    }
+    let mut buf = Cursor::new(Vec::new());
+    {
+        let mut zip = ZipWriter::new(&mut buf);
+        let options = || -> FileOptions<()> {
+            FileOptions::default().compression_method(CompressionMethod::Deflated)
+        };
+        zip.start_file("manifest.json", options())
+            .map_err(|e| format!("写 manifest.json: {e}"))?;
+        zip.write_all(manifest)
+            .map_err(|e| format!("写 manifest.json: {e}"))?;
+        for (id, yaml, assets) in projects {
+            let ypath = format!("{id}/xime.custom.yaml");
+            zip.start_file(&ypath, options())
+                .map_err(|e| format!("写 {ypath}: {e}"))?;
+            zip.write_all(yaml)
+                .map_err(|e| format!("写 {ypath}: {e}"))?;
+            let mut sorted: Vec<_> = assets.iter().collect();
+            sorted.sort_by(|a, b| a.0.cmp(&b.0));
+            for (rel, bytes) in sorted {
+                let path = format!("{id}/{rel}");
+                zip.start_file(&path, options())
+                    .map_err(|e| format!("写 {path}: {e}"))?;
+                zip.write_all(bytes)
+                    .map_err(|e| format!("写 {path}: {e}"))?;
+            }
+        }
+        zip.finish().map_err(|e| format!("zip finish: {e}"))?;
+    }
+    Ok(buf.into_inner())
+}
+
 /// 解包 `.xly`（安全校验 + 上限；非白名单/坏扩展名条目记入 `skipped` 不中断）。
 pub fn unpack_xly(bytes: &[u8], limits: &XlyLimits) -> Result<XlyContents, String> {
     let mut archive = ZipArchive::new(Cursor::new(bytes)).map_err(|e| format!("zip 打开: {e}"))?;

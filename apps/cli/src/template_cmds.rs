@@ -292,6 +292,27 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
                     CliError::new("parse", format!("{e}"))
                 })
                 .ok();
+            // 所需特性：模板配置路径命中的特性（去重排序）+ 对目标版本是否支持
+            let catalog = xime_versions::Catalog::builtin();
+            let mut req_map: std::collections::BTreeMap<String, String> = Default::default();
+            for path in &key_paths {
+                for f in catalog.features_for_path(path) {
+                    req_map
+                        .entry(f.id.clone())
+                        .or_insert_with(|| f.introduced_in.clone());
+                }
+            }
+            let required_features: Vec<serde_json::Value> = req_map
+                .iter()
+                .map(|(id, introduced)| {
+                    json!({
+                        "id": id,
+                        "introducedIn": introduced,
+                        "supported": xime_versions::compare_versions(introduced, &resolved_target)
+                            != std::cmp::Ordering::Greater,
+                    })
+                })
+                .collect();
             Ok(Output {
                 data: json!({
                     "template": t,
@@ -303,6 +324,7 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
                     },
                     "configTopKeys": config_summary,
                     "keyPaths": key_paths.len(),
+                    "requiredFeatures": required_features,
                 }),
                 text: format!(
                     "{} — {}（{}）\n{}\n覆盖: {} / 最低版本: {}{}\n资源: {} 预览图: {}",
@@ -319,6 +341,15 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
                     if compatible { "" } else { "（不满足）" },
                     t.assets.len(),
                     t.preview_images.len(),
+                ) + &format!(
+                    "\n所需特性: {}{}",
+                    required_features.len(),
+                    required_features
+                        .iter()
+                        .filter(|f| f["supported"] == false)
+                        .map(|f| format!("（目标不支持 {}）", f["id"].as_str().unwrap_or("")))
+                        .collect::<Vec<_>>()
+                        .join("")
                 ),
             })
         }

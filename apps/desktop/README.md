@@ -199,3 +199,40 @@ GPUI Kit API 要点（踩坑记录）：
 ```bash
 cargo run -p ximecgen-desktop
 ```
+
+## 审查修正批（2026-12）
+
+- **校验器真相源**：`validator.rs` re-export `gesture.rs` 的 `GESTURE_ACTIONS/COMMAND_VALUES/SWITCH_ROUTE_VALUES`
+  （原先 validator 自己维护一份过期列表：合法动作/命令会被报「未知…该手势将只显示不执行」）；
+  验证合法字段白名单改为按段遍历非全局对象段（含自定义段 / `*_tablet` / 面板）。
+- **描述符占位**：`get_field_descriptors()` 里 `{id}/{section}/{key}/{name}` 段匹配用
+  `parser::descriptor_for_path`；GUI 表单只渲染 `{id}`（配色方案替换），其余占位由
+  布局/动作分区自绘（`render_form_sections` 跳过含 `{` 的非 `{id}` 路径）。
+- **GUI 键盘背景块原先写错路径**（`keyboard/background/type/color/colors/image`，
+  `keyboard.background` 实际只有 alpha/alpha_dark/blur_radius/corner_radius）——
+  改为 descriptors 渲染 `keyboard.background`；`BackgroundConfig` 块改挂到方案
+  `color_schemes.<id>/{keyboard_background,key_background,candidate_bar_background}`。
+- 布局分区补：段 `type/schemas/button_layout/side_symbols`、面板/T9 侧列
+  `layout.left/right`（chips + ＋添加 → 新键输入 Enter 追加）、断内 keys chips
+  （面板/T9 键不在 rows 里也可选）、`keyboard.actions` 预设管理块、手势槽加
+  `use`/`composition`。
+- 预览：`keyboard.background.blur_radius` 接入背景节点（box_blur 不再是死代码）；
+  玻璃判定 `key.alpha < 100 || key.alpha_dark < 100`；桌面 `preview_props` 给
+  `candidates` 静态示例（候选栏此前不渲染）。
+- CLI：`CliError` 可带 `data: Option<Box<Value>>`（失败信封保留结构化明细，
+  Box 控 Err 体积过 clippy）；`doc validate` 失败带 errors/warnings。
+
+## 审查修正批（2026-12 第二批）
+
+- **预览调度**：`set_props` 改 16ms 防抖/帧合并（`render_gen` 代际，只让最后一次触发
+  `request_render`）；`build_render` 带 `RenderCache`（层哈希命中复用；字体变更
+  `invalidate`）；`KeyboardPreview::render_now()` 给独立窗口初始加载（此前
+  `new()` 后无 props 变化则永不渲染）。
+- **overlay 合成修正**：`request_overlay` 之前只拿 `overlay_nodes()` 判空、实际渲染
+  `frame.overlays` → Active 选中高亮从未画出。新增 `render_overlay_nodes(scene, nodes, env)`
+  渲染组件合成节点；按压缩放动画（`AnimSpec.scale`）按进度缩放 press overlay 矩形。
+- `ImageCache` 有界 LRU（`IMAGE_CACHE_LIMIT=24`）。
+- 桌面 4.1 补齐：工程树头右键菜单（`ContextMenuExt` + `PopupMenu`/`PopupMenuItem`）、
+  设置「默认设备」、命令面板设备/明暗/输出区命令、标题栏目标版本 ⓘ tooltip（`Button::tooltip`）。
+- CLI：`project format/save`、`tools completions bash|zsh|fish`、`bundle <dir> --out <dir|.xly>`；
+  `doc validate` 带 `resources`/`compat`；`template show` 带 `requiredFeatures`。

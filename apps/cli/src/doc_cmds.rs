@@ -114,6 +114,9 @@ pub enum DocCommand {
         /// 目标版本（缺省目录 latest）
         #[arg(long)]
         target: Option<String>,
+        /// 只列某个分区（metadata/style/keyboard_key/color_scheme/...）
+        #[arg(long)]
+        section: Option<String>,
         /// 输出格式（json/tsv）
         #[arg(long, default_value = "json")]
         format: String,
@@ -278,10 +281,43 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
             let tgt = resolve_target(&target, None)?;
             let value = tgt.custom_value()?;
             let result = validator::validate(&value);
+            // 资源引用报告（仅工程目录可扫资源）
+            let resources = match &tgt {
+                Target::Project(p) => {
+                    let rep = xime_layouts::check_resources(&p.dir, &value);
+                    json!({
+                        "assets": rep.assets.len(),
+                        "refs": rep.refs.len(),
+                        "totalBytes": rep.total_bytes,
+                        "missing": rep.missing,
+                        "unreferenced": rep.unreferenced,
+                        "invalid": rep.invalid,
+                    })
+                }
+                _ => Value::Null,
+            };
+            // 版本兼容（目标版本来自工程 meta / 目录 latest）
+            let catalog = VersionsCatalog::builtin();
+            let target_version = tgt
+                .target_version(None)
+                .or_else(|| catalog.latest_version().map(|v| v.version.clone()));
+            let compat = target_version.as_deref().map(|t| {
+                let rep = compat::compat_report(&value, &catalog, t);
+                json!({
+                    "target": rep.target,
+                    "unsupported": rep.unsupported.len(),
+                    "unsupportedFields": rep.unsupported,
+                    "needsXly": rep.needs_xly,
+                    "appVersion": rep.app_version,
+                    "resources": rep.resources,
+                })
+            });
             let data = json!({
                 "valid": result.valid,
                 "errors": result.errors,
                 "warnings": result.warnings,
+                "resources": resources,
+                "compat": compat,
             });
             let text = format!(
                 "{}：{}（errors {}，warnings {}）",
@@ -293,7 +329,10 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
             if result.valid && !(strict && !result.warnings.is_empty()) {
                 Ok(Output { data, text })
             } else {
-                Err(CliError::new("validate", text).with_hint("--json 查看错误结构"))
+                // 失败也带 data（errors/warnings 明细，AI 按 path 修正）
+                Err(CliError::new("validate", text)
+                    .with_data(data)
+                    .with_hint("errors/warnings 明细见 data；按 path 定位字段"))
             }
         }
         DocCommand::Compat {
@@ -386,7 +425,7 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
             let target_version = tgt.target_version(None);
             let catalog = VersionsCatalog::builtin();
             let descriptors = parser::get_field_descriptors();
-            let descriptor = descriptors.iter().find(|d| d.path == pointer).cloned();
+            let descriptor = parser::descriptor_for_path(&descriptors, &pointer).cloned();
             let features = catalog.features_for_path(&pointer);
             let gated: Vec<&xime_versions::Feature> = features
                 .iter()
@@ -416,12 +455,19 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
             };
             Ok(Output { data, text })
         }
-        DocCommand::Schema { target, format } => {
+        DocCommand::Schema {
+            target,
+            section,
+            format,
+        } => {
             let catalog = VersionsCatalog::builtin();
             let target_norm = target
                 .map(|t| xime_versions::normalize_version(&t))
                 .or_else(|| catalog.latest_version().map(|v| v.version.clone()));
-            let descriptors = parser::get_field_descriptors();
+            let descriptors: Vec<_> = parser::get_field_descriptors()
+                .into_iter()
+                .filter(|d| section.as_deref().is_none_or(|s| d.section == s))
+                .collect();
             let mut rows = Vec::new();
             for d in &descriptors {
                 let features = catalog.features_for_path(&d.path);

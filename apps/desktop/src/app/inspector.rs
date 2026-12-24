@@ -130,7 +130,7 @@ impl Workspace {
             )
             .child(self.render_form_sections(
                 colors,
-                &["metadata", "style"],
+                &["metadata", "style", "advanced"],
                 None,
                 &root,
                 window,
@@ -561,14 +561,35 @@ impl Workspace {
         }
 
         let scheme_form = match &sel {
-            Some(_) => self.render_form_sections(
-                colors,
-                &["color_scheme"],
-                sel.as_deref(),
-                &root,
-                window,
-                cx,
-            ),
+            Some(id) => {
+                let mut col = div().flex().flex_col();
+                col = col.child(self.render_form_sections(
+                    colors,
+                    &["color_scheme"],
+                    Some(id),
+                    &root,
+                    window,
+                    cx,
+                ));
+                for (bg, label) in [
+                    ("keyboard_background", "键盘背景（keyboard_background）"),
+                    ("key_background", "按键背景结构（key_background）"),
+                    (
+                        "candidate_bar_background",
+                        "候选栏背景（candidate_bar_background）",
+                    ),
+                ] {
+                    col = col.child(self.render_bg_block(
+                        colors,
+                        &format!("/color_schemes/{id}/{bg}"),
+                        label,
+                        &root,
+                        window,
+                        cx,
+                    ));
+                }
+                col
+            }
             None => div()
                 .p(rems(0.75))
                 .text_xs()
@@ -656,6 +677,7 @@ impl Workspace {
             &[
                 "keyboard_colors",
                 "keyboard_key",
+                "keyboard_background",
                 "keyboard_shadow",
                 "keyboard_fonts",
             ],
@@ -664,44 +686,44 @@ impl Workspace {
             window,
             cx,
         );
-        let bg = self.render_background_block(colors, &root, window, cx);
-        div().flex_1().flex().flex_col().child(
-            div()
-                .flex()
-                .flex_col()
-                .overflow_y_scrollbar()
-                .child(desc)
-                .child(bg),
-        )
+        div()
+            .flex_1()
+            .flex()
+            .flex_col()
+            .child(div().flex().flex_col().overflow_y_scrollbar().child(desc))
     }
 
     // ══════════════════════════════════════════════════════════════════
     // 布局与手势分区（4.3）：段选择 / 行编辑 / 键 chips / 按键检查器
     // ══════════════════════════════════════════════════════════════════
 
-    /// keyboard.background（v3.6.0+ 玻璃/底板）自定义块：类型 + 内容 + 透明度/模糊/圆角。
-    pub(super) fn render_background_block(
+    /// BackgroundConfig 块（方案 `keyboard_background` / `key_background` /
+    /// `candidate_bar_background`）：type 三选一 + 条件字段。
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn render_bg_block(
         &mut self,
         colors: &ThemeColor,
+        base: &str,
+        title: &str,
         root: &Value,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let bg_type = ops::get_by_pointer(root, "/keyboard/background/type")
+        let bg_type = ops::get_by_pointer(root, &format!("{base}/type"))
             .and_then(Value::as_str)
             .unwrap_or("solid")
             .to_string();
-
-        // 类型 choice
         let weak = cx.entity().downgrade();
+        let type_path = format!("{base}/type");
         let mut type_row = div().flex().flex_row().gap(rems(0.25));
         for t in ["solid", "gradient", "image"] {
             let w = weak.clone();
             let active = bg_type == t;
             let tstr = t.to_string();
+            let tp = type_path.clone();
             type_row = type_row.child(
                 div()
-                    .id(gpui_kit::ElementId::from(format!("bg-type-{t}")))
+                    .id(gpui_kit::ElementId::from(format!("bgtype-{base}-{t}")))
                     .cursor_pointer()
                     .text_xs()
                     .px(rems(0.5))
@@ -720,9 +742,8 @@ impl Workspace {
                     .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                         if let Some(this) = w.upgrade() {
                             this.update(cx, |t, cx| {
-                                t.form_types
-                                    .insert("/keyboard/background/type".into(), FieldType::Text);
-                                t.commit_form_field("/keyboard/background/type", tstr.clone(), cx);
+                                t.form_types.insert(tp.clone(), FieldType::Text);
+                                t.commit_form_field(&tp, tstr.clone(), cx);
                             });
                         }
                     })
@@ -733,40 +754,121 @@ impl Workspace {
         let mut content = div().flex().flex_col().gap(rems(0.125));
         match bg_type.as_str() {
             "gradient" => {
-                content = content.child(self.form_pointer_row(
-                    "/keyboard/background/colors",
-                    "背景渐变色列表",
-                    "0xRRGGBB 逗号分隔（≥2 色）",
-                    FieldType::StringList,
-                    root,
-                    colors,
-                    window,
-                    cx,
-                ))
+                content = content
+                    .child(self.form_pointer_row(
+                        &format!("{base}/colors"),
+                        "渐变色标（浅色）",
+                        "≥2 个 hex（逗号分隔）才生效",
+                        FieldType::StringList,
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row(
+                        &format!("{base}/colors_dark"),
+                        "渐变色标（深色）",
+                        "缺省用浅色 colors",
+                        FieldType::StringList,
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row(
+                        &format!("{base}/angle"),
+                        "渐变角度（度）",
+                        "0=左→右，90=下→上",
+                        FieldType::Number,
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ));
             }
             "image" => {
-                content = content.child(self.form_pointer_row(
-                    "/keyboard/background/image",
-                    "背景图片",
-                    "内置名 standard/none 或相对资源路径",
-                    FieldType::Text,
-                    root,
-                    colors,
-                    window,
-                    cx,
-                ))
+                content = content
+                    .child(self.form_pointer_row(
+                        &format!("{base}/src"),
+                        "图片（浅色）",
+                        "相对 rime/ 或 / 开头相对数据根",
+                        FieldType::Text,
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row(
+                        &format!("{base}/src_dark"),
+                        "图片（深色）",
+                        "缺省用浅色 src",
+                        FieldType::Text,
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row_opts(
+                        &format!("{base}/fit"),
+                        "图片适配",
+                        "cover=裁切铺满 / contain=完整显示 ...",
+                        FieldType::Select,
+                        Some(vec![
+                            "cover".into(),
+                            "contain".into(),
+                            "fill".into(),
+                            "fit_width".into(),
+                            "fit_height".into(),
+                            "none".into(),
+                        ]),
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row(
+                        &format!("{base}/overlay_alpha"),
+                        "图片遮罩透明度（浅色）",
+                        "0..1 黑色遮罩",
+                        FieldType::Number,
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row(
+                        &format!("{base}/overlay_alpha_dark"),
+                        "图片遮罩透明度（深色）",
+                        "缺省用浅色 overlay_alpha",
+                        FieldType::Number,
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ));
             }
             _ => {
-                content = content.child(self.form_pointer_row(
-                    "/keyboard/background/color",
-                    "背景色",
-                    "0xRRGGBB 或 0xAARRGGBB",
-                    FieldType::Color,
-                    root,
-                    colors,
-                    window,
-                    cx,
-                ))
+                content = content
+                    .child(self.form_pointer_row(
+                        &format!("{base}/color"),
+                        "纯色（浅色）",
+                        "0xRRGGBB / 0xAARRGGBB（忽略 alpha）",
+                        FieldType::Color,
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row(
+                        &format!("{base}/color_dark"),
+                        "纯色（深色）",
+                        "缺省用浅色 color",
+                        FieldType::Color,
+                        root,
+                        colors,
+                        window,
+                        cx,
+                    ));
             }
         }
 
@@ -781,50 +883,10 @@ impl Workspace {
                 div()
                     .text_xs()
                     .text_color(colors.muted_foreground)
-                    .child("键盘背景（keyboard.background · v3.6.0+）"),
+                    .child(title.to_string()),
             )
             .child(type_row)
             .child(content)
-            .child(self.form_pointer_row(
-                "/keyboard/background/alpha",
-                "底板不透明度",
-                "10–100（亮色）；对纯色/渐变/图片一律生效",
-                FieldType::Number,
-                root,
-                colors,
-                window,
-                cx,
-            ))
-            .child(self.form_pointer_row(
-                "/keyboard/background/alpha_dark",
-                "底板不透明度（暗）",
-                "缺省沿用亮色 alpha",
-                FieldType::Number,
-                root,
-                colors,
-                window,
-                cx,
-            ))
-            .child(self.form_pointer_row(
-                "/keyboard/background/blur_radius",
-                "窗口模糊半径",
-                "0–150 px；系统允许才生效",
-                FieldType::Number,
-                root,
-                colors,
-                window,
-                cx,
-            ))
-            .child(self.form_pointer_row(
-                "/keyboard/background/corner_radius",
-                "顶部圆角",
-                "0–96 dp",
-                FieldType::Number,
-                root,
-                colors,
-                window,
-                cx,
-            ))
     }
 
     /// 独立 pointer 字段行（非 descriptor 来源：background 等自定义块）。

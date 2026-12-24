@@ -23,7 +23,8 @@ pub use remote::{
     RemoteVersion,
 };
 pub use xly::{
-    asset_ext_allowed, export_xly, looks_like_xly, unpack_xly, XlyAsset, XlyContents, XlyLimits,
+    asset_ext_allowed, export_bundle, export_xly, looks_like_xly, unpack_xly, XlyAsset,
+    XlyContents, XlyLimits,
 };
 
 /// 内置快照许可（GPL-3.0，上游 ximeiorg/xime-layouts）。

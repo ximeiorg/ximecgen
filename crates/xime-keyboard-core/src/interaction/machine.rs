@@ -537,7 +537,7 @@ impl InteractionMachine {
     fn run_action(&mut self, key: &str, a: &KeyAction, cmds: &mut Vec<Command>) {
         let act = a.action.as_deref().unwrap_or("");
         match act {
-            "commit" | "send_rime" => {
+            "commit" | "send_rime" | "commit_literal_digit" => {
                 let text = if a.explicit_action && !a.value.is_empty() {
                     a.value.clone()
                 } else {
@@ -612,7 +612,8 @@ impl InteractionMachine {
             "cycle_schema" => cmds.push(Command::CycleSchema),
             "cursor_left" => cmds.push(Command::MoveCursor { delta: -1 }),
             "cursor_right" => cmds.push(Command::MoveCursor { delta: 1 }),
-            "line_start" | "line_end" => cmds.push(Command::MoveCursor { delta: i32::MIN }),
+            "line_start" => cmds.push(Command::MoveCursor { delta: i32::MIN }),
+            "line_end" => cmds.push(Command::MoveCursor { delta: i32::MAX }),
             "voice" => cmds.push(Command::SwitchRoute {
                 route: "voice".into(),
             }),

@@ -407,3 +407,150 @@ fn preview_scene_render_hitmap() {
 
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// validate 失败时 --json 信封仍带 data.errors（path 可定位，AI 工作流可修正）。
+#[test]
+fn validate_failure_keeps_error_details() {
+    let dir = tmp_project("validate-fail", "latest");
+    let custom = dir.join("xime.custom.yaml");
+    std::fs::write(
+        &custom,
+        "metadata:\n  app_name: \"\"\nstyle:\n  dark_mode: 9\n",
+    )
+    .unwrap();
+    let out = run(
+        &["--json", "doc", "validate", custom.to_str().unwrap()],
+        None,
+    );
+    assert_eq!(out.status.code(), Some(1));
+    let env = stdout_json(&out);
+    assert_eq!(env["ok"], false);
+    let errors = env["data"]["errors"].as_array().expect("data.errors 明细");
+    assert!(errors.len() >= 2, "{env}");
+    assert!(errors.iter().any(|e| e["path"] == "metadata/app_name"));
+    assert!(errors.iter().any(|e| e["path"] == "style/dark_mode"));
+    assert_eq!(env["data"]["valid"], false);
+
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// 新 CLI 面：completions / project format·save / bundle / validate 扩展字段 / template show 所需特性。
+#[test]
+fn cli_surface_completions_format_bundle_and_validate_meta() {
+    let dir = tmp_project("new-surface", "3.7.2");
+    let custom = dir.join("xime.custom.yaml");
+    // 注释 → format 去掉
+    std::fs::write(
+        &custom,
+        "# 注释\nmetadata:\n  app_name: Demo   # 行尾\n  app_version: \">=3.7.0\"\nkeyboard:\n  qwerty:\n    keys:\n      q:\n        tap: \"q\"\n",
+    )
+    .unwrap();
+    let out = run(
+        &["--json", "project", "format", dir.to_str().unwrap()],
+        None,
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = std::fs::read_to_string(&custom).unwrap();
+    assert!(!text.contains('#'), "format 应去注释: {text}");
+    assert!(text.contains("q:"), "{text}");
+
+    // save 校验失败 → data.errors
+    std::fs::write(&custom, "style:\n  dark_mode: 9\n").unwrap();
+    let out = run(&["--json", "project", "save", dir.to_str().unwrap()], None);
+    assert!(!out.status.success());
+    let env = stdout_json(&out);
+    assert_eq!(env["ok"], false);
+    assert!(env["data"]["errors"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|e| e["path"] == "style/dark_mode"));
+
+    // completions
+    for shell in ["bash", "zsh", "fish"] {
+        let out = run(&["tools", "completions", shell], None);
+        assert!(
+            out.status.success(),
+            "{shell}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let s = String::from_utf8_lossy(&out.stdout);
+        assert!(s.contains("xcg"), "{shell}: {s}");
+    }
+    let out = run(&["tools", "completions", "nope"], None);
+    assert_eq!(out.status.code(), Some(1));
+
+    // 恢复合法配置后 validate 带 resources + compat
+    std::fs::write(&custom, "metadata:\n  app_name: Demo\nkeyboard:\n  qwerty:\n    keys:\n      q:\n        tap: \"q\"\n").unwrap();
+    let out = run(&["--json", "doc", "validate", dir.to_str().unwrap()], None);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let env = stdout_json(&out);
+    assert_eq!(env["data"]["compat"]["target"], "3.7.2");
+    assert!(env["data"]["resources"]["missing"].is_array());
+    assert!(env["data"]["resources"]["totalBytes"].is_number());
+
+    // bundle：目录输出（各 <id>.xly + manifest.json）与 zip 输出
+    let outdir = std::env::temp_dir().join("ximecgen-cli-test-new-surface-bundle");
+    let _ = std::fs::remove_dir_all(&outdir);
+    let out = run(
+        &[
+            "--json",
+            "bundle",
+            dir.to_str().unwrap(),
+            "--out",
+            outdir.to_str().unwrap(),
+        ],
+        None,
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert!(outdir.join("manifest.json").is_file());
+    assert!(outdir.join("ximecgen-cli-test-new-surface.xly").is_file());
+    let zip_path = std::env::temp_dir().join("ximecgen-cli-test-new-surface.zip");
+    let _ = std::fs::remove_file(&zip_path);
+    let out = run(
+        &[
+            "--json",
+            "bundle",
+            dir.to_str().unwrap(),
+            "--out",
+            zip_path.to_str().unwrap(),
+        ],
+        None,
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let bytes = std::fs::read(&zip_path).unwrap();
+    assert!(bytes.starts_with(b"PK\x03\x04"));
+
+    // template show requiredFeatures
+    let out = run(&["--json", "template", "show", "gboard"], None);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let env = stdout_json(&out);
+    let feats = env["data"]["requiredFeatures"]
+        .as_array()
+        .expect("requiredFeatures");
+    assert!(!feats.is_empty(), "{env}");
+
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&outdir);
+    let _ = std::fs::remove_file(&zip_path);
+}

@@ -145,7 +145,12 @@ impl Workspace {
             if !titles.contains(&d.section.as_str()) {
                 continue;
             }
-            let path = match (d.path.contains("{id}"), scheme) {
+            let has_id = d.path.contains("{id}");
+            // 其余占位（{section}/{key}/{name}）由布局/动作分区自绘，不按字面渲染
+            if d.path.contains('{') && !has_id {
+                continue;
+            }
+            let path = match (has_id, scheme) {
                 (true, Some(id)) => d.path.replace("{id}", id),
                 (true, None) => continue, // 占位字段无方案 → 跳
                 _ => d.path.clone(),

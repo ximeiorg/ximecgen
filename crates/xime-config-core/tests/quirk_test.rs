@@ -4,7 +4,7 @@
 
 use serde_json::{json, Value};
 use xime_config_core::resolved::ResolveOptions;
-use xime_config_core::{bases, gesture, parser, resolved, rows, warning::code};
+use xime_config_core::{bases, gesture, parser, resolved, rows, validator, warning::code};
 use xime_versions::Catalog;
 
 fn yaml(s: &str) -> Value {
@@ -469,4 +469,125 @@ fn version_constraint_semantics() {
     assert!(check_version_constraint("==3.7.2", "3.7.2"));
     assert!(check_version_constraint("", "3.7.2")); // 空恒 true
     assert!(check_version_constraint("2.5.0", "3.7.2")); // 无操作符恒 true
+}
+
+/// 校验器与 `gesture.rs` 常量同源：合法动作/命令不误报（cursor_* / tab / cycle_schema /
+/// select_candidate / command emoji|symbol）。
+#[test]
+fn validator_accepts_full_action_and_command_sets() {
+    let cfg = json!({
+        "metadata": { "app_name": "Xime" },
+        "color_schemes": { "t": { "name": "T", "primary_color": 4287591394u64 } },
+        "keyboard": {
+            "qwerty": {
+                "keys": {
+                    "q": {
+                        "tap": { "action": "cursor_left" },
+                        "double_tap": { "action": "cursor_right" },
+                        "swipe_up": { "action": "command", "value": "emoji" },
+                        "swipe_down": { "action": "command", "value": "symbol" },
+                        "swipe_left": { "action": "select_candidate", "value": "1" },
+                        "swipe_right": { "action": "cycle_schema" },
+                        "long_press": { "values": [ { "label": "a", "action": "tab" } ] }
+                    }
+                }
+            }
+        }
+    });
+    let r = validator::validate(&cfg);
+    assert!(r.valid, "errors: {:?}", r.errors);
+    let hits: Vec<_> = r
+        .warnings
+        .iter()
+        .filter(|w| w.contains("未知动作") || w.contains("未知 command"))
+        .collect();
+    assert!(hits.is_empty(), "误报: {hits:?}");
+}
+
+/// 基座配置校验：合法字段（key.alpha/rim/覆盖、*_tablet、background）不再误报未知字段。
+#[test]
+fn validator_base_has_no_unknown_field_warnings() {
+    use xime_config_core::bases;
+    let base = parser::yaml_to_value(bases::BUILTIN_BASE_YAML).unwrap();
+    let r = validator::validate(&base);
+    assert!(r.valid, "{:?}", r.errors);
+    let unknown: Vec<_> = r
+        .warnings
+        .iter()
+        .filter(|w| w.contains("未知字段") || w.contains("未知的"))
+        .collect();
+    assert!(unknown.is_empty(), "基座误报未知字段: {unknown:?}");
+}
+
+/// 自定义段 / 对象行 / 面板 left·right / side_symbols / background 范围校验。
+#[test]
+fn validator_sections_and_glass() {
+    let ok = json!({
+        "keyboard": {
+            "qwerty": { "keys": {} },
+            "my_custom": {
+                "type": "full",
+                "schemas": ["my_schema"],
+                "layout": {
+                    "columns": 10,
+                    "row_align": "stretch",
+                    "rows": [
+                        { "keys": ["a", ["b", "c"]], "align": "uniform", "width": 0.8 },
+                        { "keys": "- d, e" }
+                    ]
+                },
+                "keys": {
+                    "a": {
+                        "corner_radius": 6,
+                        "background": "accent",
+                        "background_dark": "0x33FF0000",
+                        "text_color": "theme.primary",
+                        "text_color_dark": 4294967295u64,
+                        "sound": "standard"
+                    }
+                }
+            },
+            "number": {
+                "type": "columns",
+                "layout": {
+                    "left": [["+", "-"], "back"],
+                    "rows": [[1, 2, 3]],
+                    "right": ["delete", "enter"]
+                }
+            },
+            "t9": { "side_symbols": ["，", "。"] },
+            "background": { "alpha": 80, "alpha_dark": 70, "blur_radius": 20, "corner_radius": 12 },
+            "key": {
+                "alpha": 90, "alpha_dark": 80, "rim": 0.5,
+                "qwerty": { "corner_radius": 10 },
+                "qwerty_tablet": { "spacing_x": 4 },
+                "t9_tablet": { "spacing_y": 4 }
+            }
+        },
+        "correction": { "schemas": ["wubi86"] },
+        "fuzzy_pinyin": { "schemas": ["pinyin_simp"] }
+    });
+    let r = validator::validate(&ok);
+    assert!(r.valid, "{:?}", r.errors);
+    let bad: Vec<_> = r.warnings.iter().filter(|w| w.contains("未知")).collect();
+    assert!(bad.is_empty(), "误报: {bad:?}");
+
+    let err_cfg = json!({
+        "keyboard": {
+            "x": { "type": "nope", "side_symbols": "bad" },
+            "background": { "alpha": 5, "blur_radius": 999 },
+            "number": { "layout": { "left": "not-array" } }
+        }
+    });
+    let er = validator::validate(&err_cfg);
+    assert!(!er.valid);
+    let paths: Vec<_> = er.errors.iter().map(|e| e.path.as_str()).collect();
+    assert!(paths.contains(&"keyboard/x/type"), "{paths:?}");
+    assert!(paths.contains(&"keyboard/x/side_symbols"), "{paths:?}");
+    assert!(paths.contains(&"keyboard/background/alpha"), "{paths:?}");
+    assert!(
+        paths.contains(&"keyboard/background/blur_radius"),
+        "{paths:?}"
+    );
+    assert!(paths.contains(&"keyboard/number/layout/left"), "{paths:?}");
 }

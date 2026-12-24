@@ -183,10 +183,14 @@
 - [x] 实现 CLI `project`（init/import/info/set-version）、`doc`（get/set/remove/apply/describe/resolve/validate/compat/diff/schema/actions）、`version`（list/show/features/matrix）
 - [x] 实现 CLI ops 批量格式（set/remove/add/insert/replace/rename）与 `--atomic`、可定位错误、AI 典型工作流集成测试
 - [x] CLI 自描述输出完整（help/commands/schema/actions/version features JSON）并可被 AI 稳定解析
+  - 审查修正（第二批）：`tools completions bash|zsh|fish` 自描述注册。
+  - 审查修正：`get_field_descriptors` 49 → **175 条**（补 keyboard.background/key.alpha·rim·覆盖/tablet、section 级 `{section}` 模板与 `{key}` 手势/外观、actions 预设、三种方案 BackgroundConfig、PC style 字段、correction/fuzzy）；`doc describe` 支持 `{id}/{section}/{key}/{name}` 占位匹配；`doc schema --section` 过滤；`doc validate --json` 失败也带 `data.errors`（此前丢失）。
 - [x] 实现颜色解析与派生规则（`0xAARRGGBB`、`_dark`、`accent/primary/special/key/keyboard`、选中态、对比文字色、alpha 上限语义）
 - [x] 实现 Resolved 强类型模型（metadata / style / color_schemes / keyboard 各段）
 - [x] Resolved 模型输出 `unsupported_fields` 与版本兼容信息
 - [x] 整合/补齐校验器：颜色、布局、手势、资源引用、版本字段、版本兼容级别（错误 / 警告 / 提示）
+  - 审查修正（第二批）：`doc validate` 输出带 `resources`（工程目录：missing/unreferenced/invalid/totalBytes，基于 `xime_layouts::check_resources`）与 `compat`（unsupported/appVersion/needsXly，基于 `compat_report`）。
+  - 审查修正：动作/命令常量统一 re-export `gesture.rs`（补齐 cursor_*/tab/cycle_schema/select_candidate 与 command emoji/symbol）；`keyboard.key.alpha/alpha_dark/rim/各键盘覆盖/*_tablet`、`keyboard.background`、`common_symbols`/自定义段/对象行/面板 left·right、`side_symbols`、`correction/fuzzy_pinyin.schemas`、按键外观/声音字段均纳入校验；基座校验 0 误报（此前 6 条 unknown）。注意：资源引用仍只在 `resource list`、版本兼容在 `doc compat`，`doc validate` 不含这两项。
 - [x] 实现导出兼容报告（不支持的字段 / 资源要求 / `metadata.app_version` 建议 / 是否需 `.xly`）
 - [x] 实现「按目标版本清理不支持字段」导出选项
 - [x] 保证未知字段保留、字段顺序保留、`y`/`n` 字符串与 YAML 1.2 / kaml 兼容
@@ -249,6 +253,7 @@
 - [x] 实现 overlay 透明精灵的分层渲染（基线纹理不含气泡；气泡/按压/滑动提示按状态生成）—— 2.4：`render_scene_with(scene, frame)` 基线 + `frame.overlays` 分层追加（气泡/按压为 IR 节点，基线纹理不含）
 - [x] 实现背景与键帽透明度的 `alpha` / `alpha_dark` 语义（只压低不抬高、暗色补偿）—— `glass_key_alpha`
 - [x] 实现完整动作/命令的预览行为（含 switch_route、cycle_schema、select_candidate、clear_all/undo_clear、repeat_space 等）与 `keyboard.actions` 预设 —— `machine::run_action`（27 动作 + 9 命令闭集）
+  - 审查修正：`line_end` 从 `i32::MIN` 改 `i32::MAX`；`commit_literal_digit` 按 commit 上屏。仍为预览近似：`select_all/copy/cut/paste/undo/repeat` 无输出效果（编辑器动作），`cycle_schema` 仅发命令由宿主显示。
 - [x] 实现版本能力门控：目标版本不支持的特性按该版本行为降级/忽略；旧 schema（v2.x）字段迁移/警告 —— `ResolvedConfig::supports`（能力快照）+ `layout::gated_section`（不支持段回退 qwerty）；`gating_test.rs`（5 项）
 
 ### 2.3 交互状态机（P0）
@@ -284,7 +289,9 @@
 - [x] 实现图标与资源图片绘制（内置矢量图标路径、`themes/` 背景图）—— `icons.rs`（24×24 设计空间，even-odd 挖空）+ `cache.rs`（注入/懒加载/missing 记录）
 - [x] 实现渐变绘制（线性/径向、多色标、角度、`colors_dark`、兜底色）—— `fill_gradient` 遮罩法（IR 仅线性：angle+stops；`colors_dark` 由布局层选择）
 - [x] 实现模糊效果（可分离高斯/多次 box blur：键帽阴影、气泡投影、背景 `blur_radius`）—— `blur.rs`（滑窗记账修正版，3 遍逼近高斯）
-- [x] 实现玻璃/背景模糊分层合成（模拟 backdrop 内容 + 模糊层 + 半透明底板/键帽 + `rim` 高光边 + 透明度/混合模式）—— rim 0.85dp 顶/底白近似 + blur 区域 clone→blur→composite；真 backdrop 跨窗模糊为预览近似（theme-color-rules §4 已记）
+  - 审查修正：`keyboard.background.blur_radius` 已接入背景节点（此前 `blur_radius: None` 永远走不到 `box_blur`）；键帽阴影按 Xime 规格是**硬边投影**（theme-color-rules §4），不做模糊。
+- [x] 实现玻璃/背景模糊分层合成（模拟 backdrop 内容 + 模糊层 + 半透明底板/键帽 + `rim` 高光边 + 透明度/混合模式）
+  - 审查：玻璃态判定改按规格 `key.alpha < 100 || key.alpha_dark < 100`；真 backdrop 跨窗模糊仍为预览近似（文档已记）。—— rim 0.85dp 顶/底白近似 + blur 区域 clone→blur→composite；真 backdrop 跨窗模糊为预览近似（theme-color-rules §4 已记）
 - [x] 实现图片背景绘制（cover / contain / fill / fit_width / fit_height / none、裁剪、遮罩）—— `fill_image`（fit 计算 + 圆角遮罩 alpha 相乘）
 - [x] 实现层合成、裁剪、遮罩与混合模式—— background→candidate_bar→keys→overlays 层序 + frame.overlays；`composite` premultiplied source-over
 - [x] 实现逻辑 dp → 设备像素 scale 渲染与输出约定—— `context.scale`（px = (dp×s+o)×scale，x/y 独立偏移映射）
@@ -380,7 +387,7 @@
 - [x] CLI：基座同步差异检查 —— `snapshot xime`（base/xime.yaml + config_examples diff；`--sync` 拷贝 + SOURCE.json sha256/synced_at/commit 更新且保留其余字段；`snapshot_cli_test.rs` 1 项）
 - [x] CLI：批量准备 fixtures —— `template use --all <root>`（全部内置模板批量派生到 `<root>/<id>/`，含兼容标记）+ `template_roundtrip_test.rs` 全遍历（15 模板 use→export→import→resolve 等价 + 资源模板 xly 往返资源字节一致）
 - [x] CLI：`template list/show/use/sync/save-as`、`resource list/add/remove`、`project reset-template`（均支持 `--json`）—— `template_cli_test.rs` 6 项 + `template_remote_test.rs` 4 项 + `resource_cli_test.rs` 5 项；selfdesc 同步注册
-- [x] CLI：`export/import/bundle`（yaml/xly、安全校验、`--force`、`--json`）—— `export --format yaml|xly --force` + `import`（`export_import_test.rs` 5 项）；`bundle`（多工程捆绑）随设备推送批次
+- [x] CLI：`export/import/bundle`（yaml/xly、安全校验、`--force`、`--json`）—— `export --format yaml|xly --force` + `import`（`export_import_test.rs` 5 项）；**审查修正（2026-12 第二批）**：`bundle <dir> --out <dir|.xly>` 已实现（目录→各 `<id>.xly`+manifest.json；文件→单 zip `manifest.json`+`<id>/...`，`xime_layouts::export_bundle`）；`tools completions`、`project format/save` 同批补齐
 - [x] CLI：无 GUI Linux CI 闭环测试（模板→apply 修改→validate→preview render PNG→export xly）—— `cli_e2e_test.rs`（2 项：全链路 apply→validate→render PNG 魔数→export xly→import --target→resolve 等价 + sound 修改保留；资源缺失报告）；随 `test.yml` Linux `cargo test --workspace` 执行
 - [x] CLI：release 附带各平台二进制与安装说明 —— `.github/workflows/cli-release.yml`（tag `cli-v*`/手动；macOS arm64/x64 + Linux + Windows matrix → tar.gz/zip + SHA256SUMS + INSTALL.md 并入 release body）
 - [x] 15 个模板逐个导入 → 解析 → 导出 → 再导入语义等价测试 —— 解析半边（`builtin_test.rs::all_templates_resolve_with_base`）+ 全遍历闭环（`template_roundtrip_test.rs::all_templates_yaml_roundtrip`：15 模板 use→export yaml 规范化→import→resolve Value 等价；`asset_templates_xly_roundtrip`：资源模板 xly 往返资源路径+sha256 清单一致）
@@ -401,11 +408,13 @@
 - [x] 实现右栏检查器页签框架：常规 / 主题配色 / 键盘外观 / 布局与手势 / 版本校验 / 原始 YAML（可拖宽、折叠、记忆）—— 4.1b：六页签框架 + 常规页签内容（工程/目录/目标版本/模板来源/保存状态/校验）
 - [x] 实现底部状态栏：保存状态、校验问题数（点击跳转）、目标版本、预览设备/面板、dev 耗时 —— **4.1d**：校验计数点击跳检查器「版本校验」+ 预览耗时（`sync_preview` 记 `Instant`，`Rendered` 事件回算 ms）；**4.1g**：面板 cell（当前舞台 section，点击跳回键盘舞台）+ 设备 cell（手机竖屏标签；真设备切换随 4.2b）
 - [x] 实现工程目录模型：`xime.custom.yaml` + 资源目录 + `project.json`；导出不包含工程元数据 —— 4.1b 已做：目录模型 + `.ximecgen/project.toml`（新建/打开/保存/另存闭环）；**4.1d**：导出语义（YAML 规范化不保留注释；`.xly` = 根级 custom + `sounds/themes/fonts` 白名单资源收集，`export_xly` 复用 CLI 同一实现）；**4.1g**：资源目录管理齐（导入/替换/删除/缺失提示/未引用计数——白名单三目录）
-- [x] 设置：外观（跟随系统/浅/深）、语言、字体、模板源/更新、默认设备、快捷键说明、关于/诊断 —— **4.1f**：外观三态 + 基础/等宽字号（settings.json 持久化，启动恢复）；**4.1g**：UI 字体行（系统默认/苹方/冬青黑体/黑体/宋体/圆体——`Theme.font_family` 即改即存）+ 快捷键说明✅（⌘/ 对话框）+ 关于/诊断✅（目录完整性/目标解析）；语言（全中文不需要）、默认设备（随 4.2b）、模板源/更新（随模板目录批次） —— **4.1f**：外观三态 + 基础/等宽字号（settings.json 持久化，启动恢复）；**4.1g**：快捷键说明✅（帮助 ⌘/ 对话框）+ 关于/诊断✅（关于对话框含目录完整性/目标解析）；语言（全中文暂不需要）、UI 字体选择（随 4.3 字体批次）、默认设备（随 4.2b 设备选择）、模板源/更新（随模板目录批次）
+- [x] 设置：外观（跟随系统/浅/深）、语言、字体、模板源/更新、默认设备、快捷键说明、关于/诊断
+  - 审查修正（第二批）：设置加「默认设备」（启动/新建舞台按设置选择 device；`AppSettings.default_device`）；**模板源/更新仍未做**。 —— **4.1f**：外观三态 + 基础/等宽字号（settings.json 持久化，启动恢复）；**4.1g**：UI 字体行（系统默认/苹方/冬青黑体/黑体/宋体/圆体——`Theme.font_family` 即改即存）+ 快捷键说明✅（⌘/ 对话框）+ 关于/诊断✅（目录完整性/目标解析）；语言（全中文不需要）、默认设备（随 4.2b）、模板源/更新（随模板目录批次） —— **4.1f**：外观三态 + 基础/等宽字号（settings.json 持久化，启动恢复）；**4.1g**：快捷键说明✅（帮助 ⌘/ 对话框）+ 关于/诊断✅（关于对话框含目录完整性/目标解析）；语言（全中文暂不需要）、UI 字体选择（随 4.3 字体批次）、默认设备（随 4.2b 设备选择）、模板源/更新（随模板目录批次）
 - [x] 拖放导入 `.yaml` / `.xly`（未保存提示、解析/安全报告）—— **4.1d**：根视图 `on_drop`（`FileDropEvent::Entered` 存路径 → `Submit` 消费，`div::on_drop` 每帧 paint 注册）+ `import_path` 与菜单同一路（xly 嗅探/安全解包报告进状态栏）；未保存提示：拖入脏工程 → 确认卡片（`PendingAction::DropImport`：保存并导入 / 不保存导入 / 取消）
 - [x] 未保存提醒 / 基本崩溃恢复 —— 4.1c：未保存确认卡片（打开/新建/退出三态）+ `on_window_should_close` 关闭拦截；**4.1g 崩溃恢复**：`recovery.json`（导入写/保存清/打开清——恢复目录匹配才删）；启动读到货 → 「缓冲区恢复」卡（工程名 + 字节数；恢复 = 文本回编辑器 + dirty + 清文件，丢弃 = 删文件）；真编辑器接入后 `mutate_custom` 也应写（同 `recovery_write` 一路）
-- [x] 快捷键体系与命令面板（新建/打开/保存/导入/导出/切换模拟态/设备/明暗/页签/折叠栏）—— 4.1c/4.1d 已有：⌘N/⌘O/⌘S/⇧⌘S/⇧⌘T/⌘I/⌘E/⌘Z/⇧⌘Z/⌘Q + 根 FocusHandle 派发（合成按键 E2E：⌘N 弹目录框、⌘⇧T 回启动屏实测通过）；**4.1e 命令面板**：⌘P 覆盖层（居中卡片 + `Input` 过滤，匹配分组/标签；行点击/Enter 执行、↑↓ 移动、Esc/点背景关闭；命令注册表 25+ 条 = 文件/编辑/视图/面板/检查器页签（4.2b +独立预览窗口/重置视图）；`InputState` 构造期建好——`on_action` 无 Window，聚焦/清空经 `palette_focus_pending` 在 render 消费；面板导航动作仅面板打开时生效防误吞全局按键）；**4.1g**：+⌘,（设置）/⌘/（快捷键帮助）/版本矩阵；明暗走设置、设备/折叠栏/页签命令面板全齐
-- [x] 弹窗/次级窗口：模板详情、导入结果、导出对话框、版本矩阵查看器、版本详情悬浮、设置/关于 —— **4.1g 弹窗批**：模板详情✅（覆盖层）/ 导出✅（NSSavePanel）/ 设置✅ / **版本矩阵查看器**（视图菜单「版本矩阵…」+ ⌘P——`Catalog::builtin()` 版本降序列表（最新/EOL 徽标）+ 选中详情（schema 代际/通道/config_version/日期/摘要/基座快照哈希前 12 + 特性引入/变更/移除列表）+ 顶部当前目标能力摘要（支持特性数/未覆盖路径/近似/超出目录））/ **关于**（应用菜单+帮助菜单——应用版本/版本目录规模/`check_integrity` 引用完整性/目标解析含近似提示）/ **快捷键帮助**（帮助菜单 ⌘/——静态表与 menu.rs 绑定同源）/ **恢复卡片**（缓冲区恢复）；版本详情悬浮随 4.3 版本界面（版本 Select 项 tooltip）
+- [x] 快捷键体系与命令面板（新建/打开/保存/导入/导出/切换模拟态/设备/明暗/页签/折叠栏）
+  - 审查修正（第二批）：命令面板补设备（竖/横/平板）/明暗（系统/浅/深）/输出区开关命令；工程树头右键菜单（重命名/副本/在文件夹显示/删除/返回模板库）；TitleBar 目标版本 ⓘ 悬浮详情（近似/超目录/特性数，点击开矩阵）。—— 4.1c/4.1d 已有：⌘N/⌘O/⌘S/⇧⌘S/⇧⌘T/⌘I/⌘E/⌘Z/⇧⌘Z/⌘Q + 根 FocusHandle 派发（合成按键 E2E：⌘N 弹目录框、⌘⇧T 回启动屏实测通过）；**4.1e 命令面板**：⌘P 覆盖层（居中卡片 + `Input` 过滤，匹配分组/标签；行点击/Enter 执行、↑↓ 移动、Esc/点背景关闭；命令注册表 25+ 条 = 文件/编辑/视图/面板/检查器页签（4.2b +独立预览窗口/重置视图）；`InputState` 构造期建好——`on_action` 无 Window，聚焦/清空经 `palette_focus_pending` 在 render 消费；面板导航动作仅面板打开时生效防误吞全局按键）；**4.1g**：+⌘,（设置）/⌘/（快捷键帮助）/版本矩阵；明暗走设置、设备/折叠栏/页签命令面板全齐
+- [x] 弹窗/次级窗口：模板详情、导入结果、导出对话框、版本矩阵查看器、版本详情悬浮、设置/关于（审查修正（第二批）：版本 Select 旁 ⓘ tooltip 已补） —— **4.1g 弹窗批**：模板详情✅（覆盖层）/ 导出✅（NSSavePanel）/ 设置✅ / **版本矩阵查看器**（视图菜单「版本矩阵…」+ ⌘P——`Catalog::builtin()` 版本降序列表（最新/EOL 徽标）+ 选中详情（schema 代际/通道/config_version/日期/摘要/基座快照哈希前 12 + 特性引入/变更/移除列表）+ 顶部当前目标能力摘要（支持特性数/未覆盖路径/近似/超出目录））/ **关于**（应用菜单+帮助菜单——应用版本/版本目录规模/`check_integrity` 引用完整性/目标解析含近似提示）/ **快捷键帮助**（帮助菜单 ⌘/——静态表与 menu.rs 绑定同源）/ **恢复卡片**（缓冲区恢复）；版本详情悬浮随 4.3 版本界面（版本 Select 项 tooltip）
 
 ### 4.2 GPUI 预览组件（`xime-keyboard-gpui::KeyboardPreview`）与预览舞台
 
@@ -415,15 +424,22 @@
 - [x] 实现三种模式：Interactive（模拟态完整交互）、Select（编辑态选键定位配置）、Static（模板卡片/缩略图） —— **4.2b**：Static 不挂指针；Select tap → `KeySelected{key_id, config_pointer}`（场景 `KeyMeta.config_pointer` JSON Pointer）+ Active 高亮；Interactive 全手势（机器 commands → 事件/视图联动）；模式经视图菜单/命令面板（`set_mode` → props 重建）
 - [x] 实现语义树到 GPUI 无障碍属性/测试语义的映射；支持 GPUI driver 交互测试 —— **4.2b**：组件 `hit_regions()` 暴露（key_id + config_pointer + 命中矩形 dp）供 driver/自动化点键定位；机器 API `pressing/set_state/take_commands`；GPUI driver 无头点击测试随 4.3 测试批（`AccessibleElement` 映射同批）
 - [x] 实现后台任务管线（解析/resolve/布局/光栅化不阻塞 UI 线程）—— **4.2a**：`background_spawn`（后台线程 `build_render`）+ oneshot 回主线程 + revision 单飞 stale 丢弃；`RenderEnv` 随产物跨任务复用（字体/shaping 缓存不冷启动）
-- [x] 实现防抖/帧合并/revision 单飞与取消（连续拖动取色器不堆积、不卡顿）—— **4.2a**：revision 单飞（`requested_rev`/`applied_rev`，stale 产物丢弃；错误总是显示）；防抖/帧合并随 4.2b 交互批次
+- [x] 实现防抖/帧合并/revision 单飞与取消（连续拖动取色器不堆积、不卡顿）
+  - 审查修正（第二批）：GPUI `set_props` 加 16ms 防抖/帧合并（generation 只让最后一次触发渲染）；GPUI 接入 `RenderCache`（跨帧复用未变层，字体变更失效）与 `render_overlay_nodes`（overlay 用组件合成节点：Active 高亮此前未真正渲染，已修）；独立预览窗口 `render_now()` 初始加载。—— **4.2a**：revision 单飞（`requested_rev`/`applied_rev`，stale 产物丢弃；错误总是显示）；防抖/帧合并随 4.2b 交互批次
+  - 审查：revision 单飞已做；**防抖/帧合并没有实现**（gpui/render 无 debounce 代码）；GPUI 未用 `RenderCache`/`RevisionGate`（每次 props 变化全量 `render_scene`，render crate 的层级缓存仅在测试中用）。
 - [x] 实现解析失败保留上次有效预览并显示诊断（不闪白）—— **4.2a**：错误横幅（底部红条）+ 保留上次 frame/scene；状态栏 `PreviewEvent::Error`
 - [x] 实现 overlay 层 GPU 变换/透明度合成（按压缩放/气泡动画 60fps） —— **4.2b**：`render_overlay`（render crate：透明底 overlay 独立位图）+ 组件叠层合成——交互中只重栅格化 overlay（少量图元）不重绘整场景；GPU 上传走 GPUI `paint_image`；按压缩放 AnimSpec 由渲染器/宿主消费（视觉高亮先行）
-- [x] 实现窗口缩放/DPI 变化的防抖与延迟全分辨率重绘 —— **4.2b**：容器查询等比 fit 是**显示层**缩放（纹理定尺寸，改窗口只重布局不重栅格）；100% 模式 1 纹素 = 1 px 超出滚动；重栅格只随 config/视图 props 变化（revision 单飞）
-- [x] 实现缓存 LRU 与内存上限、资源（图片/字体）异步加载与解码缓存 —— 渲染器既有：字形缓存有界 LRU（4096 驱逐）+ shaping/图片缓存 + `RenderEnv` 跨任务复用；组件侧帧纹理单槽（新帧顶旧帧即释放）；字体后台加载（font_files 变化重建环境）
+  - 审查修正（第二批）：`AnimSpec` 的按压缩放已由 overlay 重绘消费（`scale_press_nodes`，100ms 缓出；按压 Tick 期间 16ms 推进）；气泡淡入动画仍未做（静态叠加）。
+  - 审查：overlay 独立位图已做；**`AnimSpec` 无消费者**（仅 core 生成，render/gpui 未用）→ 按压缩放/气泡动画 60fps 未实现（视觉高亮先行）。
+- [x] 实现窗口缩放/DPI 变化的防抖与延迟全分辨率重绘（审查：缩放仍即时布局，未加防抖；显示层 fit 不重栅格） —— **4.2b**：容器查询等比 fit 是**显示层**缩放（纹理定尺寸，改窗口只重布局不重栅格）；100% 模式 1 纹素 = 1 px 超出滚动；重栅格只随 config/视图 props 变化（revision 单飞）
+- [x] 实现缓存 LRU 与内存上限、资源（图片/字体）异步加载与解码缓存
+  - 审查修正（第二批）：`ImageCache` 加 LRU 上限（`IMAGE_CACHE_LIMIT`，超限驱逐最久未用）；字体仍为后台线程同步加载。 —— 渲染器既有：字形缓存有界 LRU（4096 驱逐）+ shaping/图片缓存 + `RenderEnv` 跨任务复用；组件侧帧纹理单槽（新帧顶旧帧即释放）；字体后台加载（font_files 变化重建环境）
+  - 审查：`ShapeCache` 为「超限整体清空」近似 LRU；`ImageCache` 是无界 HashMap（无 LRU/上限）；字体在后台线程同步加载。
 - [x] 页面接入 `KeyboardPreview` 组件，不直接操作纹理/命中细节 —— 工作台 `sync_preview` 只写 props（custom/target/font_files/mode）
 - [x] 预览舞台工具条：设备（竖/横/平板）、明暗、方案试看下拉、键盘页面切换、缩放（适应/100%）、编辑态/模拟态、输出区开关、玻璃 backdrop 选择 —— **4.2b**：工具条第二行 = 设备单选组（竖/横/平板 → `device_dims` 舞台 dp）+ 明暗（系统/浅/深）+ 方案试看（config `color_schemes` 键 + 默认）+ 缩放（适应/100%）+ 输出区开关 + 右侧模式/设备标签；键盘页切换 = 视图 tabs（既有）+ 机器 SetPanel 联动跟随；玻璃 backdrop 随主题批次。4.2a 已做：模式 Segmented（静态/选择/模拟）+ 取景 Segmented（设备框/键盘裁切）；**4.1e 舞台简化**：两组 Segmented 撤（取景固定键盘裁切、模式进视图菜单/命令面板）；工具条改**视图 tabs**——config `keyboard.<段>` 带 `keys` 者全列出可切换（`props.section` 只重建场景）+「YAML」页（custom 原文 Menlo 只读滚动）；当前段失效回退第一段（`revalidate` 派生 sections）；设备/明暗/方案/缩放/输出区待做
 - [x] 预览画框/键盘裁切模式；pan/zoom；缩放/DPI 防抖重绘 —— 键盘裁切（hit_rect 联合 + 8dp）既有 + 设备框 `PreviewFit::Device`；缩放 适应/100% + 捏合/⌘ 滚轮（4.2b）；pan 双指滚动 + 重置（4.2b）
 - [x] 输出区 UI（模拟上屏文本、清空、候选示例）与状态行（目标版本/降级/错误横幅） —— **4.2b**：舞台输出条（模拟态 + 开关时显示：上屏缓冲 + ✕ 清空 → `clear_output`；`OutputChanged` 事件驱动）；状态行 = 顶栏目标版本 Select + 底部错误横幅 + 状态栏校验/目标；候选示例随场景候选栏（props.candidates）
+  - 审查修正：桌面 `preview_props` 补 `candidates` 静态示例（此前从不设置 → 桌面无候选栏）。
 - [x] 设计并实现独立预览窗口（可选/后续）：复用 `KeyboardPreview` 组件 —— **4.2b**：视图菜单/⌘⇧P/⌘P「独立预览窗口」——`PreviewWindowRoot` 复用组件，props 随 `sync_preview` 同源同步（`preview_props()` 单源）；弱句柄持有（窗口关闭自动失效，重开复用判断）；`open_window` 回 Task（`App::spawn` await 后进弱句柄）
 - [x] 明暗 / 跟随系统、主题方案切换 —— **4.2b**：工具条明暗单选组（系统 = `DarkMode::FollowSystem` → 基座 `style.dark_mode`）+ 方案试看单选组（`resolve_palette` 同规则提取气泡/高亮配色 → `env.bubble` + 机器 `BubblePalette`）
 - [x] 键盘页面切换：中文 26 / 英文 26 / 九键 / 数字 / 常用符号 / 平板变体 / 笔画等 —— 视图 tabs（`sections_of`）+ 机器 `SetPanel` 命令联动（123/符号键点击 → 舞台页跟随 + 状态栏）；平板/笔画变体随设备档/模板
@@ -604,3 +620,19 @@
 - [ ] 1.3 设备推送 HTTP 兼容路径
 - [ ] 1.4 版本数据包远程更新与自动更新
 - [ ] 2.0 设备互联 P2P、远端模板/资源库、Android（若统一 GPUI）深化、更多自动化
+
+---
+
+## 停工记录（2026-12-24，待续）
+
+> 当前改动未提交（分支 `refactor/rust-gpui`）。本轮「审查修正」已落地：校验器常量统一 + 合法字段白名单、`doc validate --json` 带 `data.errors`、描述符 49→175、CLI `describe` 占位匹配/`schema --section`、GUI 方案三种 BackgroundConfig + actions 预设/段级字段/侧列/keys chips、`blur_radius` 接线、候选栏、`RenderCache`/防抖/`AnimSpec` 按压缩放/`render_overlay_nodes`（Active 高亮修复）、`ImageCache` LRU、4.1 右键菜单/默认设备/命令面板设备明暗/版本 ⓘ tooltip、CLI `completions`/`project format·save`/`bundle`/`validate` 资源+兼容/`template show` 所需特性。
+>
+> 四连结果（补录）：`test --workspace` **292 passed** / fmt OK / wasm OK；clippy 剩 1 处 `type_complexity`（CLI bundle）已改用 `xime_layouts::xly::BundleProject` 修复，**下次开工重跑 clippy 确认**。新增界面未做 E2E 点检。
+
+### 仍未完成（按优先级）
+- [ ] **验证**：`cargo test --workspace` / `clippy -- -D warnings` / `fmt --check` / wasm check 四连；桌面新增 UI（方案背景块/布局段级与侧列/动作预设/右键菜单/设置默认设备/版本 ⓘ）E2E 点检
+- [ ] 预览：气泡淡入动画（AnimSpec 目前只消费按压缩放）；逐键无障碍语义子树 + GPUI driver 无头点击测试；窗口缩放/DPI 防抖；`glass backdrop` 工具条选择；脏矩形/精灵级增量
+- [ ] 4.1 遗留：设置「模板源/更新」（远端索引缓存/同步 UI）；Win/Linux 原生菜单壳（4.4 打包批）；模板「所需特性」在桌面模板详情展示（CLI `template show` 已有 `requiredFeatures`）
+- [ ] 3.1 遗留：模板「按当前版本降级预览」；启动屏目标版本切换入口（目前仅工作台 TitleBar Select）
+- [ ] 阶段 7：`device scan/push` + 桌面推送 UI 入口（TODO 7.2）
+- [ ] 其它：`template sync` 本地索引缓存；`xcg mcp` 包装（计划不承诺）

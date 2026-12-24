@@ -474,7 +474,8 @@ pub fn resolve_palette(
         board_alpha,
         key_alpha,
         rim: kb.key.rim.clamp(0.0, 1.0) as f32,
-        glass: key_alpha_raw < 100.0,
+        // 规格：glassKeysEnabled = key.alpha < 100 || key.alpha_dark < 100
+        glass: kb.key.alpha < 100.0 || kb.key.alpha_dark < 100.0,
     }
 }
 

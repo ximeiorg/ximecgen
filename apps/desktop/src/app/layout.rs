@@ -93,6 +93,9 @@ impl Workspace {
 
     /// 选中 chip 的 id。
     pub(super) fn layout_sel_key(&self, root: &Value) -> Option<String> {
+        if let Some(k) = self.layout_key.clone() {
+            return Some(k);
+        }
         let (ri, ei) = self.layout_sel?;
         let sec = self.layout_sec()?;
         let rows =
@@ -116,6 +119,24 @@ impl Workspace {
 
     /// 插入 chip（新键输入 Enter）。
     pub(super) fn layout_chip_add(&mut self, kid: &str, cx: &mut Context<Self>) {
+        // 侧列（layout.left / right）追加目标优先
+        if let Some(target) = self.layout_list_target.take() {
+            let mut root = self.cfg_value();
+            let arr = root.pointer_mut(&target).and_then(Value::as_array_mut);
+            match arr {
+                Some(items) => items.push(Value::String(kid.to_string())),
+                None => form::apply_set(
+                    &mut root,
+                    &target,
+                    Value::Array(vec![Value::String(kid.to_string())]),
+                ),
+            }
+            if let Ok(y) = parser::value_to_yaml(&root) {
+                self.mutate_custom(y, cx);
+            }
+            cx.notify();
+            return;
+        }
         let Some(sec) = self.layout_sec() else { return };
         let at = self.layout_sel;
         self.commit_rows(
@@ -149,6 +170,58 @@ impl Workspace {
         };
         let base = format!("/keyboard/{sec}/keys/{kid}");
         let weak = cx.entity().downgrade();
+        // 段内 keys 列表（可不来自行：面板/T9/手写键）
+        let keys_names: Vec<String> = root
+            .pointer(&format!("/keyboard/{sec}/keys"))
+            .and_then(Value::as_object)
+            .map(|o| o.keys().cloned().collect())
+            .unwrap_or_default();
+        let mut key_chips = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .gap(rems(0.25))
+            .p(rems(0.75))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child(format!("keys（{}）", keys_names.len())),
+            );
+        for kname in &keys_names {
+            let w = weak.clone();
+            let kn = kname.clone();
+            let active = kname == &kid;
+            key_chips = key_chips.child(
+                div()
+                    .id(gpui_kit::ElementId::from(format!("lay-key-{sec}-{kname}")))
+                    .cursor_pointer()
+                    .text_xs()
+                    .px(rems(0.5))
+                    .py(rems(0.125))
+                    .rounded_md()
+                    .bg(if active {
+                        colors.sidebar_accent.opacity(0.8)
+                    } else {
+                        colors.sidebar.opacity(0.4)
+                    })
+                    .text_color(if active {
+                        colors.foreground
+                    } else {
+                        colors.muted_foreground
+                    })
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        if let Some(this) = w.upgrade() {
+                            this.update(cx, |t, cx| {
+                                t.layout_key = Some(kn.clone());
+                                t.layout_sel = None;
+                                cx.notify();
+                            });
+                        }
+                    })
+                    .child(kname.clone()),
+            );
+        }
         // 按键检查器头
         let header = div()
             .flex()
@@ -281,6 +354,11 @@ impl Workspace {
                     ("value", "值"),
                     ("label", "标签"),
                     ("icon", "图标（@前缀）"),
+                    ("composition", "组合语义（literal=字面提交）"),
+                    (
+                        "use",
+                        "预设引用（keyboard.actions 预设名；只写 use 时其它字段忽略）",
+                    ),
                 ] {
                     body = body.child(self.form_pointer_row(
                         &format!("{sp}/{field}"),
@@ -341,17 +419,24 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap(rems(0.25))
-            .p(rems(0.75))
             .border_t_1()
             .border_color(colors.sidebar_border)
-            .child(header)
-            .child(width)
-            .child(slots)
+            .child(key_chips)
             .child(
                 div()
-                    .text_xs()
-                    .text_color(colors.muted_foreground)
-                    .child("long_press values 列表等复杂形态在 YAML 视图编辑"),
+                    .flex()
+                    .flex_col()
+                    .gap(rems(0.25))
+                    .p(rems(0.75))
+                    .child(header)
+                    .child(width)
+                    .child(slots)
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .child("long_press values 列表等复杂形态在 YAML 视图编辑"),
+                    ),
             )
     }
 
@@ -395,6 +480,7 @@ impl Workspace {
                             this.update(cx, |t, cx| {
                                 t.layout_section = Some(n.clone());
                                 t.layout_sel = None;
+                                t.layout_key = None;
                                 cx.notify();
                             });
                         }
@@ -445,6 +531,66 @@ impl Workspace {
                     window,
                     cx,
                 ));
+                col = col.child(self.form_pointer_row_opts(
+                    &format!("/keyboard/{sec}/type"),
+                    "段类型",
+                    "full/t9/stroke/handwriting/columns；缺省按段名推断",
+                    FieldType::Select,
+                    Some(vec![
+                        "full".into(),
+                        "t9".into(),
+                        "stroke".into(),
+                        "handwriting".into(),
+                        "columns".into(),
+                    ]),
+                    &root,
+                    colors,
+                    window,
+                    cx,
+                ));
+                col = col.child(self.form_pointer_row(
+                    &format!("/keyboard/{sec}/schemas"),
+                    "绑定输入方案（schemas）",
+                    "schema id 列表（逗号分隔）；并集追加",
+                    FieldType::StringList,
+                    &root,
+                    colors,
+                    window,
+                    cx,
+                ));
+                col = col.child(self.form_pointer_row_opts(
+                    &format!("/keyboard/{sec}/button_layout"),
+                    "键面布局模式",
+                    "仅 full 段：standard=居中 / compact=左上",
+                    FieldType::Select,
+                    Some(vec!["standard".into(), "compact".into()]),
+                    &root,
+                    colors,
+                    window,
+                    cx,
+                ));
+                col = col.child(self.form_pointer_row(
+                    &format!("/keyboard/{sec}/side_symbols"),
+                    "左侧快捷符号（T9/笔画）",
+                    "字符串列表（逗号分隔）；≤4 等分，>4 滚动",
+                    FieldType::StringList,
+                    &root,
+                    colors,
+                    window,
+                    cx,
+                ));
+                // 面板/T9 侧列（left / right）
+                for (side, label) in [
+                    ("left", "左列（键柱/单键）"),
+                    ("right", "右列（键柱/单键）"),
+                ] {
+                    if ops::get_by_pointer(&root, &format!("/keyboard/{sec}/layout/{side}"))
+                        .is_some()
+                    {
+                        col =
+                            col.child(self.render_side_list(colors, &sec, side, label, &root, cx));
+                    }
+                }
                 // 行列表
                 let rows_val = ops::get_by_pointer(&root, &format!("/keyboard/{sec}/layout/rows"));
                 let rows = rows_val
@@ -504,10 +650,11 @@ impl Workspace {
                             div()
                                 .text_xs()
                                 .text_color(colors.muted_foreground)
-                                .child("Enter 插入选中位置"),
+                                .child("Enter 插入选中行（或点侧列＋后追加到该列）"),
                         ),
                 );
                 col = col.child(self.layout_inspector(colors, &root, &sec, window, cx));
+                col = col.child(self.render_actions_block(colors, &root, window, cx));
                 col
             }
         };
@@ -708,12 +855,14 @@ impl Workspace {
                     colors.muted_foreground
                 })
                 .child(id.clone());
+            let id_click = id.clone();
             chip = chip.on_mouse_down(MouseButton::Left, {
                 let w = w_mv.clone();
                 move |_, _, cx| {
                     if let Some(this) = w.upgrade() {
                         this.update(cx, |t, cx| {
                             t.layout_sel = Some((ri, ei));
+                            t.layout_key = Some(id_click.clone());
                             cx.notify();
                         });
                     }
@@ -807,5 +956,330 @@ impl Workspace {
             card = card.child(wr);
         }
         card
+    }
+
+    /// 面板/T9 侧列（layout.left / right）编辑：chips + 删除 + ＋追加目标。
+    pub(super) fn render_side_list(
+        &mut self,
+        colors: &ThemeColor,
+        sec: &str,
+        side: &str,
+        label: &str,
+        root: &Value,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let path = format!("/keyboard/{sec}/layout/{side}");
+        let items: Vec<Value> = ops::get_by_pointer(root, &path)
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default();
+        let weak = cx.entity().downgrade();
+        let mut row = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(rems(0.25))
+            .px(rems(0.5))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child(label.to_string()),
+            );
+        for (i, item) in items.iter().enumerate() {
+            let text = match item {
+                Value::String(s) => s.clone(),
+                Value::Array(a) => format!(
+                    "[{}]",
+                    a.iter()
+                        .map(|v| v.as_str().unwrap_or("?").to_string())
+                        .collect::<Vec<_>>()
+                        .join(",")
+                ),
+                other => other.to_string(),
+            };
+            let w = weak.clone();
+            let p = path.clone();
+            row = row.child(
+                div()
+                    .id(gpui_kit::ElementId::from(format!("side-{sec}-{side}-{i}")))
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(rems(0.125))
+                    .text_xs()
+                    .px(rems(0.375))
+                    .py(rems(0.125))
+                    .rounded_md()
+                    .bg(colors.sidebar.opacity(0.4))
+                    .child(text)
+                    .child(
+                        div()
+                            .id(gpui_kit::ElementId::from(format!(
+                                "side-del-{sec}-{side}-{i}"
+                            )))
+                            .cursor_pointer()
+                            .text_color(colors.muted_foreground)
+                            .hover(|s| s.text_color(colors.foreground))
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                if let Some(this) = w.upgrade() {
+                                    this.update(cx, |t, cx| {
+                                        let mut r = t.cfg_value();
+                                        if let Some(arr) =
+                                            r.pointer_mut(&p).and_then(Value::as_array_mut)
+                                        {
+                                            if i < arr.len() {
+                                                arr.remove(i);
+                                            }
+                                        }
+                                        if let Ok(y) = parser::value_to_yaml(&r) {
+                                            t.mutate_custom(y, cx);
+                                        }
+                                    });
+                                }
+                            })
+                            .child("✕"),
+                    ),
+            );
+        }
+        row = row.child({
+            let w = weak.clone();
+            let p = path.clone();
+            div()
+                .id(gpui_kit::ElementId::from(format!("side-add-{sec}-{side}")))
+                .cursor_pointer()
+                .text_xs()
+                .px(rems(0.375))
+                .py(rems(0.125))
+                .rounded_md()
+                .text_color(colors.muted_foreground)
+                .hover(|s| s.text_color(colors.foreground))
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    if let Some(this) = w.upgrade() {
+                        this.update(cx, |t, cx| {
+                            t.layout_list_target = Some(p.clone());
+                            t.status = "在下方输入键 id 按 Enter 追加到该列".into();
+                            cx.notify();
+                        });
+                    }
+                })
+                .child("＋ 添加")
+        });
+        row
+    }
+
+    /// 动作预设（keyboard.actions）：预设 chips + 新建/删除 + 字段编辑。
+    pub(super) fn render_actions_block(
+        &mut self,
+        colors: &ThemeColor,
+        root: &Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let names: Vec<String> = root
+            .pointer("/keyboard/actions")
+            .and_then(Value::as_object)
+            .map(|o| o.keys().cloned().collect())
+            .unwrap_or_default();
+        let sel = self
+            .actions_sel
+            .clone()
+            .filter(|s| names.contains(s))
+            .or_else(|| names.first().cloned());
+        let weak = cx.entity().downgrade();
+        let mut bar = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(rems(0.25))
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child(format!("动作预设（{}）", names.len())),
+            );
+        for n in &names {
+            let w = weak.clone();
+            let nn = n.clone();
+            let active = sel.as_deref() == Some(n.as_str());
+            bar = bar.child(
+                div()
+                    .id(gpui_kit::ElementId::from(format!("act-{n}")))
+                    .cursor_pointer()
+                    .text_xs()
+                    .px(rems(0.5))
+                    .py(rems(0.125))
+                    .rounded_md()
+                    .bg(if active {
+                        colors.sidebar_accent.opacity(0.7)
+                    } else {
+                        colors.sidebar.opacity(0.4)
+                    })
+                    .text_color(if active {
+                        colors.foreground
+                    } else {
+                        colors.muted_foreground
+                    })
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        if let Some(this) = w.upgrade() {
+                            this.update(cx, |t, cx| {
+                                t.actions_sel = Some(nn.clone());
+                                cx.notify();
+                            });
+                        }
+                    })
+                    .child(n.clone()),
+            );
+        }
+        // 新建
+        bar = bar.child({
+            let w = weak.clone();
+            let names2 = names.clone();
+            div()
+                .id("act-add")
+                .cursor_pointer()
+                .text_xs()
+                .px(rems(0.5))
+                .py(rems(0.125))
+                .rounded_md()
+                .text_color(colors.muted_foreground)
+                .hover(|s| s.text_color(colors.foreground))
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    if let Some(this) = w.upgrade() {
+                        this.update(cx, |t, cx| {
+                            let id = Self::unique_scheme_id(&names2, "preset");
+                            t.commit_pointer(
+                                &format!("/keyboard/actions/{id}"),
+                                Some(Value::Object(Default::default())),
+                                cx,
+                            );
+                            t.actions_sel = Some(id);
+                            cx.notify();
+                        });
+                    }
+                })
+                .child("+ 新建")
+        });
+        if let Some(name) = &sel {
+            let w = weak.clone();
+            let nn = name.clone();
+            bar = bar.child(
+                div()
+                    .id("act-del")
+                    .cursor_pointer()
+                    .text_xs()
+                    .px(rems(0.5))
+                    .py(rems(0.125))
+                    .rounded_md()
+                    .text_color(colors.muted_foreground)
+                    .hover(|s| s.text_color(colors.foreground))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        if let Some(this) = w.upgrade() {
+                            this.update(cx, |t, cx| {
+                                t.commit_pointer(&format!("/keyboard/actions/{nn}"), None, cx);
+                                t.actions_sel = None;
+                                cx.notify();
+                            });
+                        }
+                    })
+                    .child("删除预设"),
+            );
+        }
+
+        let mut block = div()
+            .flex()
+            .flex_col()
+            .gap(rems(0.25))
+            .p(rems(0.75))
+            .border_t_1()
+            .border_color(colors.sidebar_border)
+            .child(bar);
+        if let Some(name) = &sel {
+            let b = format!("/keyboard/actions/{name}");
+            block = block
+                .child(self.form_pointer_row(
+                    &format!("{b}/label"),
+                    "显示标签",
+                    "字符串或数组（多行）",
+                    FieldType::Text,
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ))
+                .child(self.form_pointer_row_opts(
+                    &format!("{b}/action"),
+                    "动作",
+                    "GestureAction 全集；缺省 commit",
+                    FieldType::Select,
+                    Some(GESTURE_ACTIONS.iter().map(|s| s.to_string()).collect()),
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ))
+                .child(self.form_pointer_row(
+                    &format!("{b}/value"),
+                    "动作值",
+                    "command 命令名 / commit 文本 / select_candidate 序号",
+                    FieldType::Text,
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ))
+                .child(self.form_pointer_row(
+                    &format!("{b}/icon"),
+                    "图标",
+                    "@ 前缀内置图标 token",
+                    FieldType::Text,
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ))
+                .child(self.form_pointer_row_opts(
+                    &format!("{b}/display"),
+                    "绘制位置",
+                    "key=键面 / bubble=气泡 / both=都画",
+                    FieldType::Select,
+                    Some(vec!["key".into(), "bubble".into(), "both".into()]),
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ))
+                .child(self.form_pointer_row(
+                    &format!("{b}/bubble"),
+                    "气泡开关",
+                    "false = 不弹气泡直接执行",
+                    FieldType::Boolean,
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ))
+                .child(self.form_pointer_row_opts(
+                    &format!("{b}/composition"),
+                    "组合语义",
+                    "literal = 字面提交",
+                    FieldType::Select,
+                    Some(vec!["literal".into()]),
+                    root,
+                    colors,
+                    window,
+                    cx,
+                ));
+        } else {
+            block = block.child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child("（无动作预设；+ 新建后用 {use: 预设名} 在手势槽引用）"),
+            );
+        }
+        block
     }
 }

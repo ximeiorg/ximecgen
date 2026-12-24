@@ -321,6 +321,19 @@ impl Workspace {
                 pick_font_size,
             ),
         );
+        let row_device = opt_row(
+            "默认设备（新建/启动舞台）",
+            Self::settings_seg(
+                &weak,
+                "settings-device",
+                &["手机竖屏", "手机横屏", "平板"],
+                ["phone-portrait", "phone-landscape", "tablet"]
+                    .iter()
+                    .position(|&v| v == self.settings.default_device)
+                    .unwrap_or(0),
+                pick_default_device,
+            ),
+        );
         let row_font_ui = {
             div()
                 .flex()
@@ -399,6 +412,7 @@ impl Workspace {
                     .border_color(colors.border)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .child(div().font_semibold().text_sm().child("设置"))
+                    .child(row_device)
                     .child(row_appearance)
                     .child(row_font)
                     .child(row_mono)

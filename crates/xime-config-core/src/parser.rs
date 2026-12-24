@@ -158,6 +158,56 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
         ),
     ];
 
+    // ── 样式（PC-only 字段；Android 解析器忽略但保留可编辑）──
+    fields.push(FieldDescriptor::new(
+        "/style/font_size",
+        "基础字号（PC 生效）",
+        "style",
+        Number,
+        "文档标注仅 PC 生效；Android 忽略",
+        "14",
+    ));
+    fields.push(FieldDescriptor::new(
+        "/style/candidate_count",
+        "候选数量（PC 生效）",
+        "style",
+        Number,
+        "示例 5",
+        "5",
+    ));
+    fields.push(FieldDescriptor::new(
+        "/style/show_code_hint",
+        "显示编码提示（PC 生效）",
+        "style",
+        Boolean,
+        "示例 true",
+        "true",
+    ));
+    fields.push(FieldDescriptor::new(
+        "/style/horizontal",
+        "横向候选（PC 生效）",
+        "style",
+        Boolean,
+        "示例 true",
+        "true",
+    ));
+    fields.push(FieldDescriptor::new(
+        "/correction/schemas",
+        "邻键纠错方案",
+        "advanced",
+        StringList,
+        "非视觉；并集追加（基座 ∪ custom）",
+        "",
+    ));
+    fields.push(FieldDescriptor::new(
+        "/fuzzy_pinyin/schemas",
+        "模糊拼音方案",
+        "advanced",
+        StringList,
+        "非视觉；并集追加（基座 ∪ custom）",
+        "",
+    ));
+
     // ── 键盘颜色（12 项）──
     let colors: &[(&str, &str, &str)] = &[
         ("key_bg_color", "按键底色（浅色）", "0xFFFFFF"),
@@ -190,6 +240,52 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
             .with_validation(ValidationRule::Color),
         );
     }
+
+    // ── 键盘玻璃/底板（keyboard.background，v3.6.0+；内部类 KeyboardGlassConfig）──
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/background/alpha",
+            "底板不透明度（亮色）",
+            "keyboard_background",
+            Number,
+            "10–100%；对纯色/渐变/图片底一律生效",
+            "100",
+        )
+        .with_validation(ValidationRule::RangeInt(10, 100)),
+    );
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/background/alpha_dark",
+            "底板不透明度（暗色）",
+            "keyboard_background",
+            Number,
+            "10–100%；缺省沿用亮色 alpha",
+            "",
+        )
+        .with_validation(ValidationRule::RangeInt(10, 100)),
+    );
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/background/blur_radius",
+            "窗口模糊半径 (px)",
+            "keyboard_background",
+            Number,
+            "0–150；Android 12+ 且系统允许才生效",
+            "0",
+        )
+        .with_validation(ValidationRule::RangeInt(0, 150)),
+    );
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/background/corner_radius",
+            "键盘顶部圆角 (dp)",
+            "keyboard_background",
+            Number,
+            "0–96；仅顶部两角，底部贴屏幕边不圆角",
+            "0",
+        )
+        .with_validation(ValidationRule::RangeInt(0, 96)),
+    );
 
     // ── 按键形状 ──
     fields.push(
@@ -226,6 +322,90 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
         .with_validation(ValidationRule::RangeFloat(0.0, 10.0)),
     );
 
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/key/alpha",
+            "键帽不透明度上限（亮色）",
+            "keyboard_key",
+            Number,
+            "10–100%；只压低不抬高；<100 判定玻璃态（阴影禁用）",
+            "100",
+        )
+        .with_validation(ValidationRule::RangeInt(10, 100)),
+    );
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/key/alpha_dark",
+            "键帽不透明度上限（暗色）",
+            "keyboard_key",
+            Number,
+            "10–100%；缺省沿用 alpha",
+            "",
+        )
+        .with_validation(ValidationRule::RangeInt(10, 100)),
+    );
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/key/rim",
+            "玻璃高光边强度",
+            "keyboard_key",
+            Number,
+            "0–1；玻璃态上下两条高光边（左右留空）",
+            "0",
+        )
+        .with_validation(ValidationRule::RangeFloat(0.0, 1.0)),
+    );
+    for kb in [
+        "qwerty",
+        "qwerty_en",
+        "t9",
+        "number",
+        "common_symbols",
+        "symbol",
+        "stroke",
+        "handwriting",
+        "qwerty_tablet",
+        "qwerty_en_tablet",
+        "t9_tablet",
+        "number_tablet",
+        "common_symbols_tablet",
+        "stroke_tablet",
+        "handwriting_tablet",
+    ] {
+        for (field, label, default, rule) in [
+            (
+                "corner_radius",
+                "按键圆角覆盖 (dp)",
+                "8",
+                ValidationRule::RangeInt(0, 64),
+            ),
+            (
+                "spacing_x",
+                "按键横向间距覆盖 (dp)",
+                "2",
+                ValidationRule::RangeFloat(0.0, 24.0),
+            ),
+            (
+                "spacing_y",
+                "按键纵向间距覆盖 (dp)",
+                "4.25",
+                ValidationRule::RangeFloat(0.0, 24.0),
+            ),
+        ] {
+            fields.push(
+                FieldDescriptor::new(
+                    &format!("/keyboard/key/{kb}/{field}"),
+                    &format!("{label}（{kb}）"),
+                    "keyboard_key",
+                    Number,
+                    "按键盘覆盖；<名>_tablet 仅平板生效（整体替换基础条目）",
+                    default,
+                )
+                .with_validation(rule),
+            );
+        }
+    }
+
     // ── 阴影 ──
     fields.push(FieldDescriptor::new(
         "/keyboard/shadow/enabled",
@@ -245,6 +425,18 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
             "0.5",
         )
         .with_validation(ValidationRule::RangeFloat(0.0, 16.0)),
+    );
+
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/shadow/shape_radius",
+            "阴影圆角 (dp)",
+            "keyboard_shadow",
+            Number,
+            "默认 8；未写 key.corner_radius 时回退作键圆角",
+            "8",
+        )
+        .with_validation(ValidationRule::RangeInt(0, 64)),
     );
 
     // ── 字体 ──
@@ -297,6 +489,281 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
         "",
     ));
 
+    // ── 键盘段模板（{section} 任意段名；{key} 键 id）──
+    #[allow(clippy::type_complexity)]
+    let sections: &[(&str, &str, FieldType, &str, &str, Option<Vec<String>>)] = &[
+        (
+            "/keyboard/{section}/type",
+            "段类型",
+            Select,
+            "full/t9/stroke/handwriting/columns；缺省按段名推断",
+            "",
+            Some(vec![
+                "full".into(),
+                "t9".into(),
+                "stroke".into(),
+                "handwriting".into(),
+                "columns".into(),
+            ]),
+        ),
+        (
+            "/keyboard/{section}/schemas",
+            "绑定输入方案",
+            StringList,
+            "schema id 列表；并集追加（同一 schema 后声明者生效）",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/button_layout",
+            "键面布局模式",
+            Select,
+            "仅 full 段：standard=居中 / compact=左上",
+            "standard",
+            Some(vec!["standard".into(), "compact".into()]),
+        ),
+        (
+            "/keyboard/{section}/layout/columns",
+            "参考列数",
+            Number,
+            "uniform 行宽 = 行键数 / columns",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/layout/row_align",
+            "行对齐",
+            Select,
+            "uniform=按列宽居中 / stretch=铺满",
+            "uniform",
+            Some(vec!["uniform".into(), "stretch".into()]),
+        ),
+        (
+            "/keyboard/{section}/layout/rows",
+            "行布局",
+            Text,
+            "数组行/对象行 {keys,align,width}/标量行/合并键组 [[q,w]]；最多 5 行（可视化编辑走布局页签）",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/layout/left",
+            "左列（columns/T9）",
+            Text,
+            "键柱/单键数组：标量=单键，子数组=纵向键柱",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/layout/right",
+            "右列（columns/T9）",
+            Text,
+            "键柱/单键数组", 
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/side_symbols",
+            "左侧快捷符号（T9/笔画）",
+            StringList,
+            "整段替换；≤4 等分，>4 滚动",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/tap",
+            "点按",
+            Text,
+            "字符串简写 / {action,value,label,icon,display,bubble,composition,use}",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/double_tap",
+            "双击（仅 shift 生效）",
+            Text,
+            "同 tap；仅 shift 系列键双击生效",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/long_press",
+            "长按",
+            Text,
+            "{display?, values: [...]}（≤10 项）或单项直写 {action,value,label,icon,use} + bubble:false",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/swipe_up",
+            "上滑",
+            Text,
+            "同 tap；缺省 commit",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/swipe_down",
+            "下滑",
+            Text,
+            "同 tap；缺省 commit",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/swipe_left",
+            "左滑",
+            Text,
+            "同 tap；未配时横向滑动默认移光标",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/swipe_right",
+            "右滑",
+            Text,
+            "同 tap；未配时横向滑动默认移光标",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/width",
+            "键宽权重",
+            Number,
+            ">0 生效；≤0 忽略；缺省字母 1 / 功能键内置默认",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/corner_radius",
+            "按键圆角 (dp)",
+            Number,
+            "v3.5.0+；T9/笔画不支持",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/background",
+            "按键底色（浅色）",
+            Color,
+            "v3.5.0+；六位/八位 hex 或主题 token",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/background_dark",
+            "按键底色（深色）",
+            Color,
+            "v3.7.0+",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/text_color",
+            "按键文字色（浅色）",
+            Color,
+            "v3.7.0+",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/text_color_dark",
+            "按键文字色（深色）",
+            Color,
+            "v3.7.0+",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/sound",
+            "按键音效",
+            Text,
+            "内置名 / none / 相对 rime/ 路径",
+            "",
+            None,
+        ),
+    ];
+    for (path, label, ft, desc, default, options) in sections {
+        let mut d = FieldDescriptor::new(path, label, "keyboard_section", *ft, desc, default);
+        if let Some(opts) = options {
+            d = d.with_options(opts.clone());
+        }
+        if matches!(ft, Number) {
+            d = d.with_validation(ValidationRule::RangeFloat(-1.0, 100.0));
+        } else if matches!(ft, Color) {
+            d = d.with_validation(ValidationRule::Color);
+        }
+        fields.push(d);
+    }
+
+    // ── 动作预设（keyboard.actions.<name>）──
+    let actions = crate::gesture::GESTURE_ACTIONS;
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/actions/{name}/action",
+            "动作",
+            "keyboard_actions",
+            Select,
+            "GestureAction 全集；缺省 commit",
+            "commit",
+        )
+        .with_options(actions.iter().map(|s| s.to_string()).collect()),
+    );
+    fields.push(FieldDescriptor::new(
+        "/keyboard/actions/{name}/value",
+        "动作值",
+        "keyboard_actions",
+        Text,
+        "command 命令名 / commit 文本 / select_candidate 序号等",
+        "",
+    ));
+    fields.push(FieldDescriptor::new(
+        "/keyboard/actions/{name}/label",
+        "显示标签",
+        "keyboard_actions",
+        Text,
+        "字符串或字符串数组（多行）",
+        "",
+    ));
+    fields.push(FieldDescriptor::new(
+        "/keyboard/actions/{name}/icon",
+        "图标",
+        "keyboard_actions",
+        Text,
+        "@ 前缀内置图标 token",
+        "",
+    ));
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/actions/{name}/display",
+            "绘制位置",
+            "keyboard_actions",
+            Select,
+            "key=键面 / bubble=气泡 / both=都画",
+            "",
+        )
+        .with_options(vec!["key".into(), "bubble".into(), "both".into()]),
+    );
+    fields.push(FieldDescriptor::new(
+        "/keyboard/actions/{name}/bubble",
+        "气泡开关",
+        "keyboard_actions",
+        Boolean,
+        "默认 true；false 不弹气泡直接执行",
+        "true",
+    ));
+    fields.push(
+        FieldDescriptor::new(
+            "/keyboard/actions/{name}/composition",
+            "组合语义",
+            "keyboard_actions",
+            Select,
+            "literal = 字面提交",
+            "",
+        )
+        .with_options(vec!["literal".into()]),
+    );
+
     // ── 配色方案字段（{id} 由 UI 替换为具体方案 id）──
     fields.push(
         FieldDescriptor::new(
@@ -319,12 +786,14 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
     ));
     let scheme_colors: &[(&str, &str)] = &[
         ("primary_color", "主题强调色"),
-        ("keyboard_bg_color", "键盘背景后备色"),
+        ("keyboard_bg_color", "键盘背景后备色（浅色）"),
+        ("keyboard_bg_color_dark", "键盘背景后备色（深色）"),
         ("key_bg_color", "按键底色（浅色）"),
         ("key_bg_color_dark", "按键底色（深色）"),
         ("special_key_bg_color", "特殊键底色（浅色）"),
         ("special_key_bg_color_dark", "特殊键底色（深色）"),
-        ("candidate_bar_bg_color", "候选栏底色"),
+        ("candidate_bar_bg_color", "候选栏底色（浅色）"),
+        ("candidate_bar_bg_color_dark", "候选栏底色（深色）"),
         ("key_text_color", "按键文字色（浅色）"),
         ("key_text_color_dark", "按键文字色（深色）"),
         ("candidate_text_color", "候选文字色（浅色）"),
@@ -333,6 +802,14 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
         (
             "candidate_selected_text_color_dark",
             "候选选中文字色（深色）",
+        ),
+        (
+            "candidate_selected_bg_color",
+            "候选选中底色（浅色，可带 alpha）",
+        ),
+        (
+            "candidate_selected_bg_color_dark",
+            "候选选中底色（深色，可带 alpha）",
         ),
     ];
     for (name, label) in scheme_colors {
@@ -349,5 +826,148 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
         );
     }
 
+    // ── 方案背景（BackgroundConfig：keyboard/key/candidate_bar × 11 字段）──
+    for bg in [
+        "keyboard_background",
+        "key_background",
+        "candidate_bar_background",
+    ] {
+        let base = format!("/color_schemes/{{id}}/{bg}");
+        let mut push_bg = |name: &str,
+                           label: &str,
+                           ft: FieldType,
+                           desc: &str,
+                           default: &str,
+                           options: Option<Vec<String>>| {
+            let mut d = FieldDescriptor::new(
+                &format!("{base}/{name}"),
+                label,
+                "color_scheme",
+                ft,
+                desc,
+                default,
+            );
+            if let Some(opts) = options {
+                d = d.with_options(opts);
+            }
+            fields.push(d);
+        };
+        push_bg(
+            "type",
+            "背景类型",
+            Select,
+            "solid / gradient / image",
+            "solid",
+            Some(vec!["solid".into(), "gradient".into(), "image".into()]),
+        );
+        push_bg(
+            "color",
+            "纯色（浅色）",
+            Color,
+            "solid 色值（忽略 alpha）",
+            "",
+            None,
+        );
+        push_bg(
+            "color_dark",
+            "纯色（深色）",
+            Color,
+            "缺省用 color",
+            "",
+            None,
+        );
+        push_bg(
+            "colors",
+            "渐变色标（浅色）",
+            StringList,
+            "≥2 个 hex 才生效",
+            "",
+            None,
+        );
+        push_bg(
+            "colors_dark",
+            "渐变色标（深色）",
+            StringList,
+            "缺省用 colors",
+            "",
+            None,
+        );
+        push_bg(
+            "angle",
+            "渐变角度（度）",
+            Number,
+            "0=左→右，90=下→上",
+            "0",
+            None,
+        );
+        push_bg(
+            "src",
+            "图片（浅色）",
+            Text,
+            "相对 rime/ 或 / 开头相对数据根",
+            "",
+            None,
+        );
+        push_bg("src_dark", "图片（深色）", Text, "缺省用 src", "", None);
+        push_bg(
+            "fit",
+            "图片适配",
+            Select,
+            "cover/contain/fill/fit_width/fit_height/none",
+            "cover",
+            Some(vec![
+                "cover".into(),
+                "contain".into(),
+                "fill".into(),
+                "fit_width".into(),
+                "fit_height".into(),
+                "none".into(),
+            ]),
+        );
+        push_bg(
+            "overlay_alpha",
+            "图片遮罩透明度（浅色）",
+            Number,
+            "0..1 黑色遮罩",
+            "0",
+            None,
+        );
+        push_bg(
+            "overlay_alpha_dark",
+            "图片遮罩透明度（深色）",
+            Number,
+            "缺省用 overlay_alpha",
+            "",
+            None,
+        );
+    }
+
     fields
+}
+
+/// 按 JSON Pointer 查描述符：`{...}` 段匹配任意单个非空段（`{id}`/`{section}`/`{key}`/`{name}`）。
+pub fn descriptor_for_path<'a>(
+    descriptors: &'a [FieldDescriptor],
+    pointer: &str,
+) -> Option<&'a FieldDescriptor> {
+    descriptors
+        .iter()
+        .find(|d| pointer_matches_pattern(&d.path, pointer))
+}
+
+/// 描述符模式匹配（占位段 `{xxx}` 匹配一段任意非空值）。
+pub fn pointer_matches_pattern(pattern: &str, pointer: &str) -> bool {
+    let pat: Vec<&str> = pattern.split('/').collect();
+    let ptr: Vec<&str> = pointer.split('/').collect();
+    if pat.len() != ptr.len() {
+        return false;
+    }
+    pat.iter().zip(ptr.iter()).all(|(p, v)| {
+        let placeholder = p.starts_with('{') && p.ends_with('}') && p.len() > 2;
+        if placeholder {
+            !v.is_empty()
+        } else {
+            p == v
+        }
+    })
 }

@@ -252,6 +252,13 @@ pub struct AppSettings {
     /// UI 字族（空 = 系统默认）。
     #[serde(default)]
     pub ui_font: String,
+    /// 默认设备档（phone-portrait / phone-landscape / tablet）。
+    #[serde(default = "default_device")]
+    pub default_device: String,
+}
+
+fn default_device() -> String {
+    "phone-portrait".into()
 }
 
 fn default_appearance() -> String {
@@ -271,6 +278,7 @@ impl Default for AppSettings {
             font_size: default_font_size(),
             mono_font_size: default_mono_font_size(),
             ui_font: String::new(),
+            default_device: default_device(),
         }
     }
 }

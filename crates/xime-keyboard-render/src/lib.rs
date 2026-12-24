@@ -878,6 +878,15 @@ pub fn render_overlay(
     frame: &InteractionFrame,
     env: &mut RenderEnv,
 ) -> RgbaImage {
+    render_overlay_nodes(scene, &frame.overlays, env)
+}
+
+/// 任意 overlay 节点集 → 透明底位图（组件合成的 Active 高亮/动画缩放图元用）。
+pub fn render_overlay_nodes(
+    scene: &KeyboardScene,
+    nodes: &[Node],
+    env: &mut RenderEnv,
+) -> RgbaImage {
     let (w, h) = scene_size(scene);
     let pixmap = Pixmap::new(w, h).expect("pixmap");
     let scale = scene.context.scale;
@@ -889,7 +898,7 @@ pub fn render_overlay(
         ox: 0.0,
         oy: 0.0,
     };
-    r.render_nodes(&frame.overlays);
+    r.render_nodes(nodes);
     let w = r.pixmap.width();
     let h = r.pixmap.height();
     RgbaImage::from_raw(w, h, r.pixmap.data().to_vec()).expect("dimensions match")

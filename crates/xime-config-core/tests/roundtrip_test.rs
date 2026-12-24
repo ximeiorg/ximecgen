@@ -400,3 +400,38 @@ fn bundled_default_yaml_valid() {
         r.warnings
     );
 }
+
+/// 描述符全量覆盖 + 占位匹配（`{id}` / `{section}` / `{key}` / `{name}`）。
+#[test]
+fn field_descriptors_full_surface_and_placeholder_lookup() {
+    let ds = parser::get_field_descriptors();
+    for expected in [
+        "/keyboard/background/alpha",
+        "/keyboard/key/alpha",
+        "/keyboard/key/rim",
+        "/keyboard/key/qwerty_tablet/corner_radius",
+        "/keyboard/shadow/shape_radius",
+        "/keyboard/actions/{name}/action",
+        "/keyboard/{section}/type",
+        "/keyboard/{section}/layout/left",
+        "/keyboard/{section}/keys/{key}/long_press",
+        "/style/font_size",
+        "/correction/schemas",
+        "/fuzzy_pinyin/schemas",
+        "/color_schemes/{id}/keyboard_background/type",
+        "/color_schemes/{id}/keyboard_background/overlay_alpha_dark",
+        "/color_schemes/{id}/candidate_selected_bg_color_dark",
+        "/color_schemes/{id}/keyboard_bg_color_dark",
+    ] {
+        assert!(ds.iter().any(|d| d.path == expected), "缺描述符 {expected}");
+    }
+    let hit = parser::descriptor_for_path(&ds, "/keyboard/qwerty/keys/q/tap").unwrap();
+    assert_eq!(hit.path, "/keyboard/{section}/keys/{key}/tap");
+    let hit =
+        parser::descriptor_for_path(&ds, "/color_schemes/my_theme/key_background/fit").unwrap();
+    assert_eq!(hit.path, "/color_schemes/{id}/key_background/fit");
+    let hit = parser::descriptor_for_path(&ds, "/keyboard/actions/my_preset/value").unwrap();
+    assert_eq!(hit.path, "/keyboard/actions/{name}/value");
+    // 段数不同不误配
+    assert!(parser::descriptor_for_path(&ds, "/keyboard/qwerty/keys/q").is_none());
+}

@@ -22,6 +22,7 @@ use std::path::PathBuf;
 use gpui_kit::base::{h_resizable, resizable_panel, IndexPath, StyledExt};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState};
+use gpui_kit::component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::tab::{Tab, TabBar};
@@ -49,6 +50,7 @@ mod start;
 use std::collections::HashMap;
 
 use serde_json::Value;
+use xime_config_core::gesture::GESTURE_ACTIONS;
 use xime_config_core::model::{FieldDescriptor, FieldType};
 use xime_config_core::{compat, ops, parser, validator};
 use xime_versions::pattern_matches;
@@ -258,9 +260,10 @@ struct PreviewWindowRoot {
 
 impl PreviewWindowRoot {
     fn new(props: PreviewProps, cx: &mut Context<Self>) -> Self {
-        Self {
-            preview: cx.new(|_| KeyboardPreview::new(props)),
-        }
+        let preview = cx.new(|_| KeyboardPreview::new(props));
+        // 独立窗口初始渲染（不依赖后续 props 变更触发）
+        preview.update(cx, |p, cx| p.render_now(cx));
+        Self { preview }
     }
 }
 
@@ -274,6 +277,11 @@ impl Render for PreviewWindowRoot {
 }
 
 /// 设置项 pick：外观。
+/// 设置项 pick：默认设备。
+fn pick_default_device(i: usize, s: &mut AppSettings) {
+    s.default_device = ["phone-portrait", "phone-landscape", "tablet"][i].to_string();
+}
+
 fn pick_appearance(i: usize, s: &mut AppSettings) {
     s.appearance = ["light", "dark", "system"][i].to_string();
 }
@@ -313,7 +321,19 @@ fn sections_of(value: &serde_json::Value) -> Vec<String> {
         .and_then(|k| k.as_object())
         .map(|obj| {
             obj.iter()
-                .filter(|(_, v)| v.get("keys").is_some())
+                .filter(|(k, v)| {
+                    let reserved = matches!(
+                        k.as_str(),
+                        "colors" | "key" | "shadow" | "background" | "fonts" | "actions"
+                    );
+                    !reserved
+                        && v.is_object()
+                        && (v.get("keys").is_some()
+                            || v.get("layout").is_some()
+                            || v.get("type").is_some()
+                            || v.get("schemas").is_some()
+                            || v.get("side_symbols").is_some())
+                })
                 .map(|(k, _)| k.clone())
                 .collect()
         })
@@ -515,6 +535,12 @@ pub struct Workspace {
     layout_section: Option<String>,
     /// 布局选中 chip（行下标, 元素下标）
     layout_sel: Option<(usize, usize)>,
+    /// 布局按键检查器选中的键 id（可不来自行，如面板/T9 的 keys）
+    layout_key: Option<String>,
+    /// 新键输入要追加到的数组路径（layout.left / right）
+    layout_list_target: Option<String>,
+    /// 动作预设编辑选中名
+    actions_sel: Option<String>,
     /// 布局按键检查器展开的手势槽（None = tap）
     layout_slot_open: Option<String>,
     /// 布局插入新键 id 输入
@@ -640,6 +666,12 @@ impl Workspace {
         })
         .detach();
 
+        let init_settings = settings_load();
+        let init_device = match init_settings.default_device.as_str() {
+            "phone-landscape" => DeviceProfile::PhoneLandscape,
+            "tablet" => DeviceProfile::Tablet,
+            _ => DeviceProfile::PhonePortrait,
+        };
         let mut this = Self {
             router: Router::default(),
             project: OpenProject::default(),
@@ -654,7 +686,7 @@ impl Workspace {
             sections: Vec::new(),
             stage_section: "qwerty".into(),
             stage_yaml: false,
-            stage_device: DeviceProfile::PhonePortrait,
+            stage_device: init_device,
             stage_dark: DarkMode::FollowSystem,
             stage_scheme: None,
             scheme_options: Vec::new(),
@@ -689,6 +721,9 @@ impl Workspace {
             inspector_highlight: None,
             layout_section: None,
             layout_sel: None,
+            layout_key: None,
+            layout_list_target: None,
+            actions_sel: None,
             layout_slot_open: None,
             layout_new_key,
             yaml_editor,
@@ -698,7 +733,7 @@ impl Workspace {
             descriptors: parser::get_field_descriptors(),
             settings_font,
             font_sync_pending: false,
-            settings: settings_load(),
+            settings: init_settings,
             export_xly: false,
             export_prune: false,
             matrix_sel: 0,
@@ -951,6 +986,13 @@ impl Workspace {
             scheme: self.stage_scheme.clone(),
             zoom: self.stage_zoom,
             mode: self.mode,
+            // 候选栏静态示例（不接真实引擎；后续可改成可编辑）
+            candidates: Some(vec![
+                "你好".to_string(),
+                "我们".to_string(),
+                "你们".to_string(),
+                "他们".to_string(),
+            ]),
             home_section: self
                 .sections
                 .first()
@@ -1521,6 +1563,35 @@ impl Workspace {
                             .id("target-version")
                             .w(px(130.)),
                     )
+                    .child({
+                        // 版本详情悬浮（tooltip）：目标/近似/超目录；点击打开版本矩阵
+                        let caps = Catalog::builtin().capabilities(&self.target);
+                        let mut tip = format!("目标版本 {}", caps.version);
+                        if caps.beyond_catalog {
+                            tip.push_str(" · 超出目录（按最新工作）");
+                        } else if let Some(from) = &caps.approximated_from {
+                            tip.push_str(&format!(" · 近似自 {from}"));
+                        }
+                        tip.push_str(&format!(
+                            " · 支持特性 {} · 未覆盖路径 {} · 点击打开版本矩阵",
+                            caps.supported_features.len(),
+                            caps.unsupported_paths.len()
+                        ));
+                        let w = weak.clone();
+                        Button::new("ver-info")
+                            .ghost()
+                            .label("ⓘ")
+                            .tooltip(tip)
+                            .on_click(move |_, _, cx| {
+                                if let Some(this) = w.upgrade() {
+                                    this.update(cx, |t, cx| {
+                                        t.open_overlay(Overlay::Matrix);
+                                        t.matrix_sel = 0;
+                                        cx.notify();
+                                    });
+                                }
+                            })
+                    })
                     .child(toggle("collapse-right", IconName::PanelRight, false)),
             )
     }

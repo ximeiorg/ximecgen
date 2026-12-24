@@ -14,6 +14,11 @@ pub enum ToolsCommand {
     Commands,
     /// 当前输出信封 schema 版本
     SchemaVersion,
+    /// 生成 shell 补全脚本（bash/zsh/fish）
+    Completions {
+        /// 目标 shell
+        shell: String,
+    },
 }
 
 pub fn run(command: ToolsCommand) -> Result<Output, CliError> {
@@ -33,7 +38,9 @@ pub fn run(command: ToolsCommand) -> Result<Output, CliError> {
   resource list / add / remove                    资源管理（引用校验）
   export   <in> [-o out] [--format yaml|xly]      导出（规范化/xly）
   import   <file> [dir] [--target <v>]            导入 .yaml/.xly 工程
+  bundle   <dir> --out <dir|.xly>                 多工程捆绑（各 <id>.xly + manifest）
   tools    help / commands / schema-version       自描述
+           completions bash|zsh|fish              shell 补全
   export   <in> [-o out] [--atomic]               规范化导出 YAML
 
 全局：--json（信封 ximecgen.cli/1）
@@ -57,6 +64,13 @@ pub fn run(command: ToolsCommand) -> Result<Output, CliError> {
             data: json!({ "schemaVersion": SCHEMA_VERSION, "commands": command_tree() }),
             text: String::new(),
         }),
+        ToolsCommand::Completions { shell } => {
+            let script = completion_script(&shell)?;
+            Ok(Output {
+                data: json!({ "shell": shell, "script": script }),
+                text: script,
+            })
+        }
         ToolsCommand::SchemaVersion => Ok(Output {
             data: json!({ "schemaVersion": SCHEMA_VERSION }),
             text: SCHEMA_VERSION.into(),
@@ -74,6 +88,8 @@ fn command_tree() -> serde_json::Value {
                 "import": { "args": ["dir", "file"], "flags": ["--atomic"] },
                 "info": { "args": ["dir?"] },
                 "set-version": { "args": ["dir?", "version"] },
+                "format": { "args": ["dir?"] },
+                "save": { "args": ["dir?"] },
                 "reset-template": { "args": ["dir?"], "flags": ["--yes"] },
             }
         },
@@ -89,7 +105,7 @@ fn command_tree() -> serde_json::Value {
                 "compat": { "args": ["target"], "flags": ["--target-version <v>", "--prune <out>", "--atomic", "--strict"] },
                 "diff": { "args": ["a", "b"] },
                 "describe": { "args": ["target", "pointer"] },
-                "schema": { "flags": ["--target <v>", "--format json|tsv"] },
+                "schema": { "flags": ["--target <v>", "--section <s>", "--format json|tsv"] },
                 "actions": {},
             }
         },
@@ -108,6 +124,7 @@ fn command_tree() -> serde_json::Value {
                 "help": {},
                 "commands": {},
                 "schema-version": {},
+                "completions": { "args": ["bash|zsh|fish"] },
             }
         },
         "export": {
@@ -119,6 +136,11 @@ fn command_tree() -> serde_json::Value {
             "about": "导入 .yaml/.xly 为工程",
             "args": ["file", "dir?"],
             "flags": ["--target <v>", "--force"]
+        },
+        "bundle": {
+            "about": "多工程捆绑（目录→各 <id>.xly + manifest；文件→单 zip）",
+            "args": ["dir"],
+            "flags": ["-o <out>", "--force"]
         },
         "preview": {
             "about": "预览（配置 → SceneIR/PNG/命中图；阶段 2.4）",
@@ -165,4 +187,63 @@ fn command_tree() -> serde_json::Value {
             "fields": ["schemaVersion", "ok", "data", "error{code,message,path,hint}"],
         }
     })
+}
+
+/// 静态补全脚本（命令树与 selfdesc commands 同源维护）。
+fn completion_script(shell: &str) -> Result<String, CliError> {
+    const TOP: &str = "project doc version tools export import preview template resource snapshot";
+    const SUBS: &[(&str, &str)] = &[
+        (
+            "project",
+            "init import info set-version format save reset-template",
+        ),
+        (
+            "doc",
+            "get set remove apply resolve validate compat diff describe schema actions",
+        ),
+        ("version", "list show features matrix"),
+        ("tools", "help commands schema-version completions"),
+        ("preview", "scene render hitmap"),
+        ("template", "list show use save-as sync"),
+        ("resource", "list add remove"),
+        ("snapshot", "layouts xime"),
+    ];
+    let script = match shell {
+        "bash" => {
+            let mut cases = String::new();
+            for (cmd, subs) in SUBS {
+                cases.push_str(&format!(
+                    "    {cmd}) COMPREPLY=( $(compgen -W '{subs}' -- \"${{cur}}\") ) ;;\n"
+                ));
+            }
+            format!(
+                "_xcg() {{\n  local cur=\"${{COMP_WORDS[COMP_CWORD]}}\"\n  local prev=\"${{COMP_WORDS[COMP_CWORD-1]}}\"\n  case \"$prev\" in\n{cases}    *) COMPREPLY=( $(compgen -W \"{TOP} --json --help\" -- \"${{cur}}\") ) ;;\n  esac\n}}\ncomplete -F _xcg xcg\n"
+            )
+        }
+        "zsh" => {
+            let mut cases = String::new();
+            for (cmd, subs) in SUBS {
+                cases.push_str(&format!("    {cmd}) _values '{cmd}子命令' {subs} ;;\n"));
+            }
+            format!(
+                "#compdef xcg\n_xcg() {{\n  local -a commands\n  commands=({TOP})\n  case \"$words[2]\" in\n{cases}    *) _describe 'command' commands ;;\n  esac\n}}\ncompdef _xcg xcg\n"
+            )
+        }
+        "fish" => {
+            let mut out = format!("complete -c xcg -n '__fish_use_subcommand' -a '{TOP}'\n");
+            for (cmd, subs) in SUBS {
+                out.push_str(&format!(
+                    "complete -c xcg -n '__fish_seen_subcommand_from {cmd}' -a '{subs}'\n"
+                ));
+            }
+            out
+        }
+        other => {
+            return Err(CliError::new(
+                "usage",
+                format!("不支持的 shell: {other}（可选 bash/zsh/fish）"),
+            ));
+        }
+    };
+    Ok(script)
 }

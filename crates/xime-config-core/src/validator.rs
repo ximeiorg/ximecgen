@@ -1,47 +1,11 @@
 //! 对配置 JSON 树做结构校验。这里是 xime.yaml schema 知识的唯一存放点：
 //! 新增/修改字段时只需要改这个文件与 UI 层。
+use crate::gesture::STYLE_FIELDS;
 use crate::model::{ValidationError, ValidationResult};
 use serde_json::Value;
 
-/// 手势动作枚举（与 Xime 3.0 的 GestureAction / KeyActionRegistry 对应）。
-pub const GESTURE_ACTIONS: &[&str] = &[
-    "commit",
-    "send_rime",
-    "command",
-    "select_all",
-    "copy",
-    "cut",
-    "paste",
-    "line_start",
-    "line_end",
-    "undo",
-    "none",
-    "repeat",
-    "switch_route",
-    "toggle_ascii",
-    "delete",
-    "toggle_symbols",
-    "enter",
-    "newline",
-    "space",
-    "repeat_space",
-    "clear_all",
-    "undo_clear",
-    "toggle_shift",
-    "voice",
-];
-
-/// command 动作可用的命令值（Xime 3.0：键盘按键路由命令）。
-pub const COMMAND_VALUES: &[&str] = &[
-    "clear_composition",
-    "show_ime_picker",
-    "shift_single",
-    "shift_caps",
-    "toggle_shift",
-    "mode_change",
-    "mode_change_number",
-    "mode_change_common_symbol",
-];
+// 真相源在 gesture.rs（`xcg doc actions` 也用它）：这里 re-export，避免两份列表漂移。
+pub use crate::gesture::{COMMAND_VALUES, GESTURE_ACTIONS, SWITCH_ROUTE_VALUES};
 
 /// 特化键盘（t9 等）内置键 id：组件与行为内置、无需在 keys 中定义
 /// （功能键 + 九键数字键 "0"~"9"，未配置时走内置行为；shift/comma/mode_change
@@ -70,9 +34,6 @@ pub const BUILTIN_FUNCTION_KEYS: &[&str] = &[
     "9",
 ];
 
-/// switch_route 可用的面板路由值。
-pub const SWITCH_ROUTE_VALUES: &[&str] = &["emoji", "symbol", "clipboard"];
-
 /// 手势类型（键级字段）。Xime 3.0 支持点按/双击/长按/四向滑动/列宽。
 pub const GESTURE_FIELDS: &[&str] = &[
     "tap",
@@ -98,17 +59,21 @@ const BACKGROUND_TYPES: &[&str] = &["solid", "gradient", "image"];
 const SCHEME_COLOR_FIELDS: &[&str] = &[
     "primary_color",
     "keyboard_bg_color",
+    "keyboard_bg_color_dark",
     "key_bg_color",
     "key_bg_color_dark",
     "special_key_bg_color",
     "special_key_bg_color_dark",
     "candidate_bar_bg_color",
+    "candidate_bar_bg_color_dark",
     "key_text_color",
     "key_text_color_dark",
     "candidate_text_color",
     "candidate_text_color_dark",
     "candidate_selected_text_color",
     "candidate_selected_text_color_dark",
+    "candidate_selected_bg_color",
+    "candidate_selected_bg_color_dark",
 ];
 
 const KEYBOARD_COLOR_FIELDS: &[&str] = &[
@@ -140,8 +105,54 @@ pub fn validate(config: &Value) -> ValidationResult {
     validate_style(config, &mut errors, &mut warnings);
     validate_color_schemes(config, &mut errors, &mut warnings);
     validate_keyboard(config, &mut errors, &mut warnings);
+    validate_generic_schemas(config, &mut errors, &mut warnings);
 
     finish(errors, warnings)
+}
+
+/// 顶层 `correction.schemas` / `fuzzy_pinyin.schemas`（并集追加语义；仅结构校验）。
+fn validate_generic_schemas(
+    config: &Value,
+    errors: &mut Vec<ValidationError>,
+    warnings: &mut Vec<String>,
+) {
+    for section in ["correction", "fuzzy_pinyin"] {
+        let Some(v) = config.get(section) else {
+            continue;
+        };
+        let Some(obj) = v.as_object() else {
+            if !v.is_null() {
+                errors.push(err(section, format!("{section} 必须是映射")));
+            }
+            continue;
+        };
+        if let Some(schemas) = obj.get("schemas") {
+            match schemas.as_array() {
+                Some(list) => {
+                    for (i, item) in list.iter().enumerate() {
+                        if item.as_str().map(|s| !s.is_empty()) != Some(true) {
+                            errors.push(err(
+                                &format!("{section}/schemas/{i}"),
+                                "schema id 必须是非空字符串",
+                            ));
+                        }
+                    }
+                }
+                None => errors.push(err(
+                    &format!("{section}/schemas"),
+                    "schemas 必须是字符串数组",
+                )),
+            }
+        }
+        for (k, _) in obj {
+            if k != "schemas" {
+                warn(
+                    warnings,
+                    format!("{section}/{k} 是未知字段（仅 schemas 有效）"),
+                );
+            }
+        }
+    }
 }
 
 fn finish(mut errors: Vec<ValidationError>, mut warnings: Vec<String>) -> ValidationResult {
@@ -536,7 +547,19 @@ fn validate_keyboard(
             Some(map) => {
                 presets = map.keys().cloned().collect();
                 for (name, def) in map {
-                    validate_gesture(&format!("keyboard/actions/{}", name), def, errors, warnings);
+                    let path = format!("keyboard/actions/{}", name);
+                    if def
+                        .as_object()
+                        .and_then(|o| o.get("use"))
+                        .and_then(Value::as_str)
+                        .is_some()
+                    {
+                        warn(
+                            warnings,
+                            format!("{path}：动作预设内不能再用 use 引用其他预设（解析时 presets 为空）"),
+                        );
+                    }
+                    validate_gesture(&path, def, errors, warnings);
                 }
             }
             None => errors.push(err(
@@ -545,54 +568,51 @@ fn validate_keyboard(
             )),
         }
     }
-    // use 引用存在性：逐键盘段检查手势里的 {use: xxx}
-    {
-        for layout_name in [
-            "qwerty",
-            "qwerty_en",
-            "qwerty_14",
-            "qwerty_17",
-            "qwerty_18",
-            "t9",
-            "stroke",
-        ] {
-            let Some(keys) = kb
-                .get(layout_name)
-                .and_then(|l| l.get("keys"))
-                .and_then(Value::as_object)
-            else {
+    // use 引用存在性：所有非全局段（含自定义段 / *_tablet / 面板）手势里的 {use: xxx}
+    const GLOBAL_KEYS: &[&str] = &["colors", "key", "shadow", "background", "fonts", "actions"];
+    for (layout_name, section) in kb {
+        if GLOBAL_KEYS.contains(&layout_name.as_str()) {
+            continue;
+        }
+        let Some(keys) = section.get("keys").and_then(Value::as_object) else {
+            continue;
+        };
+        for (key_id, binding) in keys {
+            let Some(bind_obj) = binding.as_object() else {
                 continue;
             };
-            for (key_id, binding) in keys {
-                let Some(bind_obj) = binding.as_object() else {
-                    continue;
-                };
-                for slot in [
-                    "tap",
-                    "double_tap",
-                    "swipe_up",
-                    "swipe_down",
-                    "swipe_left",
-                    "swipe_right",
-                ] {
-                    if let Some(use_name) = bind_obj
-                        .get(slot)
-                        .and_then(|g| g.get("use"))
-                        .and_then(Value::as_str)
-                    {
-                        if !presets.iter().any(|n| n == use_name) {
-                            warn(warnings, format!(
-                                "keyboard/{}/keys/{}/{}：引用了未知动作预设 \"{}\"（keyboard.actions 未定义），该手势将不生效",
-                                layout_name, key_id, slot, use_name
-                            ));
-                        }
+            for slot in [
+                "tap",
+                "double_tap",
+                "swipe_up",
+                "swipe_down",
+                "swipe_left",
+                "swipe_right",
+            ] {
+                if let Some(use_name) = bind_obj
+                    .get(slot)
+                    .and_then(|g| g.get("use"))
+                    .and_then(Value::as_str)
+                {
+                    if !presets.iter().any(|n| n == use_name) {
+                        warn(warnings, format!(
+                            "keyboard/{}/keys/{}/{}：引用了未知动作预设 \"{}\"（keyboard.actions 未定义），该手势将不生效",
+                            layout_name, key_id, slot, use_name
+                        ));
                     }
                 }
-                if let Some(values) = binding
-                    .get("long_press")
-                    .and_then(|lp| lp.get("values"))
-                    .and_then(Value::as_array)
-                {
+            }
+            // long_press 单项直写 {use} 或 values 列表项 {use}
+            if let Some(lp) = bind_obj.get("long_press") {
+                if let Some(use_name) = lp.get("use").and_then(Value::as_str) {
+                    if !presets.iter().any(|n| n == use_name) {
+                        warn(warnings, format!(
+                            "keyboard/{}/keys/{}/long_press：引用了未知动作预设 \"{}\"，该动作不生效",
+                            layout_name, key_id, use_name
+                        ));
+                    }
+                }
+                if let Some(values) = lp.get("values").and_then(Value::as_array) {
                     for (i, item) in values.iter().enumerate() {
                         if let Some(use_name) = item.get("use").and_then(Value::as_str) {
                             if !presets.iter().any(|n| n == use_name) {
@@ -605,6 +625,22 @@ fn validate_keyboard(
                     }
                 }
             }
+        }
+    }
+
+    if let Some(glass) = kb.get("background") {
+        if let Some(obj) = glass.as_object() {
+            for (k, v) in obj {
+                let path = format!("keyboard/background/{}", k);
+                match k.as_str() {
+                    "alpha" | "alpha_dark" => check_number_in(&path, v, 10.0, 100.0, errors),
+                    "blur_radius" => check_number_in(&path, v, 0.0, 150.0, errors),
+                    "corner_radius" => check_number_in(&path, v, 0.0, 96.0, errors),
+                    other => warn(warnings, format!("{path} 是未知字段（{other}）")),
+                }
+            }
+        } else if !glass.is_null() {
+            errors.push(err("keyboard/background", "background 必须是映射"));
         }
     }
 
@@ -629,23 +665,34 @@ fn validate_keyboard(
                 match name.as_str() {
                     "corner_radius" => check_number_in(&path, v, 0.0, 64.0, errors),
                     "spacing_x" | "spacing_y" => check_number_in(&path, v, 0.0, 24.0, errors),
-                    "qwerty" | "t9" | "number" | "stroke" | "symbol" => {
+                    "alpha" | "alpha_dark" => check_number_in(&path, v, 10.0, 100.0, errors),
+                    "rim" => check_number_in(&path, v, 0.0, 1.0, errors),
+                    name if is_keyboard_override(name) => {
                         if let Some(over) = v.as_object() {
                             for (k, sv) in over {
-                                if k == "spacing_x" || k == "spacing_y" {
-                                    check_number_in(
+                                match k.as_str() {
+                                    "corner_radius" => check_number_in(
+                                        &format!("{}/{}", path, k),
+                                        sv,
+                                        0.0,
+                                        64.0,
+                                        errors,
+                                    ),
+                                    "spacing_x" | "spacing_y" => check_number_in(
                                         &format!("{}/{}", path, k),
                                         sv,
                                         0.0,
                                         24.0,
                                         errors,
-                                    );
-                                } else {
-                                    warn(warnings, format!("{}/{} 是未知的间距字段", path, k));
+                                    ),
+                                    other => warn(
+                                        warnings,
+                                        format!("{}/{} 是未知的键覆盖字段", path, other),
+                                    ),
                                 }
                             }
                         } else {
-                            errors.push(err(&path, "间距覆盖必须是映射"));
+                            errors.push(err(&path, "键覆盖必须是映射"));
                         }
                     }
                     other => warn(warnings, format!("keyboard/key/{} 是未知字段", other)),
@@ -688,56 +735,39 @@ fn validate_keyboard(
         }
     }
 
-    // Xime 3.0 布局 section：qwerty / qwerty_en 为标准布局；其余为特化键盘，
-    // 均含 schemas（方案绑定）、layout.rows（t9 另有 left/right 列）与 keys（按键级覆盖）
-    for layout_name in [
-        "qwerty",
-        "qwerty_en",
-        "qwerty_14",
-        "qwerty_17",
-        "qwerty_18",
-        "t9",
-        "stroke",
-        "handwriting",
-        "number",
-        "symbol",
-        "comma_period",
-    ] {
-        if let Some(layout) = kb.get(layout_name) {
-            validate_layout(
-                &format!("keyboard/{}", layout_name),
-                layout,
-                errors,
-                warnings,
-            );
+    // 布局 section：标准段 + 面板段 + *_tablet + 任意自定义段（非全局键且值为映射）
+    for (layout_name, layout) in kb {
+        if GLOBAL_KEYS.contains(&layout_name.as_str()) || !layout.is_object() {
+            continue;
         }
+        validate_layout(
+            &format!("keyboard/{}", layout_name),
+            layout,
+            errors,
+            warnings,
+        );
     }
     if kb.get("qwerty").is_none() && kb.get("qwerty_en").is_none() {
         warn(warnings, "keyboard 未定义 qwerty / qwerty_en 布局");
     }
+}
 
-    for side_name in ["t9", "stroke"] {
-        if let Some(kb_section) = kb.get(side_name).and_then(|s| s.as_object()) {
-            if let Some(symbols) = kb_section.get("side_symbols") {
-                match symbols.as_array() {
-                    Some(list) => {
-                        for (i, s) in list.iter().enumerate() {
-                            if s.as_str().is_none() {
-                                errors.push(err(
-                                    &format!("keyboard/{}/side_symbols/{}", side_name, i),
-                                    "快捷符号必须是字符串",
-                                ));
-                            }
-                        }
-                    }
-                    None => errors.push(err(
-                        &format!("keyboard/{}/side_symbols", side_name),
-                        "side_symbols 必须是字符串数组",
-                    )),
-                }
-            }
-        }
-    }
+/// `keyboard.key.<名>` 覆盖对象：六个键盘名 + `<名>_tablet` 平板整体替换。
+fn is_keyboard_override(name: &str) -> bool {
+    const NAMES: &[&str] = &[
+        "qwerty",
+        "qwerty_en",
+        "t9",
+        "number",
+        "common_symbols",
+        "symbol",
+        "stroke",
+        "handwriting",
+    ];
+    NAMES.contains(&name)
+        || name
+            .strip_suffix("_tablet")
+            .is_some_and(|base| NAMES.contains(&base))
 }
 
 fn check_number_in(path: &str, v: &Value, min: f64, max: f64, errors: &mut Vec<ValidationError>) {
@@ -762,6 +792,18 @@ fn validate_layout(
         return;
     };
 
+    // 段类型（缺省按段名推断）
+    if let Some(t) = obj.get("type") {
+        match t.as_str() {
+            Some("full" | "t9" | "stroke" | "handwriting" | "columns") => {}
+            Some(s) => errors.push(err(
+                &format!("{}/type", prefix),
+                format!("未知段类型: {s}（可选 full/t9/stroke/handwriting/columns）"),
+            )),
+            None => errors.push(err(&format!("{}/type", prefix), "type 必须是字符串")),
+        }
+    }
+
     if let Some(bl) = obj.get("button_layout") {
         match bl.as_str() {
             Some(s) if s == "standard" || s == "compact" => {}
@@ -780,8 +822,8 @@ fn validate_layout(
     if let Some(schemas) = obj.get("schemas") {
         match schemas.as_array() {
             Some(list) => {
-                for (i, s) in list.iter().enumerate() {
-                    if s.as_str().map(|v| !v.is_empty()) != Some(true) {
+                for (i, sc) in list.iter().enumerate() {
+                    if sc.as_str().map(|v| !v.is_empty()) != Some(true) {
                         errors.push(err(
                             &format!("{}/schemas/{}", prefix, i),
                             "schema id 必须是非空字符串",
@@ -792,6 +834,26 @@ fn validate_layout(
             None => errors.push(err(
                 &format!("{}/schemas", prefix),
                 "schemas 必须是字符串数组",
+            )),
+        }
+    }
+
+    // side_symbols（t9 / stroke / 自定义段；任意字符串数组）
+    if let Some(symbols) = obj.get("side_symbols") {
+        match symbols.as_array() {
+            Some(list) => {
+                for (i, item) in list.iter().enumerate() {
+                    if item.as_str().is_none() {
+                        errors.push(err(
+                            &format!("{}/side_symbols/{}", prefix, i),
+                            "快捷符号必须是字符串",
+                        ));
+                    }
+                }
+            }
+            None => errors.push(err(
+                &format!("{}/side_symbols", prefix),
+                "side_symbols 必须是字符串数组",
             )),
         }
     }
@@ -812,56 +874,175 @@ fn validate_layout(
         }
     }
 
-    if let Some(rows) = obj
-        .get("layout")
-        .and_then(|l| l.get("rows"))
-        .and_then(Value::as_array)
-    {
-        if rows.len() > 5 {
-            warn(
-                warnings,
-                format!("{}/layout/rows 超过 5 行，多出的行会被忽略", prefix),
-            );
+    // layout：full: rows/columns/row_align；面板/T9: left/rows/right
+    let Some(layout_val) = obj.get("layout") else {
+        return;
+    };
+    let Some(lobj) = layout_val.as_object() else {
+        if !layout_val.is_null() {
+            errors.push(err(&format!("{}/layout", prefix), "layout 必须是映射"));
         }
-        for (ri, row) in rows.iter().enumerate() {
-            let Some(key_ids) = row.as_array() else {
-                errors.push(err(
-                    &format!("{}/layout/rows/{}", prefix, ri),
-                    "行必须是键位数组",
-                ));
-                continue;
-            };
-            for (ki, id) in key_ids.iter().enumerate() {
-                match id {
-                    // Xime 3.0 支持子数组：[[q, w], ...] 表示合并键（键 id 为组内字母拼接）
-                    Value::Array(group) => {
-                        if group.is_empty() {
+        return;
+    };
+
+    if let Some(cols) = lobj.get("columns") {
+        match cols.as_f64() {
+            Some(n) if n > 0.0 => {}
+            Some(_) => warn(
+                warnings,
+                format!("{}/layout/columns ≤ 0，按未配置忽略", prefix),
+            ),
+            None => errors.push(err(
+                &format!("{}/layout/columns", prefix),
+                "columns 必须是数字",
+            )),
+        }
+    }
+    if let Some(align) = lobj.get("row_align") {
+        match align.as_str() {
+            Some(s) if s == "uniform" || s == "stretch" => {}
+            Some(s) => errors.push(err(
+                &format!("{}/layout/row_align", prefix),
+                format!("未知对齐: {s}（可选 uniform/stretch）"),
+            )),
+            None => errors.push(err(
+                &format!("{}/layout/row_align", prefix),
+                "row_align 必须是字符串",
+            )),
+        }
+    }
+
+    for side in ["left", "right"] {
+        let Some(side_val) = lobj.get(side) else {
+            continue;
+        };
+        let Some(items) = side_val.as_array() else {
+            errors.push(err(
+                &format!("{}/layout/{}", prefix, side),
+                format!("{side} 必须是数组（键柱/单键）"),
+            ));
+            continue;
+        };
+        for (i, item) in items.iter().enumerate() {
+            match item {
+                Value::String(s) if !s.is_empty() => {}
+                Value::Number(_) => {}
+                Value::Array(group) if !group.is_empty() => {
+                    for (gi, g) in group.iter().enumerate() {
+                        if g.as_str().map(|v| !v.is_empty()) != Some(true) && !g.is_number() {
                             errors.push(err(
-                                &format!("{}/layout/rows/{}/{}", prefix, ri, ki),
-                                "合并键组不能为空",
+                                &format!("{}/layout/{}/{}/{}", prefix, side, i, gi),
+                                "键柱内必须是字符串",
                             ));
                         }
-                        for g in group.iter() {
-                            if g.as_str().map(|s| !s.is_empty()) != Some(true) && !g.is_number() {
-                                errors.push(err(
-                                    &format!("{}/layout/rows/{}/{}", prefix, ri, ki),
-                                    "合并键组内必须是字符串",
-                                ));
-                            }
-                        }
                     }
-                    Value::String(s) if !s.is_empty() => {
-                        // rows 引用未在 keys 中定义的键是正常用法（Xime 走内置默认行为），不告警
-                        let _ = s;
-                    }
-                    // 数字键面（YAML 裸 1/2/3；kaml 标量强制为字符串）
-                    Value::Number(_) => {}
-                    _ => errors.push(err(
-                        &format!("{}/layout/rows/{}/{}", prefix, ri, ki),
-                        "键位必须是字符串",
+                }
+                _ => errors.push(err(
+                    &format!("{}/layout/{}/{}", prefix, side, i),
+                    "键柱/单键必须是字符串或非空字符串数组",
+                )),
+            }
+        }
+    }
+
+    let Some(rows_val) = lobj.get("rows") else {
+        return;
+    };
+    let Some(rows) = rows_val.as_array() else {
+        errors.push(err(&format!("{}/layout/rows", prefix), "rows 必须是数组"));
+        return;
+    };
+    if rows.len() > 5 {
+        warn(
+            warnings,
+            format!("{}/layout/rows 超过 5 行，多出的行会被忽略", prefix),
+        );
+    }
+    for (ri, row) in rows.iter().enumerate() {
+        // 标量行（"- z, [x, c], v"）：字符串直接合法
+        if row.is_string() {
+            continue;
+        }
+        // 对象行：{ keys, align?, width? }
+        if let Some(robj) = row.as_object() {
+            if let Some(align) = robj.get("align") {
+                match align.as_str() {
+                    Some(s) if s == "uniform" || s == "stretch" => {}
+                    Some(s) => errors.push(err(
+                        &format!("{}/layout/rows/{}/align", prefix, ri),
+                        format!("未知对齐: {s}（可选 uniform/stretch）"),
+                    )),
+                    None => errors.push(err(
+                        &format!("{}/layout/rows/{}/align", prefix, ri),
+                        "align 必须是字符串",
                     )),
                 }
             }
+            if let Some(width) = robj.get("width") {
+                match width.as_f64() {
+                    Some(n) if (0.0..=1.0).contains(&n) => {}
+                    _ => warn(
+                        warnings,
+                        format!("{}/layout/rows/{}/width 超出 0..1，将夹取", prefix, ri),
+                    ),
+                }
+            }
+            match robj.get("keys") {
+                Some(Value::Array(items)) => {
+                    validate_row_items(prefix, ri, items, errors);
+                }
+                Some(Value::String(_)) => {}
+                _ => errors.push(err(
+                    &format!("{}/layout/rows/{}", prefix, ri),
+                    "对象行必须有 keys（数组/标量）",
+                )),
+            }
+            continue;
+        }
+        let Some(key_ids) = row.as_array() else {
+            errors.push(err(
+                &format!("{}/layout/rows/{}", prefix, ri),
+                "行必须是键位数组/标量行/对象行",
+            ));
+            continue;
+        };
+        validate_row_items(prefix, ri, key_ids, errors);
+    }
+}
+
+/// 行内元素：标量键 id 或合并键组（子数组）。
+fn validate_row_items(
+    prefix: &str,
+    ri: usize,
+    key_ids: &[Value],
+    errors: &mut Vec<ValidationError>,
+) {
+    for (ki, id) in key_ids.iter().enumerate() {
+        match id {
+            Value::Array(group) => {
+                if group.is_empty() {
+                    errors.push(err(
+                        &format!("{}/layout/rows/{}/{}", prefix, ri, ki),
+                        "合并键组不能为空",
+                    ));
+                }
+                for g in group.iter() {
+                    if g.as_str().map(|s| !s.is_empty()) != Some(true) && !g.is_number() {
+                        errors.push(err(
+                            &format!("{}/layout/rows/{}/{}", prefix, ri, ki),
+                            "合并键组内必须是字符串",
+                        ));
+                    }
+                }
+            }
+            Value::String(s) if !s.is_empty() => {
+                let _ = s;
+            }
+            Value::Number(_) => {}
+            _ => errors.push(err(
+                &format!("{}/layout/rows/{}/{}", prefix, ri, ki),
+                "键位必须是字符串",
+            )),
         }
     }
 }
@@ -920,9 +1101,45 @@ fn validate_key_binding(
         }
     }
 
-    // 未知手势字段提示（如 2.x 遗留的 when_composing / sticky / repeat）
+    // 按键级外观/声音（v3.5+/v3.7+）：corner_radius / background(_dark) / text_color(_dark) / sound
+    if let Some(cr) = obj.get("corner_radius") {
+        check_number_in(&format!("{}/corner_radius", prefix), cr, 0.0, 64.0, errors);
+    }
+    for field in [
+        "background",
+        "background_dark",
+        "text_color",
+        "text_color_dark",
+    ] {
+        if let Some(v) = obj.get(field) {
+            let ok = match v {
+                Value::Number(n) => (0..=0xFFFF_FFFFu64).contains(&n.as_u64().unwrap_or(u64::MAX)),
+                Value::String(s) => !s.trim().is_empty(),
+                _ => false,
+            };
+            if !ok {
+                errors.push(err(
+                    &format!("{}/{}", prefix, field),
+                    "颜色必须是 0xRRGGBB / 0xAARRGGBB / 主题 token 字符串",
+                ));
+            }
+        }
+    }
+    if let Some(sound) = obj.get("sound") {
+        if sound.as_str().is_none() && !sound.is_null() {
+            errors.push(err(
+                &format!("{}/sound", prefix),
+                "sound 必须是字符串（内置名 / none / 相对路径）",
+            ));
+        }
+    }
+
+    // 未知按键字段提示（如 2.x 遗留的 when_composing / sticky / repeat）
     for k in obj.keys() {
-        if !GESTURE_FIELDS.contains(&k.as_str()) && k != "width" {
+        if !GESTURE_FIELDS.contains(&k.as_str())
+            && k != "width"
+            && !STYLE_FIELDS.contains(&k.as_str())
+        {
             warn(warnings, format!("{}/{} 是未知的按键字段（Xime 3.0 已移除 when_composing/sticky/repeat 等旧字段）", prefix, k));
         }
     }

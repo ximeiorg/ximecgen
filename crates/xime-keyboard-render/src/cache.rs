@@ -2,15 +2,20 @@
 //!
 //! 宿主侧注入字节（WASM）或按根目录懒加载（桌面/CLI）；缺失记录避免重复 IO。
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 
 use image::RgbaImage;
+
+/// 图片缓存上限（LRU 驱逐）。
+pub const IMAGE_CACHE_LIMIT: usize = 24;
 
 #[derive(Debug, Default)]
 pub struct ImageCache {
     root: Option<PathBuf>,
     map: HashMap<String, RgbaImage>,
+    /// 最近使用顺序（尾 = 最近）。
+    order: VecDeque<String>,
     missing: std::collections::HashSet<String>,
 }
 
@@ -27,9 +32,27 @@ impl ImageCache {
         }
     }
 
+    fn touch(&mut self, key: &str) {
+        if let Some(pos) = self.order.iter().position(|k| k == key) {
+            self.order.remove(pos);
+        }
+        self.order.push_back(key.to_string());
+    }
+
+    fn evict_if_needed(&mut self) {
+        while self.map.len() > IMAGE_CACHE_LIMIT {
+            let Some(oldest) = self.order.pop_front() else {
+                break;
+            };
+            self.map.remove(&oldest);
+        }
+    }
+
     /// 预注入字节（WASM / 测试）。
     pub fn insert(&mut self, src: &str, img: RgbaImage) {
         self.map.insert(src.to_string(), img);
+        self.touch(src);
+        self.evict_if_needed();
     }
 
     /// 取图（懒加载：`root/src`；缺 `root` 只查预注入）。
@@ -40,12 +63,17 @@ impl ImageCache {
                 match image::open(&path) {
                     Ok(img) => {
                         self.map.insert(src.to_string(), img.to_rgba8());
+                        self.touch(src);
+                        self.evict_if_needed();
                     }
                     Err(_) => {
                         self.missing.insert(src.to_string());
                     }
                 }
             }
+        }
+        if self.map.contains_key(src) {
+            self.touch(src);
         }
         self.map.get(src)
     }

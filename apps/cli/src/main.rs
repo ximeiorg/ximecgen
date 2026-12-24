@@ -66,6 +66,8 @@ pub struct CliError {
     pub path: Option<String>,
     pub hint: Option<String>,
     pub exit: u8,
+    /// 失败时仍可携带的结构化结果（如 validate 的 errors 明细；Box 控 Err 体积）。
+    pub data: Option<Box<serde_json::Value>>,
 }
 
 impl CliError {
@@ -76,6 +78,7 @@ impl CliError {
             path: None,
             hint: None,
             exit: EXIT_FAIL,
+            data: None,
         }
     }
     pub fn not_found(message: impl Into<String>) -> Self {
@@ -96,6 +99,10 @@ impl CliError {
     }
     pub fn with_hint(mut self, hint: impl Into<String>) -> Self {
         self.hint = Some(hint.into());
+        self
+    }
+    pub fn with_data(mut self, data: Value) -> Self {
+        self.data = Some(Box::new(data));
         self
     }
 }
@@ -302,6 +309,118 @@ enum Command {
         #[command(subcommand)]
         command: snapshot_cmds::SnapshotCommand,
     },
+    /// 多工程捆绑（单工程目录或工程集合 → 目录（各 <id>.xly + manifest）或 .xly/.zip）
+    Bundle {
+        /// 工程目录或包含多个工程的目录
+        dir: String,
+        /// 输出：目录（写 <id>.xly + manifest.json）或文件 .xly/.zip
+        #[arg(short, long)]
+        out: String,
+        /// 覆盖已存在的输出文件
+        #[arg(long)]
+        force: bool,
+    },
+}
+
+/// 多工程捆绑：目录 → 各 `<id>.xly` + manifest.json；文件 → 单 zip（manifest.json + `<id>/...`）。
+fn bundle_cmd(dir: String, out: String, force: bool) -> Result<Output, CliError> {
+    let base = Path::new(&dir);
+    let mut projects: Vec<String> = Vec::new();
+    if base.join(".ximecgen/project.toml").is_file() {
+        projects.push(dir.clone());
+    } else if base.is_dir() {
+        let mut entries: Vec<_> = std::fs::read_dir(base)
+            .map_err(|e| CliError::new("io", format!("{dir}: {e}")))?
+            .filter_map(|e| e.ok())
+            .filter(|e| e.path().join(".ximecgen/project.toml").is_file())
+            .map(|e| e.path().to_string_lossy().to_string())
+            .collect();
+        entries.sort();
+        projects = entries;
+    }
+    if projects.is_empty() {
+        return Err(CliError::not_found(format!(
+            "{dir} 下没有工程（.ximecgen/project.toml）"
+        )));
+    }
+    let mut manifest_items = Vec::new();
+    let mut packed: Vec<xime_layouts::xly::BundleProject> = Vec::new();
+    for pdir in &projects {
+        let project = project_cmds::load_project(pdir)?;
+        let value = project.custom_value()?;
+        let yaml = parser::value_to_yaml(&value)
+            .map_err(|e| CliError::new("parse", format!("{e}")))?
+            .into_bytes();
+        let assets = collect_project_assets(Path::new(pdir))?;
+        let id = Path::new(pdir)
+            .file_name()
+            .map(|f| f.to_string_lossy().to_string())
+            .unwrap_or_else(|| "project".into());
+        let asset_paths: Vec<String> = assets.iter().map(|(rel, _)| rel.clone()).collect();
+        manifest_items.push(json!({
+            "id": id,
+            "target": project.meta.target,
+            "assets": asset_paths,
+        }));
+        packed.push((id, yaml, assets));
+    }
+    let manifest = serde_json::to_string_pretty(&json!({
+        "schemaVersion": "ximecgen.bundle/1",
+        "projects": manifest_items,
+    }))
+    .unwrap_or_default()
+    .into_bytes();
+
+    let out_path = Path::new(&out);
+    let is_zip = out_path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("xly") || e.eq_ignore_ascii_case("zip"));
+    if is_zip {
+        if out_path.exists() && !force {
+            return Err(CliError::new(
+                "exists",
+                format!("{out} 已存在（--force 覆盖）"),
+            ));
+        }
+        let bytes = xime_layouts::export_bundle(&manifest, &packed)
+            .map_err(|e| CliError::new("bundle", e))?;
+        std::fs::write(out_path, bytes).map_err(|e| CliError::new("io", format!("{out}: {e}")))?;
+        Ok(Output {
+            data: json!({
+                "format": "zip",
+                "out": out,
+                "projects": packed.iter().map(|(id, _, a)| json!({ "id": id, "assets": a.len() })).collect::<Vec<_>>(),
+            }),
+            text: format!("{dir} → {out}（捆绑 {} 个工程）", packed.len()),
+        })
+    } else {
+        std::fs::create_dir_all(out_path)
+            .map_err(|e| CliError::new("io", format!("{out}: {e}")))?;
+        for (id, yaml, assets) in &packed {
+            let refs: Vec<(&str, &[u8])> = assets
+                .iter()
+                .map(|(r, d)| (r.as_str(), d.as_slice()))
+                .collect();
+            let xly =
+                xime_layouts::export_xly(yaml, &refs).map_err(|e| CliError::new("bundle", e))?;
+            std::fs::write(out_path.join(format!("{id}.xly")), xly)
+                .map_err(|e| CliError::new("io", format!("{out}/{id}.xly: {e}")))?;
+        }
+        std::fs::write(out_path.join("manifest.json"), &manifest)
+            .map_err(|e| CliError::new("io", format!("{out}/manifest.json: {e}")))?;
+        Ok(Output {
+            data: json!({
+                "format": "dir",
+                "out": out,
+                "projects": packed.iter().map(|(id, _, a)| json!({ "id": id, "assets": a.len() })).collect::<Vec<_>>(),
+            }),
+            text: format!(
+                "{dir} → {out}（{} 个工程各自 .xly + manifest.json）",
+                packed.len()
+            ),
+        })
+    }
 }
 
 /// 导出：yaml 规范化（不保留注释）/ xly 布局包（根级 custom + 白名单资源）。
@@ -458,6 +577,7 @@ fn main() -> ExitCode {
         Command::Resource { command } => resource_cmds::run(command),
         Command::Template { command } => template_cmds::run(command),
         Command::Snapshot { command } => snapshot_cmds::run(command),
+        Command::Bundle { dir, out, force } => bundle_cmd(dir, out, force),
     };
     match result {
         Ok(out) => {
@@ -484,7 +604,7 @@ fn main() -> ExitCode {
                     serde_json::to_string_pretty(&Envelope {
                         schema_version: SCHEMA_VERSION,
                         ok: false,
-                        data: None,
+                        data: err.data.as_deref().cloned(),
                         error: Some(ErrorBody {
                             code: err.code.clone(),
                             message: err.message.clone(),
@@ -496,6 +616,22 @@ fn main() -> ExitCode {
                 );
             } else {
                 eprintln!("error[{}]: {}", err.code, err.message);
+                if let Some(d) = err.data.as_deref() {
+                    if let Some(errors) = d.get("errors").and_then(Value::as_array) {
+                        for e in errors {
+                            let path = e.get("path").and_then(Value::as_str).unwrap_or("");
+                            let msg = e.get("message").and_then(Value::as_str).unwrap_or("");
+                            eprintln!("  {}  {}", path, msg);
+                        }
+                    }
+                    if let Some(warnings) = d.get("warnings").and_then(Value::as_array) {
+                        for w in warnings {
+                            if let Some(w) = w.as_str() {
+                                eprintln!("  warn: {w}");
+                            }
+                        }
+                    }
+                }
                 if let Some(hint) = &err.hint {
                     eprintln!("hint: {hint}");
                 }

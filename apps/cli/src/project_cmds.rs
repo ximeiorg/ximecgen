@@ -187,6 +187,18 @@ pub enum ProjectCommand {
         /// 目标版本
         version: String,
     },
+    /// 规范化 custom（去注释、规范缩进）并写回
+    Format {
+        /// 工程目录
+        #[arg(default_value = ".")]
+        dir: String,
+    },
+    /// 校验并写回 custom（规范化输出；校验失败不写）
+    Save {
+        /// 工程目录
+        #[arg(default_value = ".")]
+        dir: String,
+    },
     /// 重置为模板（丢弃编辑，恢复 project.toml 记录的模板）
     ResetTemplate {
         /// 工程目录
@@ -317,6 +329,8 @@ pub fn run(command: ProjectCommand) -> Result<Output, CliError> {
                 ),
             })
         }
+        ProjectCommand::Format { dir } => save_or_format(&dir, true),
+        ProjectCommand::Save { dir } => save_or_format(&dir, false),
         ProjectCommand::ResetTemplate { dir, yes } => {
             let project = load_project(&dir)?;
             let template_id = project.meta.template.clone().ok_or_else(|| {
@@ -358,6 +372,45 @@ pub fn run(command: ProjectCommand) -> Result<Output, CliError> {
             })
         }
     }
+}
+
+fn save_or_format(dir: &str, format_mode: bool) -> Result<Output, CliError> {
+    let project = load_project(dir)?;
+    let value = project.custom_value()?;
+    if !format_mode {
+        let r = xime_config_core::validator::validate(&value);
+        if !r.valid {
+            let msg = format!(
+                "{}：校验失败（errors {}）",
+                project.custom_path.display(),
+                r.errors.len()
+            );
+            return Err(CliError::new("validate", msg)
+                .with_hint("修正后再 save；errors 明细见 doc validate --json")
+                .with_data(json!({
+                    "valid": false,
+                    "errors": r.errors,
+                    "warnings": r.warnings,
+                })));
+        }
+    }
+    let yaml = parser::value_to_yaml(&value).map_err(|e| CliError::new("parse", format!("{e}")))?;
+    let path_s = project.custom_path.to_string_lossy().to_string();
+    crate::write_output(Some(&path_s), &yaml, true)?;
+    Ok(Output {
+        data: json!({
+            "dir": dir,
+            "path": path_s,
+            "bytes": yaml.len(),
+            "mode": if format_mode { "format" } else { "save" },
+        }),
+        text: format!(
+            "已{} {}（{} 字节）",
+            if format_mode { "格式化" } else { "保存" },
+            path_s,
+            yaml.len()
+        ),
+    })
 }
 
 pub(crate) fn now_iso() -> String {

@@ -9,7 +9,7 @@ use xime_config_core::{bases, parser, resolved};
 use xime_keyboard_core::layout::build_scene;
 use xime_keyboard_core::layout::palette::resolve_palette;
 use xime_keyboard_core::{CandidateBar, DarkMode, KeyboardPalette, PreviewContext};
-use xime_keyboard_render::{render_scene_with, RenderEnv};
+use xime_keyboard_render::{RenderCache, RenderEnv};
 use xime_versions::Catalog;
 
 use crate::props::PreviewProps;
@@ -33,12 +33,18 @@ pub struct BuildOutput {
     /// 最终调色板（气泡配色/按压高亮提取；错误路径为 None 承接旧值）。
     pub palette: Option<KeyboardPalette>,
     pub env: RenderEnv,
+    /// 分层渲染缓存（跨帧复用未变层）。
+    pub cache: RenderCache,
     /// 错误（保留上次场景，诊断显示）。
     pub error: Option<String>,
 }
 
 /// 阻塞构建：resolve + build_scene + render_scene_with（后台线程调用）。
-pub fn build_render(props: &PreviewProps, mut env: RenderEnv) -> BuildOutput {
+pub fn build_render(
+    props: &PreviewProps,
+    mut env: RenderEnv,
+    mut cache: RenderCache,
+) -> BuildOutput {
     let out = |frame,
                scene,
                bindings,
@@ -48,6 +54,7 @@ pub fn build_render(props: &PreviewProps, mut env: RenderEnv) -> BuildOutput {
                base_version,
                palette,
                env,
+               cache,
                error| {
         BuildOutput {
             frame,
@@ -63,10 +70,11 @@ pub fn build_render(props: &PreviewProps, mut env: RenderEnv) -> BuildOutput {
             base_version,
             palette,
             env,
+            cache,
             error,
         }
     };
-    let fail = |env: RenderEnv, error: String| {
+    let fail = |env: RenderEnv, cache: RenderCache, error: String| {
         out(
             None,
             None,
@@ -77,6 +85,7 @@ pub fn build_render(props: &PreviewProps, mut env: RenderEnv) -> BuildOutput {
             None,
             None,
             env,
+            cache,
             Some(error),
         )
     };
@@ -90,17 +99,17 @@ pub fn build_render(props: &PreviewProps, mut env: RenderEnv) -> BuildOutput {
         .map(str::to_string);
     let loaded = match bases::load_base(&catalog, target_version.as_deref(), None) {
         Ok(l) => l,
-        Err(e) => return fail(env, format!("基座加载：{e}")),
+        Err(e) => return fail(env, cache, format!("基座加载：{e}")),
     };
     let base_value = match loaded.to_value() {
         Ok(v) => v,
-        Err(e) => return fail(env, format!("基座解析：{e}")),
+        Err(e) => return fail(env, cache, format!("基座解析：{e}")),
     };
 
     // custom 解析
     let custom = match parser::yaml_to_value(&props.custom) {
         Ok(v) => v,
-        Err(e) => return fail(env, format!("custom 解析：{e}")),
+        Err(e) => return fail(env, cache, format!("custom 解析：{e}")),
     };
 
     // resolve
@@ -173,7 +182,7 @@ pub fn build_render(props: &PreviewProps, mut env: RenderEnv) -> BuildOutput {
     let keyboard_rect = keyboard_crop_rect(&scene, props.scale);
 
     // 渲染（唯一像素来源）
-    let img = render_scene_with(&scene, None, &mut env);
+    let img = cache.render(&scene, None, &mut env);
     let frame = Frame::new(img);
 
     out(
@@ -186,6 +195,7 @@ pub fn build_render(props: &PreviewProps, mut env: RenderEnv) -> BuildOutput {
         base_version,
         Some(palette),
         env,
+        cache,
         None,
     )
 }

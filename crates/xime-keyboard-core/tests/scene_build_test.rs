@@ -297,3 +297,55 @@ fn custom_font_roles() {
     // 构建不崩即可（角色映射 2.4 渲染时消费）
     assert!(!scene.layers.keys.is_empty());
 }
+
+/// 玻璃底板 blur_radius 接线 + 玻璃态（key.alpha<100）键阴影禁用。
+#[test]
+fn glass_background_blur_wired_and_shadow_disabled() {
+    use xime_keyboard_core::{Node, RoundedRectNode};
+
+    fn find_rr<'a>(nodes: &'a [Node], out: &mut Vec<&'a RoundedRectNode>) {
+        for n in nodes {
+            if let Node::RoundedRect(rr) = n {
+                out.push(rr);
+            }
+            find_rr(n.children(), out);
+        }
+    }
+
+    let base = parser::yaml_to_value(bases::BUILTIN_BASE_YAML).expect("基座解析");
+    let custom = serde_json::json!({
+        "keyboard": {
+            "background": { "alpha": 80, "blur_radius": 16 },
+            "key": { "alpha": 70, "rim": 0.6 }
+        }
+    });
+    let cfg = resolved::resolve(
+        &base,
+        &custom,
+        &Catalog::builtin(),
+        &resolved::ResolveOptions {
+            target_version: Some("3.7.2".into()),
+            is_tablet: false,
+        },
+    );
+    let scene = build_scene(&cfg, &ctx("qwerty"));
+
+    let mut bgs = Vec::new();
+    find_rr(&scene.layers.background, &mut bgs);
+    assert!(
+        bgs.iter().any(|rr| rr.blur_radius == Some(16.0)),
+        "keyboard.background.blur_radius 未进背景节点"
+    );
+
+    let mut keys = Vec::new();
+    find_rr(&scene.layers.keys, &mut keys);
+    assert!(!keys.is_empty());
+    assert!(
+        keys.iter().all(|rr| rr.shadow.is_none()),
+        "玻璃态键阴影应禁用"
+    );
+    assert!(
+        keys.iter().any(|rr| rr.rim == Some(0.6)),
+        "玻璃态 rim 应生效"
+    );
+}

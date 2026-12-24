@@ -367,6 +367,8 @@ fn build_background(
     let corner = cfg.keyboard.background.corner_radius.clamp(0.0, 96.0) as f32;
     let radii = [corner, corner, 0.0, 0.0];
     let alpha = palette.board_alpha;
+    let blur = cfg.keyboard.background.blur_radius.clamp(0.0, 150.0) as f32;
+    let blur_radius = (blur >= 1.0).then_some(blur);
 
     let scheme = cfg.color_schemes.get(&palette.scheme_id);
     let bg = scheme.and_then(|s| s.keyboard_background.as_deref());
@@ -410,7 +412,7 @@ fn build_background(
                 opacity: 1.0,
                 shadow: None,
                 rim: None,
-                blur_radius: None,
+                blur_radius,
             }));
         }
         None => {
@@ -423,7 +425,7 @@ fn build_background(
                 opacity: 1.0,
                 shadow: None,
                 rim: None,
-                blur_radius: None,
+                blur_radius,
             }));
         }
     }

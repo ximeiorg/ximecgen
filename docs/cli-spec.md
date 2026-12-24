@@ -96,11 +96,10 @@ xcg
   - 资源管理：`resource list <dir>`（`xime-layouts::assets::check_resources`：清单/引用/missing/unreferenced/invalid/total_bytes；引用源 `keys.<id>.sound`/`keyboard.fonts.*`/`background{type:image,src}`）；`resource add <dir> <sources...> [--as sounds|themes|fonts] [--dry-run]`（文件/目录/zip/xly 资源包，扩展名推断或显式，`--as` 跳过扩展名白名单）；`resource remove <dir> <names...> --yes`（白名单路径范围校验）。
   - 快照同步：`snapshot layouts [--source <path>] [--dest <dir>] [--sync]`（模板仓库 ↔ fixtures/xime-layouts；sha256 文件级 diff + 模板级 added/removed/changed/unchanged；sync 重拷 + MANIFEST.json 重生成）；`snapshot xime [...] [--sync]`（base/xime.yaml + config_examples diff；sync 更新 SOURCE.json sha256/synced_at/commit 保留其余字段）。
   - 测试：`remote_test.rs`（4）+ `template_remote_test.rs`（4，`XIMECGEN_REMOTE_TEST=1` 网络门控）+ `resource_cli_test.rs`（5）+ `snapshot_cli_test.rs`（4）+ `template_roundtrip_test.rs`（2：15 模板全遍历 yaml 等价 + 资源模板 xly 字节一致）+ `cli_e2e_test.rs`（2：无 GUI 全链路 use→apply→validate→preview PNG→export xly→import→resolve）；release：`.github/workflows/cli-release.yml`（三平台 matrix + SHA256SUMS + INSTALL）。
+- 审查修正（2026-12）：`doc schema` 字段描述符扩至 175 条（含 `{section}/{key}/{name}` 模板）；`doc describe` 占位匹配；`doc schema --section` 过滤；`doc validate --json` 失败也输出 `data.errors`（按 path 可定位）。
 - 缺口（阶段 3 后续+）：
   - `device scan/push`（阶段 7，TODO 7.2 未勾；桌面端推送 UI 入口同批）
-  - `bundle <dir> --out <dir|.xly>`（多工程捆绑，随设备推送批次）
-  - `tools completions <shell>`（计划命令树有、尚未落地）
-  - `project save/format`（计划命令树有；当前规范化由 `doc apply`/`export` 承担，无独立子命令）
   - `template sync` 无本地索引缓存（每次拉取，缓存随后续批次）
   - `xcg mcp` 包装（计划明确「不在首版承诺」）
+- 审查修正（2026-12 第二批）：已补 `tools completions bash|zsh|fish`、`project format/save`、`bundle <dir> --out <dir|.xly>`（目录→各 `<id>.xly`+manifest / 文件→单 zip：`manifest.json`+`<id>/...`）；`doc validate` 输出带 `resources`（工程目录：missing/unreferenced/invalid/totalBytes）与 `compat`（unsupported/appVersion）；`template show` 输出 `requiredFeatures`（含目标是否支持）。
 - 二进制名：`xcg`（包名仍 `ximecgen-cli`，Cargo `[[bin]]` 显式指定；信封 `schemaVersion` 仍为 `ximecgen.cli/1` 不变）。

@@ -113,6 +113,8 @@ impl Workspace {
                 });
             actions = actions.child(btn);
         }
+        // 右键菜单：工程头（重命名/复制/删除/在文件夹显示/回模板库）
+        let w_menu = weak.clone();
         div()
             .flex()
             .flex_col()
@@ -120,10 +122,52 @@ impl Workspace {
             .p(rems(0.5))
             .child(
                 div()
+                    .id("proj-tree-header")
                     .flex()
                     .flex_col()
                     .px(rems(0.5))
                     .pb(rems(0.25))
+                    .context_menu(move |menu: PopupMenu, _window, _cx| {
+                        let mk = |label: &'static str,
+                                  w: &gpui_kit::WeakEntity<Workspace>,
+                                  act: fn(
+                            &mut Workspace,
+                            &mut Context<Workspace>,
+                            &std::path::Path,
+                        )| {
+                            let w = w.clone();
+                            PopupMenuItem::new(label).on_click(move |_, _, cx| {
+                                if let Some(this) = w.upgrade() {
+                                    this.update(cx, |t, cx| {
+                                        let dir = t.project.dir.clone().unwrap_or_default();
+                                        act(t, cx, &dir);
+                                    });
+                                }
+                            })
+                        };
+                        let w1 = w_menu.clone();
+                        let w2 = w_menu.clone();
+                        let w3 = w_menu.clone();
+                        let w4 = w_menu.clone();
+                        let w5 = w_menu.clone();
+                        menu.item(mk("重命名工程…", &w1, |t, cx, _| {
+                            t.rename_project(cx)
+                        }))
+                        .item(mk("创建副本", &w2, |t, cx, _| t.duplicate_project(cx)))
+                        .item(PopupMenuItem::separator())
+                        .item(mk("在文件夹中显示", &w3, |t, cx, _| {
+                            t.show_in_folder(cx)
+                        }))
+                        .item(mk("删除工程…", &w4, |t, cx, d| {
+                            t.ask_confirm(PendingAction::DeleteProject(d.to_path_buf()));
+                            cx.notify();
+                        }))
+                        .item(PopupMenuItem::separator())
+                        .item(mk("返回模板库", &w5, |t, cx, _| {
+                            t.router.set_page(Page::Start);
+                            cx.notify();
+                        }))
+                    })
                     .child(div().text_sm().font_medium().child(name))
                     .child(
                         div()
