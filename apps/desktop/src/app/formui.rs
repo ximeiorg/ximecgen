@@ -99,7 +99,7 @@ impl Workspace {
         }
     }
 
-    /// 表单头部：仅显示当前版本支持项开关。
+    /// 表单头部：仅显示当前版本支持项开关（紧凑过滤条）。
     pub(super) fn form_header(&mut self, colors: &ThemeColor, cx: &mut Context<Self>) -> Div {
         let weak = cx.entity().downgrade();
         let target = if self.target == "latest" {
@@ -107,19 +107,25 @@ impl Workspace {
         } else {
             self.target.clone()
         };
+        let checked = self.version_filter;
         div()
             .flex()
             .flex_row()
             .items_center()
+            .justify_between()
             .gap(rems(0.375))
-            .py(rems(0.25))
+            .px(rems(0.75))
+            .py(px(6.))
+            .border_b_1()
+            .border_color(colors.border)
             .child(
                 div()
                     .id("form-verfilter")
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(rems(0.375))
                     .cursor_pointer()
-                    .text_xs()
-                    .text_color(colors.muted_foreground)
-                    .hover(|s| s.text_color(colors.foreground))
                     .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                         if let Some(this) = weak.upgrade() {
                             this.update(cx, |t, cx| {
@@ -128,18 +134,65 @@ impl Workspace {
                             });
                         }
                     })
-                    .child(if self.version_filter { "☑" } else { "☐" }),
+                    .child(
+                        div()
+                            .size(px(14.))
+                            .rounded_sm()
+                            .border_1()
+                            .border_color(if checked {
+                                colors.primary
+                            } else {
+                                colors.input
+                            })
+                            .bg(if checked {
+                                colors.primary
+                            } else {
+                                colors.background
+                            })
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .when(checked, |d| {
+                                d.child(lucide(Lucide::Check, 11., colors.primary_foreground))
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .child("仅显示当前版本支持项"),
+                    ),
             )
             .child(
                 div()
+                    .rounded_md()
+                    .bg(colors.muted)
+                    .px(rems(0.375))
+                    .py(px(1.))
                     .text_xs()
                     .text_color(colors.muted_foreground)
-                    .child(format!("仅当前版本（{target}）支持项")),
+                    .child(format!("Xime {target}")),
             )
     }
 
+    /// 分区标题（属性面板分组）。
+    fn section_title(section: &str) -> &'static str {
+        match section {
+            "metadata" => "元数据",
+            "style" => "样式",
+            "advanced" => "高级",
+            "color_scheme" => "颜色",
+            "keyboard_colors" => "键盘颜色",
+            "keyboard_key" => "按键样式",
+            "keyboard_background" => "键盘背景",
+            "keyboard_shadow" => "阴影",
+            "keyboard_fonts" => "字体",
+            _ => "设置",
+        }
+    }
+
     /// 分区表单：descriptor 过滤（section ∈ titles；{id} 占位换 scheme）
-    /// + 徽标/过滤 + 单字段行。
+    /// + 分组标题 + 单字段行。
     pub(super) fn render_form_sections(
         &mut self,
         colors: &ThemeColor,
@@ -152,37 +205,62 @@ impl Workspace {
         let catalog = Catalog::builtin();
         let unsupported = form::unsupported_paths(&catalog, &self.target);
         let descriptors = self.descriptors.clone();
-        let mut out = div().flex().flex_col().gap(rems(0.125)).p(rems(0.75));
+        let mut out = div().flex().flex_col();
         out = out.child(self.form_header(colors, cx));
-        for d in descriptors.iter() {
-            if !titles.contains(&d.section.as_str()) {
-                continue;
+        for title in titles {
+            let mut rows = div().flex().flex_col();
+            let mut any = false;
+            for d in descriptors.iter() {
+                if d.section != *title {
+                    continue;
+                }
+                let has_id = d.path.contains("{id}");
+                // 其余占位（{section}/{key}/{name}）由布局/动作分区自绘，不按字面渲染
+                if d.path.contains('{') && !has_id {
+                    continue;
+                }
+                // 配色方案背景字段由 render_bg_block 按 type 条件渲染，避免平铺重复
+                if titles.contains(&"color_scheme") && d.path.contains("background") {
+                    continue;
+                }
+                let path = match (has_id, scheme) {
+                    (true, Some(id)) => d.path.replace("{id}", id),
+                    (true, None) => continue, // 占位字段无方案 → 跳
+                    _ => d.path.clone(),
+                };
+                let unsup = unsupported.iter().any(|p| pattern_matches(p, &path))
+                    || form::feature_badge(&catalog, &path, &self.target).is_some();
+                if self.version_filter && unsup {
+                    continue;
+                }
+                rows = rows.child(self.form_row(d, &path, colors, root, window, cx));
+                any = true;
             }
-            let has_id = d.path.contains("{id}");
-            // 其余占位（{section}/{key}/{name}）由布局/动作分区自绘，不按字面渲染
-            if d.path.contains('{') && !has_id {
-                continue;
+            if any {
+                out = out.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .border_b_1()
+                        .border_color(colors.border)
+                        .child(
+                            div()
+                                .px(rems(0.75))
+                                .pt(rems(0.625))
+                                .pb(px(2.))
+                                .text_xs()
+                                .font_semibold()
+                                .text_color(colors.foreground.opacity(0.78))
+                                .child(Self::section_title(title)),
+                        )
+                        .child(div().px(rems(0.75)).pb(rems(0.375)).child(rows)),
+                );
             }
-            // 配色方案背景字段由 render_bg_block 按 type 条件渲染，避免平铺重复
-            if titles.contains(&"color_scheme") && d.path.contains("background") {
-                continue;
-            }
-            let path = match (has_id, scheme) {
-                (true, Some(id)) => d.path.replace("{id}", id),
-                (true, None) => continue, // 占位字段无方案 → 跳
-                _ => d.path.clone(),
-            };
-            let unsup = unsupported.iter().any(|p| pattern_matches(p, &path))
-                || form::feature_badge(&catalog, &path, &self.target).is_some();
-            if self.version_filter && unsup {
-                continue;
-            }
-            out = out.child(self.form_row(d, &path, colors, root, window, cx));
         }
         out
     }
 
-    /// 单字段行：label + 描述 + 版本徽标 + 按类型控件。
+    /// 单字段行（Figma 属性面板风格：左侧标签/说明，右侧紧凑控件）。
     pub(super) fn form_row(
         &mut self,
         d: &FieldDescriptor,
@@ -207,100 +285,108 @@ impl Workspace {
                 let swatch = parse_color_hex(&cur_text)
                     .map(|c| {
                         div()
-                            .w(px(14.))
-                            .h(px(14.))
-                            .rounded_sm()
+                            .w(px(18.))
+                            .h(px(18.))
+                            .flex_shrink_0()
+                            .rounded_md()
+                            .border_1()
+                            .border_color(colors.border)
                             .bg(gpui_kit::rgb(c))
                     })
-                    .unwrap_or_else(|| div());
+                    .unwrap_or_else(|| div().w(px(18.)).h(px(18.)));
                 div()
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(rems(0.375))
-                    .child(div().flex_1().child(Input::new(&e).cleanable(true)))
+                    .gap(px(4.))
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .child(Input::new(&e).small().cleanable(true)),
+                    )
                     .child(swatch)
             }
             FieldType::Boolean => {
                 let cur_b = cur.and_then(Value::as_bool);
-                let bool_choice = |label: &'static str,
-                                   val: bool,
-                                   active: bool,
-                                   weak: &gpui_kit::WeakEntity<Workspace>,
-                                   path: &str,
-                                   colors: &ThemeColor| {
-                    let weak = weak.clone();
+                let mut row = div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(2.))
+                    .p(px(2.))
+                    .w_full()
+                    .rounded_md()
+                    .bg(colors.muted);
+                for (label, val, active) in [
+                    ("真", true, cur_b == Some(true)),
+                    ("假", false, cur_b == Some(false)),
+                ] {
+                    let weak = cx.entity().downgrade();
                     let p = path.to_string();
-                    div()
+                    let mut cell = div()
                         .id(gpui_kit::ElementId::from(format!("fb-{path}-{val}")))
                         .cursor_pointer()
+                        .flex_1()
+                        .h(px(22.))
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .rounded_sm()
                         .text_xs()
-                        .px(rems(0.5))
-                        .py(rems(0.125))
-                        .rounded_md()
-                        .bg(if active {
-                            colors.sidebar_accent.opacity(0.7)
-                        } else {
-                            colors.sidebar.opacity(0.4)
-                        })
+                        .font_medium()
                         .text_color(if active {
                             colors.foreground
                         } else {
                             colors.muted_foreground
                         })
+                        .hover(|s| s.text_color(colors.foreground))
                         .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                             if let Some(this) = weak.upgrade() {
                                 this.update(cx, |t, cx| {
                                     // 点已激活项 = 清除（回退默认）
                                     let text = if active {
                                         ""
+                                    } else if val {
+                                        "true"
                                     } else {
-                                        if val {
-                                            "true"
-                                        } else {
-                                            "false"
-                                        }
+                                        "false"
                                     };
                                     t.commit_form_field(&p, text.to_string(), cx);
                                 });
                             }
                         })
-                        .child(label)
-                };
-                div()
-                    .flex()
-                    .flex_row()
-                    .gap(rems(0.25))
-                    .child(bool_choice(
-                        "真",
-                        true,
-                        cur_b == Some(true),
-                        &cx.entity().downgrade(),
-                        path,
-                        colors,
-                    ))
-                    .child(bool_choice(
-                        "假",
-                        false,
-                        cur_b == Some(false),
-                        &cx.entity().downgrade(),
-                        path,
-                        colors,
-                    ))
+                        .child(label);
+                    if active {
+                        cell = cell
+                            .bg(active_pill_bg(colors))
+                            .border_1()
+                            .border_color(colors.border)
+                            .shadow_xs();
+                    } else {
+                        cell = cell
+                            .bg(colors.muted.opacity(0.))
+                            .border_1()
+                            .border_color(colors.muted.opacity(0.));
+                    }
+                    row = row.child(cell);
+                }
+                row
             }
             FieldType::Select => {
                 let opts: Vec<String> = d.options.clone().unwrap_or_default();
                 if opts.is_empty() {
                     let e = self.form_input(path, window, cx);
                     self.sync_input(&e, &cur_text, window, cx);
-                    div().child(Input::new(&e).cleanable(true))
+                    div().child(Input::new(&e).small().cleanable(true))
                 } else {
                     let weak = cx.entity().downgrade();
                     div()
                         .flex()
                         .flex_row()
                         .flex_wrap()
-                        .gap(rems(0.25))
+                        .justify_end()
+                        .gap(px(3.))
                         .children(opts.iter().map(|o| {
                             let weak = weak.clone();
                             let p = path.to_string();
@@ -314,20 +400,30 @@ impl Workspace {
                             div()
                                 .id(gpui_kit::ElementId::from(format!("fs-{path}-{o}")))
                                 .cursor_pointer()
-                                .text_xs()
-                                .px(rems(0.5))
-                                .py(rems(0.125))
+                                .h(px(24.))
+                                .px(rems(0.375))
+                                .flex()
+                                .items_center()
                                 .rounded_md()
-                                .bg(if active {
-                                    colors.sidebar_accent.opacity(0.7)
+                                .text_xs()
+                                .font_medium()
+                                .border_1()
+                                .border_color(if active {
+                                    colors.primary.opacity(0.5)
                                 } else {
-                                    colors.sidebar.opacity(0.4)
+                                    colors.border
+                                })
+                                .bg(if active {
+                                    colors.accent
+                                } else {
+                                    colors.background
                                 })
                                 .text_color(if active {
-                                    colors.foreground
+                                    colors.accent_foreground
                                 } else {
                                     colors.muted_foreground
                                 })
+                                .hover(|s| s.border_color(colors.primary.opacity(0.5)))
                                 .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                                     if let Some(this) = weak.upgrade() {
                                         this.update(cx, |t, cx| {
@@ -344,42 +440,68 @@ impl Workspace {
             FieldType::Number | FieldType::StringList | FieldType::Text => {
                 let e = self.form_input(path, window, cx);
                 self.sync_input(&e, &cur_text, window, cx);
-                div().child(Input::new(&e).cleanable(true))
+                div().child(Input::new(&e).small().cleanable(true))
             }
         };
 
         div()
             .flex()
-            .flex_col()
-            .gap(rems(0.125))
-            .py(rems(0.25))
+            .flex_row()
+            .items_start()
+            .gap(rems(0.5))
+            .py(px(5.))
             .px(rems(0.25))
             .rounded_md()
             .when(highlight, |s| {
-                s.bg(colors.sidebar_accent.opacity(0.35))
+                s.bg(colors.accent.opacity(0.6))
                     .border_1()
                     .border_color(colors.primary.opacity(0.6))
             })
             .child(
                 div()
+                    .flex_1()
+                    .min_w_0()
                     .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(rems(0.375))
-                    .child(div().text_xs().child(d.label.clone()))
-                    .when_some(badge, |d, b| {
-                        d.child(div().text_xs().text_color(colors.primary).child(b))
+                    .flex_col()
+                    .gap(px(1.))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(rems(0.25))
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .font_medium()
+                                    .text_color(colors.foreground)
+                                    .child(d.label.clone()),
+                            )
+                            .when_some(badge, |d, b| {
+                                d.child(
+                                    div()
+                                        .rounded_md()
+                                        .bg(colors.accent)
+                                        .px(px(4.))
+                                        .text_xs()
+                                        .text_color(colors.accent_foreground)
+                                        .child(b),
+                                )
+                            }),
+                    )
+                    .when(!description.is_empty(), |d| {
+                        d.child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.muted_foreground)
+                                .overflow_hidden()
+                                .whitespace_nowrap()
+                                .text_ellipsis()
+                                .child(description),
+                        )
                     }),
             )
-            .when(!d.description.is_empty(), |d| {
-                d.child(
-                    div()
-                        .text_xs()
-                        .text_color(colors.muted_foreground)
-                        .child(description),
-                )
-            })
-            .child(widget)
+            .child(div().w(px(172.)).flex_shrink_0().child(widget))
     }
 
     /// 输入框显示同步（非聚焦时跟随配置；聚焦中不打断输入）。

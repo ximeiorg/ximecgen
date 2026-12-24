@@ -295,6 +295,7 @@ impl Workspace {
                     .flex_col()
                     .gap(rems(0.5))
                     .rounded_xl()
+                    .shadow_lg()
                     .bg(colors.background)
                     .border_1()
                     .border_color(colors.border)

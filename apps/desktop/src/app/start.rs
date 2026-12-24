@@ -14,6 +14,7 @@ impl Workspace {
             let weak = weak.clone();
             Button::new("start-open")
                 .label("打开工程…")
+                .primary()
                 .small()
                 .on_click(move |_, _, cx| {
                     if let Some(this) = weak.upgrade() {
@@ -23,66 +24,138 @@ impl Workspace {
         };
         let recents = self.render_recents(colors, cx);
         let recents_empty = self.recents.is_empty();
+        let white = gpui_kit::white();
         div()
             .size_full()
             .flex()
             .flex_col()
             .overflow_y_scrollbar()
+            .bg(colors.background)
             .child(
-                div()
-                    .flex()
-                    .flex_col()
-                    .items_start()
-                    .gap(rems(0.25))
-                    .px(rems(2.))
-                    .pt(rems(2.))
-                    .pb(rems(1.))
-                    .child(
-                        div()
-                            .text_lg()
-                            .font_semibold()
-                            .child("Xime Config Generator"),
-                    )
-                    .child(
-                        div()
-                            .text_sm()
-                            .text_color(colors.muted_foreground)
-                            .child("选择一个模板开始，或继续最近的工程"),
-                    )
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(rems(0.5))
-                            .pt(rems(0.5))
-                            .child(open_btn)
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .text_color(colors.muted_foreground)
-                                    .child("目标版本"),
-                            )
-                            .child(
-                                Select::new(&self.version_select)
-                                    .id("start-target-version")
-                                    .w(px(140.)),
-                            ),
-                    ),
+                div().px(rems(2.5)).pt(rems(2.)).pb(rems(1.)).child(
+                    div()
+                        .relative()
+                        .overflow_hidden()
+                        .rounded_xl()
+                        .shadow_lg()
+                        .p(rems(1.75))
+                        .shadow_sm()
+                        .bg(gpui_kit::linear_gradient(
+                            135.,
+                            gpui_kit::linear_color_stop(gpui_kit::rgb(0x7828C8), 0.),
+                            gpui_kit::linear_color_stop(gpui_kit::rgb(0x006FEE), 1.),
+                        ))
+                        .child(
+                            div()
+                                .absolute()
+                                .right(px(-70.))
+                                .top(px(-110.))
+                                .size(px(300.))
+                                .rounded_full()
+                                .bg(white.opacity(0.10)),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .right(px(110.))
+                                .bottom(px(-150.))
+                                .size(px(260.))
+                                .rounded_full()
+                                .bg(white.opacity(0.08)),
+                        )
+                        .child(
+                            div()
+                                .relative()
+                                .flex()
+                                .flex_row()
+                                .items_end()
+                                .justify_between()
+                                .gap(rems(1.5))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_col()
+                                        .gap(rems(0.375))
+                                        .child(
+                                            div()
+                                                .self_start()
+                                                .rounded_full()
+                                                .bg(white.opacity(0.18))
+                                                .px(rems(0.625))
+                                                .py(rems(0.1875))
+                                                .text_xs()
+                                                .text_color(white)
+                                                .child("Xime 配置工作台"),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_2xl()
+                                                .font_semibold()
+                                                .text_color(white)
+                                                .child("Xime Config Generator"),
+                                        )
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .text_color(white.opacity(0.85))
+                                                .child("可视化定制 Xime 输入法键盘、主题与手势"),
+                                        ),
+                                )
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_row()
+                                        .items_center()
+                                        .gap(rems(0.5))
+                                        .child(open_btn)
+                                        .child(
+                                            div()
+                                                .flex()
+                                                .flex_row()
+                                                .items_center()
+                                                .gap(rems(0.375))
+                                                .rounded_lg()
+                                                .bg(white.opacity(0.16))
+                                                .border_1()
+                                                .border_color(white.opacity(0.25))
+                                                .px(rems(0.75))
+                                                .py(rems(0.25))
+                                                .child(
+                                                    div()
+                                                        .text_xs()
+                                                        .text_color(white.opacity(0.85))
+                                                        .child("目标版本"),
+                                                )
+                                                .child(
+                                                    Select::new(&self.version_select)
+                                                        .id("start-target-version")
+                                                        .w(px(140.)),
+                                                ),
+                                        ),
+                                ),
+                        ),
+                ),
             )
             .when(!recents_empty, |s| {
                 s.child(
-                    div()
-                        .px(rems(2.))
-                        .pt(rems(1.))
-                        .child(
-                            div()
-                                .pb(rems(0.5))
-                                .text_xs()
-                                .text_color(colors.muted_foreground)
-                                .child("最近工程"),
-                        )
-                        .child(recents),
+                    div().px(rems(2.5)).pt(rems(0.5)).child(
+                        div()
+                            .rounded_xl()
+                            .shadow_lg()
+                            .border_1()
+                            .border_color(colors.border)
+                            .bg(colors.background)
+                            .shadow_xs()
+                            .p(rems(1.))
+                            .child(
+                                div()
+                                    .pb(rems(0.5))
+                                    .text_sm()
+                                    .font_medium()
+                                    .child("最近工程"),
+                            )
+                            .child(recents),
+                    ),
                 )
             })
             .child(self.render_template_library(colors, cx))
@@ -144,17 +217,13 @@ impl Workspace {
                 .id(gpui_kit::ElementId::from(format!("tpl-chip-{}", label)))
                 .cursor_pointer()
                 .rounded_full()
-                .border_1()
-                .border_color(if active {
-                    colors.primary
-                } else {
-                    colors.border
-                })
                 .px(rems(0.75))
-                .py(rems(0.125))
+                .py(rems(0.25))
                 .text_xs()
+                .font_medium()
+                .bg(if active { colors.primary } else { colors.muted })
                 .text_color(if active {
-                    colors.primary
+                    colors.primary_foreground
                 } else {
                     colors.muted_foreground
                 })
@@ -197,17 +266,13 @@ impl Workspace {
                     .id("tpl-chip-compat")
                     .cursor_pointer()
                     .rounded_full()
-                    .border_1()
-                    .border_color(if active {
-                        colors.primary
-                    } else {
-                        colors.border
-                    })
                     .px(rems(0.75))
-                    .py(rems(0.125))
+                    .py(rems(0.25))
                     .text_xs()
+                    .font_medium()
+                    .bg(if active { colors.primary } else { colors.muted })
                     .text_color(if active {
-                        colors.primary
+                        colors.primary_foreground
                     } else {
                         colors.muted_foreground
                     })
@@ -224,14 +289,21 @@ impl Workspace {
         }
 
         let header = div()
-            .pb(rems(0.5))
-            .text_xs()
-            .text_color(colors.muted_foreground)
-            .child(format!(
-                "模板库 · {}/{} 个模板",
-                visible.len(),
-                self.templates.len()
-            ));
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(rems(0.5))
+            .child(div().text_lg().font_semibold().child("模板库"))
+            .child(
+                div()
+                    .rounded_full()
+                    .bg(colors.muted)
+                    .px(rems(0.5))
+                    .py(rems(0.125))
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child(format!("{} / {}", visible.len(), self.templates.len())),
+            );
         let grid: Div = if visible.is_empty() {
             div()
                 .pt(rems(1.))
@@ -255,12 +327,15 @@ impl Workspace {
                         .w(px(252.))
                         .flex()
                         .flex_col()
-                        .rounded_lg()
+                        .rounded_xl()
+                        .shadow_lg()
                         .border_1()
                         .border_color(colors.border)
+                        .bg(colors.background)
+                        .shadow_xs()
                         .overflow_hidden()
                         .cursor_pointer()
-                        .hover(|s| s.bg(colors.sidebar_accent.opacity(0.2)))
+                        .hover(|s| s.shadow_md().border_color(colors.primary.opacity(0.45)))
                         .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                             let id = card_id.clone();
                             if let Some(this) = weak.upgrade() {
@@ -276,10 +351,11 @@ impl Workspace {
                                 .top(rems(0.5))
                                 .right(rems(0.5))
                                 .cursor_pointer()
-                                .rounded_md()
-                                .bg(colors.sidebar.opacity(0.85))
+                                .rounded_full()
+                                .bg(colors.background.opacity(0.9))
                                 .border_1()
                                 .border_color(colors.border)
+                                .shadow_xs()
                                 .px(rems(0.5))
                                 .py(rems(0.125))
                                 .text_xs()
@@ -298,9 +374,39 @@ impl Workspace {
                             div()
                                 .flex()
                                 .flex_col()
-                                .gap(rems(0.125))
-                                .p(rems(0.75))
-                                .child(div().text_sm().font_medium().child(t.title.clone()))
+                                .gap(rems(0.25))
+                                .p(rems(0.875))
+                                .child(
+                                    div()
+                                        .flex()
+                                        .flex_row()
+                                        .items_center()
+                                        .justify_between()
+                                        .gap(rems(0.5))
+                                        .child(
+                                            div()
+                                                .text_sm()
+                                                .font_semibold()
+                                                .overflow_hidden()
+                                                .text_ellipsis()
+                                                .child(t.title.clone()),
+                                        )
+                                        .when(t.min_app_version.is_some(), |d| {
+                                            d.child(
+                                                div()
+                                                    .rounded_full()
+                                                    .bg(colors.accent)
+                                                    .px(rems(0.5))
+                                                    .py(rems(0.125))
+                                                    .text_xs()
+                                                    .text_color(colors.accent_foreground)
+                                                    .child(format!(
+                                                        "≥{}",
+                                                        t.min_app_version.as_deref().unwrap_or("")
+                                                    )),
+                                            )
+                                        }),
+                                )
                                 .child(
                                     div()
                                         .text_xs()
@@ -309,30 +415,33 @@ impl Workspace {
                                 )
                                 .child(div().text_xs().text_color(colors.muted_foreground).child(
                                     format!(
-                                            "资源 {}{}",
-                                            t.assets,
-                                            t.min_app_version
-                                                .as_ref()
-                                                .map(|v| format!(" · ≥{v}"))
-                                                .unwrap_or_default()
-                                        ),
+                                        "资源 {}{}",
+                                        t.assets,
+                                        if t.tags.is_empty() {
+                                            String::new()
+                                        } else {
+                                            format!(" · {}", t.tags.join(" / "))
+                                        }
+                                    ),
                                 )),
                         )
                 }))
         };
         div()
-            .px(rems(2.))
-            .pt(rems(1.))
-            .pb(rems(2.))
+            .px(rems(2.5))
+            .pt(rems(1.5))
+            .pb(rems(2.5))
             .child(header)
             .child(
                 div()
                     .flex()
                     .flex_row()
+                    .flex_wrap()
                     .gap(rems(0.75))
                     .items_center()
-                    .pb(rems(0.75))
-                    .child(Input::new(&self.tpl_search).cleanable(true).w(px(240.)))
+                    .pt(rems(0.75))
+                    .pb(rems(1.))
+                    .child(Input::new(&self.tpl_search).cleanable(true).w(px(260.)))
                     .child(chiprow),
             )
             .child(grid)
@@ -371,6 +480,7 @@ impl Workspace {
             let id: SharedString = t.id.clone();
             Button::new("tpl-detail-apply")
                 .label("套用模板")
+                .primary()
                 .small()
                 .on_click(move |_, _, cx| {
                     if let Some(this) = weak.upgrade() {
@@ -436,6 +546,7 @@ impl Workspace {
                 div()
                     .w(px(560.))
                     .rounded_xl()
+                    .shadow_lg()
                     .bg(colors.background)
                     .border_1()
                     .border_color(colors.border)
@@ -539,12 +650,12 @@ impl Workspace {
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(rems(0.5))
+                    .gap(rems(0.75))
                     .px(rems(0.75))
-                    .py(rems(0.375))
-                    .rounded_md()
+                    .py(rems(0.5))
+                    .rounded_lg()
                     .cursor_pointer()
-                    .hover(|s| s.bg(colors.sidebar_accent.opacity(0.3)))
+                    .hover(|s| s.bg(colors.sidebar_accent.opacity(0.55)))
                     .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                         let dir = dir_open.clone();
                         if let Some(this) = weak_row.upgrade() {

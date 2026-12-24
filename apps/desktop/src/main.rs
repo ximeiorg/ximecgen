@@ -14,20 +14,22 @@ mod state;
 use app::Workspace;
 
 fn main() {
-    gpui_kit::application().run(|cx| {
-        gpui_kit::init(cx);
-        gpui_kit::open_window(
-            // TitleBar 窗口选项：透明系统 titlebar + 交通灯定位 + 应用接管拖拽
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(Bounds {
-                    origin: point(px(120.0), px(80.0)),
-                    size: size(px(1440.0), px(900.0)),
-                })),
-                ..gpui_kit::component::TitleBar::window_options()
-            },
-            cx,
-            |window, cx| cx.new(|cx| Workspace::new(window, cx)),
-        )
-        .detach_and_log_err(cx);
-    });
+    gpui_kit::application()
+        .with_assets(gpui_kit::assets::AllAssets)
+        .run(|cx| {
+            gpui_kit::init(cx);
+            gpui_kit::open_window(
+                // TitleBar 窗口选项：透明系统 titlebar + 交通灯定位 + 应用接管拖拽
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(Bounds {
+                        origin: point(px(120.0), px(80.0)),
+                        size: size(px(1440.0), px(900.0)),
+                    })),
+                    ..gpui_kit::component::TitleBar::window_options()
+                },
+                cx,
+                |window, cx| cx.new(|cx| Workspace::new(window, cx)),
+            )
+            .detach_and_log_err(cx);
+        });
 }

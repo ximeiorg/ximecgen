@@ -22,6 +22,8 @@ pub struct PreviewImage {
     src: Option<(u32, u32, u32, u32)>,
     /// paint 时回写元素窗口原点（宿主导屏鼠标 → 纹理坐标用）。
     origin_out: Option<Arc<Mutex<Option<Point<Pixels>>>>>,
+    /// 绘制圆角（纹理四角遮罩；画板风格）。
+    corners: Corners<Pixels>,
 }
 
 impl PreviewImage {
@@ -38,6 +40,7 @@ impl PreviewImage {
             height,
             src: None,
             origin_out: None,
+            corners: Corners::all(px(0.)),
         }
     }
 
@@ -50,6 +53,12 @@ impl PreviewImage {
     /// paint 时把元素窗口原点写入共享单元（交互坐标换算）。
     pub fn origin_out(mut self, cell: Arc<Mutex<Option<Point<Pixels>>>>) -> Self {
         self.origin_out = Some(cell);
+        self
+    }
+
+    /// 四角圆角（px）。
+    pub fn rounded(mut self, radius: Pixels) -> Self {
+        self.corners = Corners::all(radius);
         self
     }
 
@@ -135,7 +144,7 @@ impl Element for PreviewImage {
             .paint_image(
                 bounds,
                 image_bounds,
-                Corners::all(px(0.)),
+                self.corners,
                 self.data.clone(),
                 0,
                 false,

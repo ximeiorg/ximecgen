@@ -19,18 +19,20 @@
 
 use std::path::PathBuf;
 
+use gpui_kit::assets::IconName as Lucide;
 use gpui_kit::base::{h_resizable, resizable_panel, IndexPath, StyledExt};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState};
 use gpui_kit::component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
+use gpui_kit::component::switch::Switch;
 use gpui_kit::component::tab::{Tab, TabBar};
 use gpui_kit::component::theme::{Theme, ThemeColor, ThemeMode};
-use gpui_kit::component::{Icon, IconName, Sizable, TitleBar};
+use gpui_kit::component::{Icon, Sizable, TitleBar};
 use gpui_kit::{
     container_query, div, prelude::FluentBuilder, px, rems, Action, App, AppContext, Context, Div,
-    Entity, Focusable, InteractiveElement, IntoElement, MouseButton, ParentElement,
+    Entity, Focusable, Hsla, InteractiveElement, IntoElement, MouseButton, ParentElement,
     PathPromptOptions, Render, SharedString, Styled, Window,
 };
 mod assets;
@@ -92,6 +94,34 @@ fn parse_color_hex(s: &str) -> Option<u32> {
     }
     let n = u32::from_str_radix(hex, 16).ok()?;
     Some(if hex.len() == 8 { n & 0xFF_FF_FF } else { n })
+}
+
+/// 主题是否深色（基于背景亮度；用于画布/面板派生色）。
+pub(super) fn is_dark(colors: &ThemeColor) -> bool {
+    colors.background.l < 0.5
+}
+
+/// 设计画布底色（中性灰；Figma 风格画布）。
+pub(super) fn canvas_bg(colors: &ThemeColor) -> Hsla {
+    if is_dark(colors) {
+        gpui_kit::rgb(0x17_17_1A).into()
+    } else {
+        gpui_kit::rgb(0xEE_EF_F1).into()
+    }
+}
+
+/// 控件激活底色（分段控件选中项：浅色白 / 深色抬升灰）。
+pub(super) fn active_pill_bg(colors: &ThemeColor) -> Hsla {
+    if is_dark(colors) {
+        gpui_kit::rgb(0x2E_2E_35).into()
+    } else {
+        gpui_kit::rgb(0xFF_FF_FF).into()
+    }
+}
+
+/// 图标快捷构造（Lucide；颜色/尺寸）。
+pub(super) fn lucide(name: Lucide, size: f32, color: Hsla) -> Icon {
+    Icon::new(name).with_size(px(size)).text_color(color)
 }
 
 /// 撤销栈上限（custom 文本快照）。编辑器改动接入后用（模板套用改走建工程）。
@@ -388,15 +418,6 @@ fn version_at_least(target: &str, min: &str) -> bool {
     parse(target) >= parse(min)
 }
 
-/// 资源类型短标签（资源页签行首）。
-fn kind_label(kind: xime_layouts::AssetKind) -> &'static str {
-    match kind {
-        xime_layouts::AssetKind::Sound => "音",
-        xime_layouts::AssetKind::Font => "字",
-        xime_layouts::AssetKind::Theme => "题",
-    }
-}
-
 /// 路径显示：`$HOME/…` → `~/…`（最近列表行短）。
 fn shorten_home(path: &str) -> String {
     if let Some(home) = std::env::var_os("HOME") {
@@ -442,6 +463,10 @@ pub struct Workspace {
     stage_section: String,
     /// 舞台 YAML 视图
     stage_yaml: bool,
+    /// 舞台布局下拉（section + YAML）
+    stage_view_select: Entity<SelectState<Vec<String>>>,
+    /// 舞台布局下拉当前 items（变化时 set_items）
+    stage_view_items: Vec<String>,
     /// 舞台设备档
     stage_device: DeviceProfile,
     /// 舞台明暗
@@ -450,6 +475,18 @@ pub struct Workspace {
     stage_scheme: Option<String>,
     /// 方案选项（config color_schemes 键）
     scheme_options: Vec<String>,
+    /// 预览配色方案下拉
+    scheme_select: Entity<SelectState<Vec<String>>>,
+    /// 预览配色方案下拉当前 items
+    scheme_select_items: Vec<String>,
+    /// 主题页签配色方案下拉（编辑对象）
+    theme_scheme_select: Entity<SelectState<Vec<String>>>,
+    /// 主题页签配色方案下拉当前 items
+    theme_scheme_items: Vec<String>,
+    /// 布局页签键盘段下拉
+    layout_section_select: Entity<SelectState<Vec<String>>>,
+    /// 布局页签键盘段下拉当前 items
+    layout_section_items: Vec<String>,
     /// 舞台缩放
     stage_zoom: PreviewZoom,
     /// 玻璃态预览模拟 backdrop
@@ -618,6 +655,26 @@ impl Workspace {
         );
         let version_select =
             cx.new(|cx| SelectState::new(versions.clone(), Some(IndexPath::default()), window, cx));
+        let stage_view_select = cx.new(|cx| {
+            SelectState::new(
+                vec!["qwerty".to_string(), "YAML".to_string()],
+                Some(IndexPath::default()),
+                window,
+                cx,
+            )
+        });
+        let scheme_select = cx.new(|cx| {
+            SelectState::new(
+                vec!["默认".to_string()],
+                Some(IndexPath::default()),
+                window,
+                cx,
+            )
+        });
+        let theme_scheme_select =
+            cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
+        let layout_section_select =
+            cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
 
         // 启动屏模板搜索框
         let tpl_search = cx.new(|cx| InputState::new(window, cx).placeholder("搜索模板…"));
@@ -740,6 +797,48 @@ impl Workspace {
             }
         })
         .detach();
+        cx.subscribe(&stage_view_select, |this: &mut Self, _, ev, cx| {
+            if let SelectEvent::Confirm(Some(label)) = ev {
+                if label == "YAML" {
+                    this.stage_yaml = true;
+                } else {
+                    this.stage_yaml = false;
+                    if this.stage_section != *label {
+                        this.stage_section = label.clone();
+                        this.sync_preview(cx);
+                    }
+                }
+                cx.notify();
+            }
+        })
+        .detach();
+        cx.subscribe(&scheme_select, |this: &mut Self, _, ev, cx| {
+            if let SelectEvent::Confirm(Some(label)) = ev {
+                let idx = this
+                    .scheme_select_items
+                    .iter()
+                    .position(|s| s == label)
+                    .unwrap_or(0);
+                this.apply_tool_pick(ToolPick::Scheme(idx), cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&theme_scheme_select, |this: &mut Self, _, ev, cx| {
+            if let SelectEvent::Confirm(Some(label)) = ev {
+                this.scheme_edit = Some(label.clone());
+                cx.notify();
+            }
+        })
+        .detach();
+        cx.subscribe(&layout_section_select, |this: &mut Self, _, ev, cx| {
+            if let SelectEvent::Confirm(Some(label)) = ev {
+                this.layout_section = Some(label.clone());
+                this.layout_sel = None;
+                this.layout_key = None;
+                cx.notify();
+            }
+        })
+        .detach();
 
         let init_device = match init_settings.default_device.as_str() {
             "phone-landscape" => DeviceProfile::PhoneLandscape,
@@ -760,10 +859,18 @@ impl Workspace {
             sections: Vec::new(),
             stage_section: "qwerty".into(),
             stage_yaml: false,
+            stage_view_select,
+            stage_view_items: vec!["qwerty".into(), "YAML".into()],
             stage_device: init_device,
             stage_dark: DarkMode::FollowSystem,
             stage_scheme: None,
             scheme_options: Vec::new(),
+            scheme_select,
+            scheme_select_items: vec!["默认".into()],
+            theme_scheme_select,
+            theme_scheme_items: Vec::new(),
+            layout_section_select,
+            layout_section_items: Vec::new(),
             stage_zoom: PreviewZoom::Fit,
             stage_backdrop: PreviewBackdrop::None,
             output_visible: true,
@@ -1493,6 +1600,108 @@ impl Workspace {
             } else {
                 self.settings.ui_font.as_str().into()
             };
+            // 现代化视觉：圆角/轻阴影 + 中性灰底 + indigo 强调色
+            t.radius = gpui_kit::px(8.);
+            t.radius_lg = gpui_kit::px(16.);
+            t.shadow = true;
+            let c = |hex: u32| -> gpui_kit::Hsla { gpui_kit::rgb(hex).into() };
+            let dark = matches!(t.mode, ThemeMode::Dark);
+            let colors = &mut t.colors;
+            if dark {
+                // HeroUI 深色：近黑底 + 蓝色主强调 + 中性灰层次
+                colors.background = c(0x0B_0B0E);
+                colors.foreground = c(0xEC_EDEE);
+                colors.border = c(0x2A_2A2F);
+                colors.sidebar = c(0x131316);
+                colors.sidebar_border = c(0x27_272A);
+                colors.sidebar_foreground = c(0xEC_EDEE);
+                colors.sidebar_accent = c(0x1E_1E22);
+                colors.sidebar_accent_foreground = c(0x66_B2FF);
+                colors.sidebar_primary = c(0x00_6FEE);
+                colors.sidebar_primary_foreground = c(0xFF_FFFF);
+                colors.muted = c(0x1C_1C20);
+                colors.muted_foreground = c(0xA1_A1AA);
+                colors.accent = c(0x0C_2540);
+                colors.accent_foreground = c(0x66_B2FF);
+                colors.primary = c(0x00_6FEE);
+                colors.primary_foreground = c(0xFF_FFFF);
+                colors.primary_hover = c(0x33_8CFF);
+                colors.primary_active = c(0x00_5B_C4);
+                colors.ring = c(0x00_6FEE);
+                colors.input = c(0x3A_3A41);
+                colors.popover = c(0x18_181B);
+                colors.popover_foreground = c(0xEC_EDEE);
+                colors.selection = c(0x00_5B_C4);
+                colors.list_hover = c(0x1E_1E22);
+                colors.list_active = c(0x0C_2540);
+                colors.list_active_border = c(0x00_6FEE);
+                colors.tab_bar = c(0x12_1215);
+                colors.tab_bar_segmented = c(0x1C_1C20);
+                colors.tab_active = c(0x2A_2A30);
+                colors.tab_active_foreground = c(0xFF_FFFF);
+                colors.tab_foreground = c(0xA1_A1AA);
+                colors.title_bar = c(0x12_1215);
+                colors.title_bar_border = c(0x27_272A);
+                colors.button = c(0x27_272A);
+                colors.button_hover = c(0x3F_3F46);
+                colors.button_active = c(0x52_525B);
+                colors.button_foreground = c(0xEC_EDEE);
+                colors.button_primary = c(0x00_6FEE);
+                colors.button_primary_hover = c(0x33_8CFF);
+                colors.button_primary_active = c(0x00_5BC4);
+                colors.button_primary_foreground = c(0xFF_FFFF);
+                colors.button_secondary = c(0x78_28C8);
+                colors.button_secondary_hover = c(0x93_5DD8);
+                colors.button_secondary_active = c(0x60_20A0);
+                colors.button_secondary_foreground = c(0xFF_FFFF);
+            } else {
+                // HeroUI 浅色：干净白底 + #006FEE 主色 + 淡紫蓝强调
+                colors.background = c(0xFF_FF_FF);
+                colors.foreground = c(0x11_181C);
+                colors.border = c(0xE6_E6_EA);
+                colors.sidebar = c(0xFA_FA_FB);
+                colors.sidebar_border = c(0xE6_E6_EA);
+                colors.sidebar_foreground = c(0x11_181C);
+                colors.sidebar_accent = c(0xF1_F1F3);
+                colors.sidebar_accent_foreground = c(0x00_6FEE);
+                colors.sidebar_primary = c(0x00_6FEE);
+                colors.sidebar_primary_foreground = c(0xFF_FFFF);
+                colors.muted = c(0xF2_F2_F4);
+                colors.muted_foreground = c(0x6E_6E78);
+                colors.accent = c(0xE6_F1FE);
+                colors.accent_foreground = c(0x00_6FEE);
+                colors.primary = c(0x00_6FEE);
+                colors.primary_foreground = c(0xFF_FFFF);
+                colors.primary_hover = c(0x00_5B_C4);
+                colors.primary_active = c(0x00_44_93);
+                colors.ring = c(0x00_6FEE);
+                colors.input = c(0xDC_DC_E1);
+                colors.popover = c(0xFF_FFFF);
+                colors.popover_foreground = c(0x11_181C);
+                colors.selection = c(0x99_CAFF);
+                colors.list_hover = c(0xF4_F4F5);
+                colors.list_active = c(0xE6_F1FE);
+                colors.list_active_border = c(0x00_6FEE);
+                colors.tab_bar = c(0xF8_F8FA);
+                colors.tab_bar_segmented = c(0xF4_F4F5);
+                colors.tab_active = c(0xFF_FFFF);
+                colors.tab_active_foreground = c(0x11_181C);
+                colors.tab_foreground = c(0x71_717A);
+                colors.title_bar = c(0xFF_FFFF);
+                colors.title_bar_border = c(0xE4_E4E7);
+                colors.button = c(0xF4_F4F5);
+                colors.button_hover = c(0xE4_E4E7);
+                colors.button_active = c(0xD4_D4D8);
+                colors.button_foreground = c(0x11_181C);
+                colors.button_primary = c(0x00_6FEE);
+                colors.button_primary_hover = c(0x00_5BC4);
+                colors.button_primary_active = c(0x00_4493);
+                colors.button_primary_foreground = c(0xFF_FFFF);
+                colors.button_secondary = c(0x78_28C8);
+                colors.button_secondary_hover = c(0x60_20A0);
+                colors.button_secondary_active = c(0x4C_1D95);
+                colors.button_secondary_foreground = c(0xFF_FFFF);
+            }
         });
     }
 
@@ -1647,7 +1856,7 @@ impl Workspace {
             .child(self.render_left(colors, cx));
         let stage = resizable_panel()
             .size_range(px(420.)..px(4096.))
-            .child(self.render_stage(colors, cx));
+            .child(self.render_stage(colors, window, cx));
         let right = resizable_panel()
             .visible(!self.inspector_collapsed)
             .size(px(320.))
@@ -1666,22 +1875,22 @@ impl Workspace {
         })
     }
 
-    /// macOS titlebar：交通灯（原生）+ 折叠开关 + 文档标题；尾部版本 Select +
-    /// 检查器开关。工程动作在菜单栏（`menu.rs`），不放这里。
+    /// 顶栏（编辑器风格）：左折叠 + 品牌 + 工程名；中间命令搜索；右侧目标版本/详情/右栏开关。
     fn render_titlebar(
         &mut self,
         name: String,
         dirty: &'static str,
-        _colors: &ThemeColor,
+        colors: &ThemeColor,
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let weak = cx.entity().downgrade();
-        // 折叠开关（左/右）：ghost 图标按钮
-        let toggle = |id: &'static str, icon: IconName, left: bool| {
+        let toggle = |id: &'static str, icon: Lucide, left: bool, tip: &'static str| {
             let weak = weak.clone();
             Button::new(id)
                 .ghost()
-                .icon(Icon::new(icon))
+                .small()
+                .icon(lucide(icon, 16., colors.muted_foreground))
+                .tooltip(tip)
                 .on_click(move |_, _, cx| {
                     if let Some(this) = weak.upgrade() {
                         this.update(cx, |this, _| {
@@ -1694,61 +1903,173 @@ impl Workspace {
                     }
                 })
         };
+        let save_weak = cx.entity().downgrade();
+        let save_btn = Button::new("tb-save")
+            .ghost()
+            .small()
+            .icon(lucide(
+                Lucide::Save,
+                16.,
+                if self.project.dirty {
+                    colors.primary
+                } else {
+                    colors.muted_foreground
+                },
+            ))
+            .tooltip("保存工程（⌘S）")
+            .on_click(move |_, _, cx| {
+                if let Some(this) = save_weak.upgrade() {
+                    this.update(cx, |t, cx| t.save(cx));
+                }
+            });
+        let pal_weak = cx.entity().downgrade();
+        let palette_btn = div()
+            .id("tb-palette")
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(rems(0.375))
+            .w(px(300.))
+            .h(px(26.))
+            .px(rems(0.5))
+            .rounded_md()
+            .border_1()
+            .border_color(colors.border)
+            .bg(colors.muted.opacity(0.65))
+            .hover(|s| s.bg(colors.muted).border_color(colors.input))
+            .cursor_pointer()
+            .child(lucide(Lucide::Search, 13., colors.muted_foreground))
+            .child(
+                div()
+                    .flex_1()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child("搜索命令与设置…"),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child("⌘K"),
+            )
+            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                if let Some(this) = pal_weak.upgrade() {
+                    this.update(cx, |t, cx| t.open_palette(cx));
+                }
+            });
+        let info_weak = cx.entity().downgrade();
+        let caps = Catalog::builtin().capabilities(&self.target);
+        let mut tip = format!("目标版本 {}", caps.version);
+        if caps.beyond_catalog {
+            tip.push_str(" · 超出目录（按最新工作）");
+        } else if let Some(from) = &caps.approximated_from {
+            tip.push_str(&format!(" · 近似自 {from}"));
+        }
+        tip.push_str(&format!(
+            " · 支持特性 {} · 未覆盖路径 {} · 点击打开版本矩阵",
+            caps.supported_features.len(),
+            caps.unsupported_paths.len()
+        ));
+        let info_btn = Button::new("ver-info")
+            .ghost()
+            .small()
+            .icon(lucide(Lucide::Info, 16., colors.muted_foreground))
+            .tooltip(tip)
+            .on_click(move |_, _, cx| {
+                if let Some(this) = info_weak.upgrade() {
+                    this.update(cx, |t, cx| {
+                        t.open_overlay(Overlay::Matrix);
+                        t.matrix_sel = 0;
+                        cx.notify();
+                    });
+                }
+            });
 
         TitleBar::new()
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(rems(0.5))
-                    .child(toggle("collapse-left", IconName::PanelLeft, true))
+                    .gap(rems(0.375))
+                    .child(toggle(
+                        "collapse-left",
+                        Lucide::PanelLeft,
+                        true,
+                        "收起 / 展开左栏",
+                    ))
                     .child(
                         div()
+                            .size(px(24.))
+                            .rounded_md()
+                            .bg(gpui_kit::linear_gradient(
+                                135.,
+                                gpui_kit::linear_color_stop(gpui_kit::rgb(0x7828C8), 0.),
+                                gpui_kit::linear_color_stop(gpui_kit::rgb(0x006FEE), 1.),
+                            ))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .text_xs()
                             .font_semibold()
-                            .text_sm()
-                            .child(format!("{name}{dirty}")),
+                            .text_color(gpui_kit::white())
+                            .child("X"),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(rems(0.375))
+                            .child(
+                                div()
+                                    .font_semibold()
+                                    .text_sm()
+                                    .text_color(colors.foreground)
+                                    .child(name),
+                            )
+                            .when(!dirty.is_empty(), |d| {
+                                d.child(
+                                    div()
+                                        .size(px(6.))
+                                        .rounded_full()
+                                        .bg(gpui_kit::rgb(0xF5_A5_24)),
+                                )
+                            }),
+                    )
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .child("工作台"),
                     ),
             )
+            .child(palette_btn)
             .child(
                 div()
                     .flex()
                     .items_center()
-                    .gap(rems(0.5))
+                    .gap(rems(0.375))
+                    .child(save_btn)
+                    .child(
+                        div()
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .child("目标版本"),
+                    )
                     .child(
                         Select::new(&self.version_select)
                             .id("target-version")
-                            .w(px(130.)),
+                            .small()
+                            .w(px(124.)),
                     )
-                    .child({
-                        // 版本详情悬浮（tooltip）：目标/近似/超目录；点击打开版本矩阵
-                        let caps = Catalog::builtin().capabilities(&self.target);
-                        let mut tip = format!("目标版本 {}", caps.version);
-                        if caps.beyond_catalog {
-                            tip.push_str(" · 超出目录（按最新工作）");
-                        } else if let Some(from) = &caps.approximated_from {
-                            tip.push_str(&format!(" · 近似自 {from}"));
-                        }
-                        tip.push_str(&format!(
-                            " · 支持特性 {} · 未覆盖路径 {} · 点击打开版本矩阵",
-                            caps.supported_features.len(),
-                            caps.unsupported_paths.len()
-                        ));
-                        let w = weak.clone();
-                        Button::new("ver-info")
-                            .ghost()
-                            .label("ⓘ")
-                            .tooltip(tip)
-                            .on_click(move |_, _, cx| {
-                                if let Some(this) = w.upgrade() {
-                                    this.update(cx, |t, cx| {
-                                        t.open_overlay(Overlay::Matrix);
-                                        t.matrix_sel = 0;
-                                        cx.notify();
-                                    });
-                                }
-                            })
-                    })
-                    .child(toggle("collapse-right", IconName::PanelRight, false)),
+                    .child(info_btn)
+                    .child(div().w(px(1.)).h(px(18.)).bg(colors.border))
+                    .child(toggle(
+                        "collapse-right",
+                        Lucide::PanelRight,
+                        false,
+                        "收起 / 展开右栏",
+                    )),
             )
     }
 
@@ -1756,42 +2077,51 @@ impl Workspace {
         let save_state = if self.project.dir.is_none() {
             "无工程"
         } else if self.project.dirty {
-            "未保存 *"
+            "未保存"
         } else {
             "已保存"
         };
-        let validation = match &self.validation {
-            Some(v) if v.errors == 0 && v.warnings == 0 => "通过".to_string(),
-            Some(v) => format!("{} 错 / {} 警", v.errors, v.warnings),
-            None => "—".into(),
+        let (validation, val_color) = match &self.validation {
+            Some(v) if v.errors == 0 && v.warnings == 0 => {
+                ("通过".to_string(), gpui_kit::rgb(0x17C964).into())
+            }
+            Some(v) => (
+                format!("{} 错 / {} 警", v.errors, v.warnings),
+                gpui_kit::rgb(0xE0_4F_4F).into(),
+            ),
+            None => ("—".to_string(), colors.muted_foreground),
         };
         let target = if self.target == "latest" {
             "最新".to_string()
         } else {
             self.target.clone()
         };
-        // 校验计数可点 → 检查器「版本校验」页签
         let v_weak = cx.entity().downgrade();
         let validation_cell = div()
             .id("sb-validation")
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(rems(0.25))
             .cursor_pointer()
             .hover(|s| s.text_color(colors.foreground))
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 if let Some(this) = v_weak.upgrade() {
                     this.update(cx, |t, cx| {
                         t.inspector_tab = InspectorTab::Validate;
+                        t.inspector_collapsed = false;
                         cx.notify();
                     });
                 }
             })
+            .child(div().size(px(6.)).rounded_full().bg(val_color))
             .child(format!("校验 {validation}"));
         let preview_ms = match self.preview_ms {
             Some(ms) => format!("预览 {ms}ms"),
             None => "预览 —".to_string(),
         };
-        // 面板：当前舞台视图（点击 → 跳回键盘舞台）
         let panel_label = if self.stage_yaml {
-            "面板 YAML（舞台）".to_string()
+            "面板 YAML".to_string()
         } else {
             format!("面板 {stage}", stage = self.stage_section)
         };
@@ -1809,25 +2139,45 @@ impl Workspace {
                 }
             })
             .child(panel_label);
+        let sep = || div().w(px(1.)).h(px(12.)).bg(colors.border);
         div()
-            .h(rems(1.75))
+            .h(px(28.))
             .flex()
             .flex_row()
             .items_center()
             .px(rems(0.75))
-            .gap(rems(1.))
+            .gap(rems(0.5))
+            .bg(colors.sidebar)
             .border_t_1()
             .border_color(colors.border)
             .text_xs()
             .text_color(colors.muted_foreground)
-            .child(self.status.clone())
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(rems(0.375))
+                    .child(div().size(px(6.)).rounded_full().bg(colors.primary))
+                    .child(
+                        div()
+                            .text_color(colors.foreground)
+                            .child(self.status.clone()),
+                    ),
+            )
             .child(div().flex_1())
             .child(save_state.to_string())
+            .child(sep())
             .child(validation_cell)
+            .child(sep())
             .child(preview_ms)
+            .child(sep())
             .child(panel_cell)
+            .child(sep())
             .child(format!("设备 {0}", device_label(self.stage_device)))
+            .child(sep())
             .child(format!("目标 Xime {target}"))
+            .child(sep())
             .child(format!("{} 模板", self.templates.len()))
     }
 }

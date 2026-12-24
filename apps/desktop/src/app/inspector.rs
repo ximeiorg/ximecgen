@@ -10,34 +10,71 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Div {
         let weak = cx.entity().downgrade();
-        let idx = InspectorTab::ALL
-            .iter()
-            .position(|t| *t == self.inspector_tab)
-            .unwrap_or(0);
-        let tabs = TabBar::new("inspector-tabs")
-            .segmented()
-            .selected_index(idx)
-            .children(InspectorTab::ALL.iter().enumerate().map(|(i, tab)| {
-                let weak = weak.clone();
-                let label = tab.label().to_string();
-                Tab::new().label(label).on_click(move |_, _, cx| {
-                    if let Some(this) = weak.upgrade() {
-                        this.update(cx, |this, cx| {
-                            this.inspector_tab = InspectorTab::ALL[i];
-                            cx.notify();
-                        });
-                    }
-                })
-            }));
+        // 页签：单行下划线风格（设计工具属性面板）
+        let mut tabs = div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .h_full()
+            .gap(rems(0.25));
+        for (i, tab) in InspectorTab::ALL.iter().enumerate() {
+            let weak = weak.clone();
+            let label = tab.label().to_string();
+            let active = *tab == self.inspector_tab;
+            tabs = tabs.child(
+                div()
+                    .id(gpui_kit::ElementId::from(format!("insp-tab-{i}")))
+                    .relative()
+                    .h_full()
+                    .flex()
+                    .items_center()
+                    .px(rems(0.375))
+                    .cursor_pointer()
+                    .text_xs()
+                    .font_medium()
+                    .text_color(if active {
+                        colors.foreground
+                    } else {
+                        colors.muted_foreground
+                    })
+                    .border_b_2()
+                    .border_color(if active {
+                        colors.primary
+                    } else {
+                        colors.background.opacity(0.)
+                    })
+                    .hover(|s| s.text_color(colors.foreground))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        if let Some(this) = weak.upgrade() {
+                            this.update(cx, |this, cx| {
+                                this.inspector_tab = InspectorTab::ALL[i];
+                                cx.notify();
+                            });
+                        }
+                    })
+                    .child(label),
+            );
+        }
         div()
             .size_full()
             .flex()
             .flex_col()
-            .bg(colors.sidebar)
+            .bg(colors.background)
             .border_l_1()
-            .border_color(colors.sidebar_border)
-            .child(div().px(rems(0.75)).py(rems(0.5)).child(tabs))
+            .border_color(colors.border)
+            .child(
+                div()
+                    .h(px(36.))
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .px(rems(0.75))
+                    .border_b_1()
+                    .border_color(colors.border)
+                    .child(tabs),
+            )
             .child(match self.inspector_tab {
+                InspectorTab::Preview => self.render_preview_controls(colors, window, cx),
                 InspectorTab::General => self.render_inspector_general(colors, window, cx),
                 InspectorTab::Theme => self.render_inspector_theme(colors, window, cx),
                 InspectorTab::Appearance => self.render_inspector_appearance(colors, window, cx),
@@ -58,15 +95,27 @@ impl Workspace {
             div()
                 .flex()
                 .flex_row()
+                .items_center()
                 .justify_between()
-                .py(rems(0.25))
+                .gap(rems(0.5))
+                .py(px(4.))
                 .child(
                     div()
+                        .flex_shrink_0()
                         .text_xs()
                         .text_color(colors.muted_foreground)
                         .child(label),
                 )
-                .child(div().text_xs().child(value))
+                .child(
+                    div()
+                        .text_xs()
+                        .font_medium()
+                        .text_color(colors.foreground)
+                        .overflow_hidden()
+                        .whitespace_nowrap()
+                        .text_ellipsis()
+                        .child(value),
+                )
         };
         let dir = self
             .project
@@ -84,58 +133,76 @@ impl Workspace {
             Some(v) => format!("{} 错误 / {} 警告", v.errors, v.warnings),
             None => "（无配置）".into(),
         };
-        div()
-            .flex_1()
+        let info_card = div()
             .flex()
             .flex_col()
-            .p(rems(0.75))
-            .child(row("工程".into(), self.project.name()))
-            .child(row("目录".into(), dir))
-            .child(row("目标版本".into(), target))
-            .child(row(
-                "模板来源".into(),
-                self.project
-                    .meta
-                    .template
-                    .clone()
-                    .unwrap_or_else(|| "—".into()),
-            ))
-            .child(row(
-                "保存状态".into(),
-                if self.project.dir.is_none() {
-                    "未命名".into()
-                } else if self.project.dirty {
-                    "未保存".into()
-                } else {
-                    "已保存".into()
-                },
-            ))
-            .child(row("校验".into(), validation))
-            .child(match &self.stage_selected {
-                Some((id, ptr)) => row(
-                    "已选键".into(),
-                    format!(
-                        "{id}{}",
-                        ptr.as_ref().map(|p| format!(" · {p}")).unwrap_or_default()
-                    ),
-                ),
-                None => div(),
-            })
-            // ―― 常规表单（4.3）：metadata / 显示模式 / 主题引用 / 索引端点 ――
+            .border_b_1()
+            .border_color(colors.border)
             .child(
                 div()
-                    .border_t_1()
-                    .border_color(colors.sidebar_border)
-                    .mx(rems(0.75)),
+                    .px(rems(0.75))
+                    .pt(rems(0.625))
+                    .pb(px(2.))
+                    .text_xs()
+                    .font_semibold()
+                    .text_color(colors.foreground.opacity(0.78))
+                    .child("工程信息"),
             )
-            .child(self.render_form_sections(
-                colors,
-                &["metadata", "style", "advanced"],
-                None,
-                &root,
-                window,
-                cx,
-            ))
+            .child(
+                div()
+                    .px(rems(0.75))
+                    .pb(rems(0.5))
+                    .flex()
+                    .flex_col()
+                    .child(row("工程".into(), self.project.name()))
+                    .child(row("目录".into(), dir))
+                    .child(row("目标版本".into(), target))
+                    .child(row(
+                        "模板来源".into(),
+                        self.project
+                            .meta
+                            .template
+                            .clone()
+                            .unwrap_or_else(|| "—".into()),
+                    ))
+                    .child(row(
+                        "保存状态".into(),
+                        if self.project.dir.is_none() {
+                            "未命名".into()
+                        } else if self.project.dirty {
+                            "未保存".into()
+                        } else {
+                            "已保存".into()
+                        },
+                    ))
+                    .child(row("校验".into(), validation))
+                    .child(match &self.stage_selected {
+                        Some((id, ptr)) => row(
+                            "已选键".into(),
+                            format!(
+                                "{id}{}",
+                                ptr.as_ref().map(|p| format!(" · {p}")).unwrap_or_default()
+                            ),
+                        ),
+                        None => div(),
+                    }),
+            );
+        div().size_full().flex().flex_col().child(
+            div().flex_1().overflow_y_scrollbar().child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .child(info_card)
+                    .child(self.render_form_sections(
+                        colors,
+                        &["metadata", "style", "advanced"],
+                        None,
+                        &root,
+                        window,
+                        cx,
+                    )),
+            ),
+        )
     }
 
     // ══════════════════════════════════════════════════════════════════
@@ -483,82 +550,74 @@ impl Workspace {
             .or(options.first())
             .cloned();
 
-        // 方案管理条
-        let weak = cx.entity().downgrade();
-        let chip = |label: SharedString, active: bool, w: &gpui_kit::WeakEntity<Workspace>| {
-            let w = w.clone();
-            div()
-                .id(gpui_kit::ElementId::from(format!("sch-{label}")))
-                .cursor_pointer()
-                .text_xs()
-                .px(rems(0.5))
-                .py(rems(0.125))
-                .rounded_md()
-                .bg(if active {
-                    colors.sidebar_accent.opacity(0.7)
-                } else {
-                    colors.sidebar.opacity(0.4)
-                })
-                .text_color(if active {
-                    colors.foreground
-                } else {
-                    colors.muted_foreground
-                })
-                .on_mouse_down(MouseButton::Left, {
-                    let label = label.clone();
-                    move |_, _, cx| {
-                        if let Some(this) = w.upgrade() {
-                            this.update(cx, |t, cx| {
-                                t.scheme_edit = Some(label.to_string());
-                                cx.notify();
-                            });
-                        }
-                    }
-                })
-                .child(label)
-        };
-        let action_btn = |label: &'static str, weak: &gpui_kit::WeakEntity<Workspace>| {
-            let w = weak.clone();
-            div()
-                .id(gpui_kit::ElementId::from(format!("sch-act-{label}")))
-                .cursor_pointer()
-                .text_xs()
-                .px(rems(0.5))
-                .py(rems(0.125))
-                .rounded_md()
-                .text_color(colors.muted_foreground)
-                .hover(|s| s.text_color(colors.foreground))
-                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                    if let Some(this) = w.upgrade() {
-                        this.update(cx, |t, cx| t.scheme_action(label, cx));
-                    }
-                })
-                .child(label)
-        };
-        let mut bar = div()
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .items_center()
-            .gap(rems(0.25));
-        for o in &options {
-            bar = bar.child(chip(
-                SharedString::from(o.as_str()),
-                sel.as_deref() == Some(o.as_str()),
-                &weak,
-            ));
+        // 主题页签方案下拉同步
+        if self.theme_scheme_items != options {
+            self.theme_scheme_items = options.clone();
+            self.theme_scheme_select
+                .update(cx, |s, cx| s.set_items(options.clone(), window, cx));
         }
-        if options.is_empty() {
-            bar = bar.child(
+        let sel_idx = sel
+            .as_ref()
+            .and_then(|s| options.iter().position(|o| o == s));
+        let cur_idx = self
+            .theme_scheme_select
+            .read(cx)
+            .selected_index(cx)
+            .map(|p| p.row);
+        if cur_idx != sel_idx {
+            self.theme_scheme_select.update(cx, |s, cx| {
+                s.set_selected_index(sel_idx.map(IndexPath::new), window, cx)
+            });
+        }
+
+        let weak = cx.entity().downgrade();
+        let act_btn = |id: &'static str, icon: Lucide, tip: &'static str, act: &'static str| {
+            let w = weak.clone();
+            Button::new(id)
+                .ghost()
+                .small()
+                .icon(lucide(icon, 15., colors.muted_foreground))
+                .tooltip(tip)
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = w.upgrade() {
+                        this.update(cx, |t, cx| t.scheme_action(act, cx));
+                    }
+                })
+        };
+        let bar = div()
+            .flex()
+            .flex_col()
+            .gap(px(4.))
+            .px(rems(0.75))
+            .pt(rems(0.625))
+            .pb(rems(0.5))
+            .border_b_1()
+            .border_color(colors.border)
+            .child(
                 div()
                     .text_xs()
-                    .text_color(colors.muted_foreground)
-                    .child("（无方案——+ 新建）"),
+                    .font_semibold()
+                    .text_color(colors.foreground.opacity(0.78))
+                    .child("配色方案"),
+            )
+            .child(
+                div()
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(2.))
+                    .child(
+                        div().flex_1().min_w_0().child(
+                            Select::new(&self.theme_scheme_select)
+                                .id("theme-scheme")
+                                .small()
+                                .w_full(),
+                        ),
+                    )
+                    .child(act_btn("sch-copy", Lucide::Copy, "复制方案", "复制"))
+                    .child(act_btn("sch-del", Lucide::Trash, "删除方案", "删除"))
+                    .child(act_btn("sch-new", Lucide::Plus, "新建方案", "+ 新建")),
             );
-        }
-        for l in ["复制", "删除", "+ 新建"] {
-            bar = bar.child(action_btn(l, &weak));
-        }
 
         let scheme_form = match &sel {
             Some(id) => {
@@ -597,18 +656,13 @@ impl Workspace {
                 .child("选中或新建方案后编辑颜色"),
         };
 
-        div().flex_1().flex().flex_col().child(
+        div().size_full().flex().flex_col().child(
             div()
+                .flex_1()
                 .flex()
                 .flex_col()
                 .overflow_y_scrollbar()
-                .child(
-                    div()
-                        .p(rems(0.75))
-                        .border_b_1()
-                        .border_color(colors.sidebar_border)
-                        .child(bar),
-                )
+                .child(bar)
                 .child(scheme_form),
         )
     }

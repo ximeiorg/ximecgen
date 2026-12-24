@@ -67,6 +67,7 @@ impl LeftTab {
 pub enum InspectorTab {
     #[default]
     General,
+    Preview,
     Theme,
     Appearance,
     Layout,
@@ -75,7 +76,8 @@ pub enum InspectorTab {
 }
 
 impl InspectorTab {
-    pub const ALL: [InspectorTab; 6] = [
+    pub const ALL: [InspectorTab; 7] = [
+        InspectorTab::Preview,
         InspectorTab::General,
         InspectorTab::Theme,
         InspectorTab::Appearance,
@@ -86,12 +88,13 @@ impl InspectorTab {
 
     pub fn label(&self) -> &'static str {
         match self {
+            InspectorTab::Preview => "预览",
             InspectorTab::General => "常规",
-            InspectorTab::Theme => "主题配色",
-            InspectorTab::Appearance => "键盘外观",
-            InspectorTab::Layout => "布局与手势",
-            InspectorTab::Validate => "版本校验",
-            InspectorTab::Yaml => "原始 YAML",
+            InspectorTab::Theme => "配色",
+            InspectorTab::Appearance => "外观",
+            InspectorTab::Layout => "布局",
+            InspectorTab::Validate => "校验",
+            InspectorTab::Yaml => "YAML",
         }
     }
 }

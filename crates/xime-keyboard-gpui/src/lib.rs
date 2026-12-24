@@ -758,6 +758,7 @@ impl Render for KeyboardPreview {
         // 坐标换算：窗口 pos → 图像原点（paint 回写）→ 纹理 px → dp
         // （pan/zoom 已含在元素实际位置里，origin 每帧回写）。
         let build_weak = weak.clone();
+        let artboard_bg = colors.background;
         let build = move |s: f32, _stage_w: f32, _stage_h: f32| -> Div {
             let (nw, nh) = match crop {
                 Some((nw, nh)) => (nw as f32, nh as f32),
@@ -791,9 +792,13 @@ impl Render for KeyboardPreview {
                 .h(px(disp_h))
                 .ml(pan.x)
                 .mt(pan.y)
+                .rounded(px(12.))
+                .shadow_lg()
+                .bg(artboard_bg)
                 .child(
                     PreviewImage::new("preview", frame_arc.clone(), px(disp_w), px(disp_h))
                         .maybe_src(src_owned)
+                        .rounded(px(12.))
                         .origin_out(origin.clone()),
                 );
             // overlay 位图（脏区裁剪；按压/气泡/选中高亮）

@@ -404,6 +404,7 @@ impl Workspace {
                     .flex()
                     .flex_col()
                     .rounded_xl()
+                    .shadow_lg()
                     .bg(colors.background)
                     .border_1()
                     .border_color(colors.border)

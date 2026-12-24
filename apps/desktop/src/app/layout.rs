@@ -456,56 +456,52 @@ impl Workspace {
         let sections = self.sections.clone();
         let sec = self.layout_sec();
 
-        // 段 chips
+        // 键盘段下拉（属性面板风格）
         let weak = cx.entity().downgrade();
-        let mut chips = div().flex().flex_row().flex_wrap().gap(rems(0.25));
-        for name in &sections {
-            let w = weak.clone();
-            let n = name.clone();
-            let active = sec.as_deref() == Some(name.as_str());
-            chips = chips.child(
-                div()
-                    .id(gpui_kit::ElementId::from(format!("lay-sec-{name}")))
-                    .cursor_pointer()
-                    .text_xs()
-                    .px(rems(0.5))
-                    .py(rems(0.125))
-                    .rounded_md()
-                    .bg(if active {
-                        colors.sidebar_accent.opacity(0.7)
-                    } else {
-                        colors.sidebar.opacity(0.4)
-                    })
-                    .text_color(if active {
-                        colors.foreground
-                    } else {
-                        colors.muted_foreground
-                    })
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                        if let Some(this) = w.upgrade() {
-                            this.update(cx, |t, cx| {
-                                t.layout_section = Some(n.clone());
-                                t.layout_sel = None;
-                                t.layout_key = None;
-                                cx.notify();
-                            });
-                        }
-                    })
-                    .child(name.clone()),
-            );
+        if self.layout_section_items != sections {
+            self.layout_section_items = sections.clone();
+            self.layout_section_select
+                .update(cx, |s, cx| s.set_items(sections.clone(), window, cx));
+        }
+        let sel_idx = sec
+            .as_ref()
+            .and_then(|s| sections.iter().position(|n| n == s));
+        let cur_idx = self
+            .layout_section_select
+            .read(cx)
+            .selected_index(cx)
+            .map(|p| p.row);
+        if cur_idx != sel_idx {
+            self.layout_section_select.update(cx, |s, cx| {
+                s.set_selected_index(sel_idx.map(IndexPath::new), window, cx)
+            });
         }
         let head = div()
             .flex()
             .flex_col()
-            .gap(rems(0.25))
-            .p(rems(0.75))
+            .gap(px(4.))
+            .px(rems(0.75))
+            .pt(rems(0.625))
+            .pb(rems(0.5))
+            .border_b_1()
+            .border_color(colors.border)
             .child(
                 div()
                     .text_xs()
-                    .text_color(colors.muted_foreground)
+                    .font_semibold()
+                    .text_color(colors.foreground.opacity(0.78))
                     .child("键盘段"),
             )
-            .child(chips);
+            .child(
+                div().flex().flex_row().items_center().gap(px(2.)).child(
+                    div().flex_1().min_w_0().child(
+                        Select::new(&self.layout_section_select)
+                            .id("layout-section")
+                            .small()
+                            .w_full(),
+                    ),
+                ),
+            );
 
         let body = match sec {
             None => div()
