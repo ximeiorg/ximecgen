@@ -66,6 +66,7 @@ pub fn install(cx: &mut App) {
     bind(cx, "cmd-shift-t", FileTemplates);
     bind(cx, "cmd-i", FileImport);
     bind(cx, "cmd-e", FileExportYaml);
+    bind(cx, "cmd-shift-e", FileExportXly);
     bind(cx, "cmd-z", EditUndo);
     bind(cx, "cmd-shift-z", EditRedo);
     bind(cx, "cmd-s", FileSave);

@@ -52,12 +52,12 @@ use std::collections::HashMap;
 use serde_json::Value;
 use xime_config_core::gesture::GESTURE_ACTIONS;
 use xime_config_core::model::{FieldDescriptor, FieldType};
-use xime_config_core::{compat, ops, parser, validator};
+use xime_config_core::{bases, compat, ops, parser, validator};
 use xime_versions::pattern_matches;
 
 use self::router::{Overlay, OverlayKind, Page, Router};
 use crate::form;
-use xime_keyboard_core::{DarkMode, DeviceProfile, PreviewMode};
+use xime_keyboard_core::{DarkMode, DeviceProfile, PreviewBackdrop, PreviewMode};
 use xime_keyboard_gpui::{
     device_dims, KeyboardPreview, PreviewEvent, PreviewFit, PreviewImage, PreviewProps, PreviewZoom,
 };
@@ -72,8 +72,9 @@ use crate::menu::{
 };
 use crate::state::{
     load_project, recent_load, recent_record, recent_remove, recovery_load, recovery_remove,
-    recovery_write, save_project, settings_load, settings_save, AppSettings, ConfigIssue,
-    InspectorTab, LeftTab, OpenProject, ProjectMeta, RecentEntry, TemplateCard, ValidationSummary,
+    recovery_write, save_project, settings_load, settings_save, template_index_cache_load,
+    AppSettings, ConfigIssue, InspectorTab, LeftTab, OpenProject, ProjectMeta, RecentEntry,
+    TemplateCard, ValidationSummary,
 };
 use xime_versions::catalog::{Feature, FeatureCategory, XimeVersion};
 use xime_versions::compare_versions;
@@ -122,14 +123,14 @@ const DEFAULT_CUSTOM_YAML: &str = include_str!("../../../fixtures/xime/default_c
 fn preview_fonts(project_dir: Option<&std::path::Path>) -> Vec<PathBuf> {
     let repo_root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts"));
     let roots: Vec<std::path::PathBuf> = match project_dir {
-        // 工程字体优先；空集回退仓库（否则 FontStore 全空 → 文本落空）
+        // 工程字体优先（`fonts/` 白名单目录 + `assets/fonts` 兼容）；空集回退仓库
         Some(dir) => {
-            let project = dir.join("assets/fonts");
-            let found = scan_fonts(&project);
-            if found.is_empty() {
+            let mut projects = vec![dir.join("fonts"), dir.join("assets/fonts")];
+            projects.retain(|p| !scan_fonts(p).is_empty());
+            if projects.is_empty() {
                 vec![repo_root]
             } else {
-                vec![project]
+                projects
             }
         }
         None => vec![repo_root],
@@ -366,6 +367,8 @@ enum ToolPick {
     Dark(usize),
     Zoom(usize),
     Scheme(usize),
+    Backdrop(usize),
+    Fit(usize),
     OutputToggle,
 }
 
@@ -449,6 +452,8 @@ pub struct Workspace {
     scheme_options: Vec<String>,
     /// 舞台缩放
     stage_zoom: PreviewZoom,
+    /// 玻璃态预览模拟 backdrop
+    stage_backdrop: PreviewBackdrop,
     /// 输出区显示开关
     output_visible: bool,
     /// 舞台输出缓冲（机器 OutputChanged）
@@ -505,8 +510,18 @@ pub struct Workspace {
     recovery: Option<(Option<PathBuf>, String)>,
     /// 设置对话框 UI 字选择
     settings_font: Entity<SelectState<Vec<String>>>,
+    /// 设置对话框模板源输入（远端索引 URL/路径）
+    template_source_input: Entity<InputState>,
+    /// 模板源同步状态文本
+    template_sync_status: SharedString,
+    /// 模板源同步中（防重入）
+    template_sync_busy: bool,
     /// 设置打开后待同字选择（render 有 Window 时消费）
     font_sync_pending: bool,
+    /// 打开工程后待回显目标版本 Select（render 有 Window 时消费）
+    version_sync_pending: bool,
+    /// 资源版本（资源增删改/替换后递增 → 预览重置 env/缓存）
+    asset_rev: u64,
     /// 命令面板选中行
     palette_selected: usize,
     /// 面板打开后待聚焦输入（render 有 Window 时消费）
@@ -560,17 +575,37 @@ pub struct Workspace {
 impl Workspace {
     pub fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
         let lib = builtin_library();
+        let feats_catalog = Catalog::builtin();
         let templates = lib
             .templates
             .iter()
-            .map(|t| TemplateCard {
-                id: t.id.clone().into(),
-                title: t.title.clone().into(),
-                description: t.description.clone().into(),
-                tags: t.tags.iter().map(|s| s.clone().into()).collect(),
-                min_app_version: t.min_app_version.clone().map(Into::into),
-                assets: t.assets.len(),
-                preview: template_preview_image(t.preview_image.as_deref()),
+            .map(|t| {
+                let mut paths = Vec::new();
+                if let Some(text) = lib.config_text(t) {
+                    if let Ok(v) = parser::yaml_to_value(text) {
+                        xime_versions::collect_key_paths(&v, "", &mut paths);
+                    }
+                }
+                let mut req: std::collections::BTreeMap<String, String> = Default::default();
+                for path in &paths {
+                    for f in feats_catalog.features_for_path(path) {
+                        req.entry(f.id.clone())
+                            .or_insert_with(|| f.introduced_in.clone());
+                    }
+                }
+                TemplateCard {
+                    id: t.id.clone().into(),
+                    title: t.title.clone().into(),
+                    description: t.description.clone().into(),
+                    tags: t.tags.iter().map(|s| s.clone().into()).collect(),
+                    min_app_version: t.min_app_version.clone().map(Into::into),
+                    assets: t.assets.len(),
+                    required_features: req
+                        .into_iter()
+                        .map(|(id, intro)| (id.into(), intro.into()))
+                        .collect(),
+                    preview: template_preview_image(t.preview_image.as_deref()),
+                }
             })
             .collect();
 
@@ -600,21 +635,44 @@ impl Workspace {
                 cx,
             )
         });
+        let init_settings = settings_load();
+        let template_source_input = cx.new(|cx| {
+            InputState::new(window, cx)
+                .placeholder("远端索引 URL 或本地路径")
+                .default_value(init_settings.template_source.clone())
+        });
+        let template_sync_status: SharedString = match template_index_cache_load() {
+            Some(text) => match xime_layouts::remote::parse_remote_index_yaml(&text) {
+                Ok(idx) => format!(
+                    "上次同步：{} 个远端模板{}",
+                    idx.layouts.len(),
+                    if idx.updated_at.is_empty() {
+                        String::new()
+                    } else {
+                        format!("（更新于 {}）", idx.updated_at)
+                    }
+                )
+                .into(),
+                Err(e) => format!("索引缓存无法解析：{e}").into(),
+            },
+            None => "尚未同步".into(),
+        };
 
-        // 设置 UI 字选择 → 设置生效
-        let _sub_matrix_q =
-            cx.subscribe(&matrix_query, |_t: &mut Self, _e, ev: &InputEvent, cx| {
-                if matches!(ev, InputEvent::Change) {
-                    cx.notify();
-                }
-            });
-        let _sub_yaml = cx.subscribe(&yaml_editor, |this: &mut Self, _e, ev: &InputEvent, cx| {
+        // 输入订阅（必须 detach/持有；局部 Subscription 返回即退订）
+        cx.subscribe(&matrix_query, |_t: &mut Self, _e, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                cx.notify();
+            }
+        })
+        .detach();
+        cx.subscribe(&yaml_editor, |this: &mut Self, _e, ev: &InputEvent, cx| {
             if matches!(ev, InputEvent::Change) {
                 let text = this.yaml_editor.read(cx).value().to_string();
                 this.commit_yaml(text, cx);
             }
-        });
-        let _sub_layout_key = cx.subscribe(&layout_new_key, |this: &mut Self, _e, ev, cx| {
+        })
+        .detach();
+        cx.subscribe(&layout_new_key, |this: &mut Self, _e, ev, cx| {
             if matches!(ev, InputEvent::PressEnter { .. }) {
                 let kid = this
                     .layout_new_key
@@ -627,7 +685,24 @@ impl Workspace {
                     this.layout_chip_add(&kid, cx);
                 }
             }
-        });
+        })
+        .detach();
+        cx.subscribe(&tpl_search, |_t: &mut Self, _e, ev: &InputEvent, cx| {
+            if matches!(ev, InputEvent::Change) {
+                cx.notify();
+            }
+        })
+        .detach();
+        cx.subscribe(
+            &palette_input,
+            |this: &mut Self, _e, ev: &InputEvent, cx| {
+                if matches!(ev, InputEvent::Change) {
+                    this.palette_selected = 0;
+                    cx.notify();
+                }
+            },
+        )
+        .detach();
         cx.subscribe(&settings_font, |this: &mut Self, _, ev, cx| {
             if let SelectEvent::Confirm(Some(label)) = ev {
                 let fam = UI_FONTS
@@ -666,7 +741,6 @@ impl Workspace {
         })
         .detach();
 
-        let init_settings = settings_load();
         let init_device = match init_settings.default_device.as_str() {
             "phone-landscape" => DeviceProfile::PhoneLandscape,
             "tablet" => DeviceProfile::Tablet,
@@ -691,6 +765,7 @@ impl Workspace {
             stage_scheme: None,
             scheme_options: Vec::new(),
             stage_zoom: PreviewZoom::Fit,
+            stage_backdrop: PreviewBackdrop::None,
             output_visible: true,
             stage_output: String::new(),
             stage_selected: None,
@@ -732,7 +807,12 @@ impl Workspace {
             last_valid_custom: None,
             descriptors: parser::get_field_descriptors(),
             settings_font,
+            template_source_input,
+            template_sync_status,
+            template_sync_busy: false,
             font_sync_pending: false,
+            version_sync_pending: false,
+            asset_rev: 0,
             settings: init_settings,
             export_xly: false,
             export_prune: false,
@@ -781,9 +861,8 @@ impl Workspace {
         });
 
         // 预览事件 → 状态栏
-        cx.subscribe(
-            &preview,
-            |this: &mut Self, _, ev: &PreviewEvent, _| match ev {
+        cx.subscribe(&preview, |this: &mut Self, _, ev: &PreviewEvent, cx| {
+            match ev {
                 PreviewEvent::Rendered {
                     key_count,
                     base_version,
@@ -809,18 +888,25 @@ impl Workspace {
                     config_pointer,
                 } => {
                     this.stage_selected = Some((key_id.clone(), config_pointer.clone()));
-                    this.inspector_tab = InspectorTab::General;
                     this.status = match config_pointer {
-                        Some(p) => format!("选中键 {key_id} → {p}").into(),
-                        None => format!("选中键 {key_id}").into(),
+                        Some(p) => {
+                            let p = p.clone();
+                            this.jump_to_path(&p, cx);
+                            format!("选中键 {key_id} → {p}").into()
+                        }
+                        None => {
+                            this.inspector_tab = InspectorTab::General;
+                            format!("选中键 {key_id}").into()
+                        }
                     };
                 }
                 PreviewEvent::CommitText { text } => {
                     this.status = format!("上屏：{}", text.replace('\n', "↵")).into();
                 }
                 PreviewEvent::ActionPreviewed { .. } => {}
-            },
-        )
+            }
+            cx.notify();
+        })
         .detach();
 
         // 初始渲染：默认 custom（未打开工程时也可见键盘）
@@ -986,6 +1072,9 @@ impl Workspace {
             scheme: self.stage_scheme.clone(),
             zoom: self.stage_zoom,
             mode: self.mode,
+            backdrop: self.stage_backdrop,
+            asset_root: self.project.dir.clone(),
+            asset_rev: self.asset_rev,
             // 候选栏静态示例（不接真实引擎；后续可改成可编辑）
             candidates: Some(vec![
                 "你好".to_string(),
@@ -1009,10 +1098,26 @@ impl Workspace {
 
 impl Workspace {
     fn revalidate(&mut self) {
-        let value = if self.project.custom_text.trim().is_empty() {
-            None
+        let parsed = if self.project.custom_text.trim().is_empty() {
+            Ok(None)
         } else {
-            parser::yaml_to_value(&self.project.custom_text).ok()
+            parser::yaml_to_value(&self.project.custom_text).map(Some)
+        };
+        let value = match parsed {
+            Ok(v) => v,
+            Err(e) => {
+                self.validation = Some(ValidationSummary {
+                    errors: 1,
+                    warnings: 0,
+                    issues: vec![ConfigIssue {
+                        path: String::new(),
+                        message: format!("YAML 解析失败：{e}"),
+                        severity: "error".into(),
+                    }],
+                    notes: Vec::new(),
+                });
+                return;
+            }
         };
         self.validation = value.as_ref().map(|v| {
             let r = validator::validate(v);
@@ -1031,10 +1136,23 @@ impl Workspace {
                 notes: r.warnings.clone(),
             }
         });
-        // 键盘页（keyboard 下带 keys 的段）+ 当前 section 有效性
-        self.sections = value.as_ref().map(sections_of).unwrap_or_default();
-        // 配色方案选项 + 当前方案有效性
-        self.scheme_options = value.as_ref().map(color_schemes_of).unwrap_or_default();
+        // 键盘页：基座段（t9/number/common_symbols/tablet 等）+ custom 新增/覆盖段
+        let base = parser::yaml_to_value(bases::BUILTIN_BASE_YAML).unwrap_or(Value::Null);
+        let mut sections = sections_of(&base);
+        for s in value.as_ref().map(sections_of).unwrap_or_default() {
+            if !sections.contains(&s) {
+                sections.push(s);
+            }
+        }
+        self.sections = sections;
+        // 配色方案选项：基座 + custom（去重）+ 当前方案有效性
+        let mut schemes = color_schemes_of(&base);
+        for s in value.as_ref().map(color_schemes_of).unwrap_or_default() {
+            if !schemes.contains(&s) {
+                schemes.push(s);
+            }
+        }
+        self.scheme_options = schemes;
         if let Some(s) = &self.stage_scheme {
             if !self.scheme_options.contains(s) {
                 self.stage_scheme = None;
@@ -1092,6 +1210,7 @@ impl Workspace {
                     p.meta.target.clone()
                 };
                 self.project = p;
+                self.version_sync_pending = true;
                 self.pending = None;
                 self.router.close(OverlayKind::Confirm);
                 // 打开工程必进工作台
@@ -1117,6 +1236,11 @@ impl Workspace {
     }
 
     fn apply_new_project(&mut self, dir: PathBuf, cx: &mut Context<Self>) {
+        self.stage_device = match self.settings.default_device.as_str() {
+            "phone-landscape" => DeviceProfile::PhoneLandscape,
+            "tablet" => DeviceProfile::Tablet,
+            _ => DeviceProfile::PhonePortrait,
+        };
         let r = std::fs::create_dir_all(dir.join(".ximecgen")).and_then(|()| {
             let custom_path = dir.join("xime.custom.yaml");
             if !custom_path.exists() {
@@ -1292,6 +1416,7 @@ impl Workspace {
         self.redo.clear();
         self.project.custom_text = text;
         self.project.dirty = true;
+        recovery_write(self.project.dir.as_deref(), &self.project.custom_text);
         self.revalidate();
         self.sync_preview(cx);
         cx.notify();
@@ -1319,6 +1444,7 @@ impl Workspace {
         }
         self.yaml_last_edit = Some(std::time::Instant::now());
         self.project.dirty = true;
+        recovery_write(self.project.dir.as_deref(), &self.project.custom_text);
         self.revalidate();
         self.sync_preview(cx);
         cx.notify();
@@ -1393,6 +1519,36 @@ impl Render for Workspace {
                 .update(cx, |i, cx| i.set_value("", window, cx));
             let fh = self.palette_input.focus_handle(cx);
             window.focus(&fh, cx);
+        }
+        if self.font_sync_pending {
+            self.font_sync_pending = false;
+            let idx = UI_FONTS
+                .iter()
+                .position(|(_, f)| *f == self.settings.ui_font)
+                .unwrap_or(0);
+            self.settings_font.update(cx, |s, cx| {
+                s.set_selected_index(Some(IndexPath::new(idx)), window, cx)
+            });
+        }
+        if self.version_sync_pending {
+            self.version_sync_pending = false;
+            let idx = if self.target == "latest" {
+                0
+            } else {
+                let mut list: Vec<String> = Catalog::builtin()
+                    .versions_sorted()
+                    .iter()
+                    .map(|v| v.version.clone())
+                    .collect();
+                list.sort_by(|a, b| compare_versions(b, a));
+                list.iter()
+                    .position(|v| *v == self.target)
+                    .map(|i| i + 1)
+                    .unwrap_or(0)
+            };
+            self.version_select.update(cx, |s, cx| {
+                s.set_selected_index(Some(IndexPath::new(idx)), window, cx)
+            });
         }
         let mut root = div()
             .size_full()

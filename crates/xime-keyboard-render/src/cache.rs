@@ -32,6 +32,14 @@ impl ImageCache {
         }
     }
 
+    /// 设置/切换资源根（清空已有缓存与 missing 记录）。
+    pub fn set_root(&mut self, root: impl Into<PathBuf>) {
+        self.root = Some(root.into());
+        self.map.clear();
+        self.order.clear();
+        self.missing.clear();
+    }
+
     fn touch(&mut self, key: &str) {
         if let Some(pos) = self.order.iter().position(|k| k == key) {
             self.order.remove(pos);
@@ -59,7 +67,10 @@ impl ImageCache {
     pub fn get(&mut self, src: &str) -> Option<&RgbaImage> {
         if !self.map.contains_key(src) && !self.missing.contains(src) {
             if let Some(root) = &self.root {
-                let path = join_safe(root, src);
+                let Some(path) = join_safe(root, src) else {
+                    self.missing.insert(src.to_string());
+                    return None;
+                };
                 match image::open(&path) {
                     Ok(img) => {
                         self.map.insert(src.to_string(), img.to_rgba8());
@@ -88,23 +99,19 @@ impl ImageCache {
     }
 }
 
-/// 防穿越拼接：拒绝绝对路径与 `..` 逃逸（`docs/refactor-plan.md` 资源白名单规则）。
-fn join_safe(root: &Path, src: &str) -> PathBuf {
-    let p = Path::new(src);
-    if p.is_absolute() || src.chars().any(|c| c == '\\') {
-        return root.join(src);
+/// 防穿越拼接：拒绝绝对路径、反斜杠、空段、`.`/`..`（返回 None）。
+fn join_safe(root: &Path, src: &str) -> Option<PathBuf> {
+    if src.is_empty() || src.starts_with('/') || src.contains('\\') {
+        return None;
     }
     let mut cur = root.to_path_buf();
-    for seg in p.components() {
-        match seg {
-            std::path::Component::Normal(s) => cur.push(s),
-            std::path::Component::ParentDir => {
-                cur.pop();
-            }
-            _ => {}
+    for seg in src.split('/') {
+        if seg.is_empty() || seg == "." || seg == ".." {
+            return None;
         }
+        cur.push(seg);
     }
-    cur
+    Some(cur)
 }
 
 #[cfg(test)]
@@ -116,13 +123,12 @@ mod tests {
         let root = Path::new("/proj");
         assert_eq!(
             join_safe(root, "themes/a.png"),
-            PathBuf::from("/proj/themes/a.png")
+            Some(PathBuf::from("/proj/themes/a.png"))
         );
-        assert_eq!(join_safe(root, "../evil.png"), PathBuf::from("/evil.png"));
-        assert_eq!(
-            join_safe(root, "a/../../evil.png"),
-            PathBuf::from("/evil.png")
-        );
+        assert_eq!(join_safe(root, "../evil.png"), None);
+        assert_eq!(join_safe(root, "a/../../evil.png"), None);
+        assert_eq!(join_safe(root, "/etc/passwd"), None);
+        assert_eq!(join_safe(root, "themes\\..\\evil.png"), None);
     }
 
     #[test]

@@ -571,6 +571,7 @@ fn parse_color_schemes(v: Option<&Value>) -> BTreeMap<String, ColorSchemeInfo> {
         "special_key_bg_color",
         "special_key_bg_color_dark",
         "candidate_bar_bg_color",
+        "candidate_bar_bg_color_dark",
         "key_text_color",
         "key_text_color_dark",
         "candidate_text_color",
@@ -1099,6 +1100,7 @@ pub fn collect_unsupported_pub(
     catalog: &Catalog,
     target: &str,
 ) -> Vec<UnsupportedField> {
+    let target = catalog.resolve(target).requested;
     let mut paths = Vec::new();
     xime_versions::collect_key_paths(custom, "", &mut paths);
     let mut out = Vec::new();
@@ -1112,7 +1114,7 @@ pub fn collect_unsupported_pub(
             continue;
         }
         for feature in catalog.features_for_path(&path) {
-            if xime_versions::compare_versions(&feature.introduced_in, target)
+            if xime_versions::compare_versions(&feature.introduced_in, &target)
                 == std::cmp::Ordering::Greater
             {
                 out.push(UnsupportedField {

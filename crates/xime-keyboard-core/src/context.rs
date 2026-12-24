@@ -48,6 +48,17 @@ pub struct SafeArea {
     pub left: f32,
 }
 
+/// 玻璃态预览用模拟 backdrop（预览近似；`None` = 不绘制）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PreviewBackdrop {
+    #[default]
+    None,
+    Warm,
+    Cool,
+    Night,
+}
+
 /// 候选栏状态（静态示例内容由上下文提供；选中态高亮）。
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct CandidateBar {
@@ -89,6 +100,15 @@ pub struct PreviewContext {
     /// `docs/font-policy.md`）。
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub fonts: BTreeMap<String, String>,
+    /// 玻璃态模拟 backdrop（预览近似；缺省不绘制）。
+    #[serde(default, skip_serializing_if = "PreviewBackdrop::is_none")]
+    pub backdrop: PreviewBackdrop,
+}
+
+impl PreviewBackdrop {
+    pub fn is_none(&self) -> bool {
+        matches!(self, PreviewBackdrop::None)
+    }
 }
 
 impl Default for PreviewContext {
@@ -108,6 +128,7 @@ impl Default for PreviewContext {
             language: None,
             candidate_bar: None,
             fonts: BTreeMap::new(),
+            backdrop: PreviewBackdrop::None,
         }
     }
 }

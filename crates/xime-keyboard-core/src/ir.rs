@@ -261,6 +261,17 @@ pub struct BubbleNode {
     pub anchor_key: String,
     pub items: Vec<BubbleItem>,
     pub selected: Option<usize>,
+    /// 整体透明度（0–1；淡入动画用，缺省 1）。
+    #[serde(default = "default_opacity", skip_serializing_if = "is_full_opacity")]
+    pub opacity: f32,
+}
+
+fn default_opacity() -> f32 {
+    1.0
+}
+
+fn is_full_opacity(v: &f32) -> bool {
+    *v == 1.0
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

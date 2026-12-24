@@ -8,7 +8,9 @@ use std::collections::BTreeMap;
 use serde_json::{Map, Value};
 use xime_config_core::{bases, parser, resolved};
 use xime_keyboard_core::layout::build_scene;
-use xime_keyboard_core::{CandidateBar, DarkMode, PreviewContext, ShiftState};
+use xime_keyboard_core::{
+    CandidateBar, DarkMode, Node, PreviewBackdrop, PreviewContext, ShiftState,
+};
 use xime_versions::Catalog;
 
 fn resolved(is_tablet: bool) -> resolved::ResolvedConfig {
@@ -348,4 +350,25 @@ fn glass_background_blur_wired_and_shadow_disabled() {
         keys.iter().any(|rr| rr.rim == Some(0.6)),
         "玻璃态 rim 应生效"
     );
+}
+
+#[test]
+fn backdrop_adds_underlay_only_when_selected() {
+    let cfg = resolved(false);
+    let plain = build_scene(&cfg, &ctx("qwerty"));
+    assert!(matches!(
+        plain.layers.background.first(),
+        Some(Node::RoundedRect(_))
+    ));
+    let mut c = ctx("qwerty");
+    c.backdrop = PreviewBackdrop::Warm;
+    let with_bg = build_scene(&cfg, &c);
+    match with_bg.layers.background.first() {
+        Some(Node::RoundedRect(rr)) => {
+            assert!(matches!(rr.fill, xime_keyboard_core::Fill::Gradient { .. }));
+            assert_eq!(rr.rect.w, c.width_dp);
+        }
+        other => panic!("期望 backdrop 渐变节点，实际 {:?}", other.is_some()),
+    }
+    assert!(with_bg.layers.background.len() > plain.layers.background.len());
 }

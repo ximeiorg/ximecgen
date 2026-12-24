@@ -54,6 +54,13 @@ impl Workspace {
     /// 表单提交：文本 → 类型 Value → pointer 写回 → mutate_custom 管道。
     /// 空输入 = 删字段（回退基座默认）。
     pub(super) fn commit_form_field(&mut self, path: &str, text: String, cx: &mut Context<Self>) {
+        if !self.project.custom_text.trim().is_empty()
+            && parser::yaml_to_value(&self.project.custom_text).is_err()
+        {
+            self.status = "当前 YAML 有语法错误：先修复语法后再编辑表单（避免覆盖配置）".into();
+            cx.notify();
+            return;
+        }
         let ft = match self.form_types.get(path) {
             Some(t) => *t,
             None => return,
@@ -71,7 +78,13 @@ impl Workspace {
             }
             form::remove_at(&mut root, path);
         } else {
-            let v = form::text_value(&text, &ft);
+            let mut v = form::text_value(&text, &ft);
+            // 数值型 Select（如 style.dark_mode "0"/"1"/"2"）保持整数类型
+            if matches!(ft, FieldType::Select) && matches!(cur, Some(Value::Number(_))) {
+                if let Ok(n) = text.parse::<i64>() {
+                    v = Value::Number(n.into());
+                }
+            }
             if cur == Some(&v) {
                 return;
             }
@@ -148,6 +161,10 @@ impl Workspace {
             let has_id = d.path.contains("{id}");
             // 其余占位（{section}/{key}/{name}）由布局/动作分区自绘，不按字面渲染
             if d.path.contains('{') && !has_id {
+                continue;
+            }
+            // 配色方案背景字段由 render_bg_block 按 type 条件渲染，避免平铺重复
+            if titles.contains(&"color_scheme") && d.path.contains("background") {
                 continue;
             }
             let path = match (has_id, scheme) {
@@ -418,6 +435,13 @@ impl Workspace {
 
     /// 点击定位：path → 分区页签 + 高亮 + 布局选中（键路径）。
     pub(super) fn jump_to_path(&mut self, path: &str, cx: &mut Context<Self>) {
+        // validator 路径兼容无前导斜杠的旧格式（`metadata/app_name` → `/metadata/app_name`）
+        let norm = if path.is_empty() || path.starts_with('/') {
+            path.to_string()
+        } else {
+            format!("/{path}")
+        };
+        let path = norm.as_str();
         self.inspector_highlight = Some(path.to_string());
         // 键路径 → 布局分区 + chip 选中
         if let Some(rest) = path.strip_prefix("/keyboard/") {
@@ -450,11 +474,18 @@ impl Workspace {
                         }
                         self.stage_section = sec_name.clone();
                         let pv = self.preview.clone();
-                        pv.update(cx, |p, cx| {
+                        let props = pv.update(cx, |p, cx| {
                             let mut props = p.props().clone();
                             props.section = sec_name.clone();
-                            p.set_props(props, cx);
+                            p.set_props(props.clone(), cx);
+                            props
                         });
+                        if let Some(w) = self.preview_win.as_ref().and_then(|w| w.upgrade()) {
+                            w.update(cx, |root, cx| {
+                                let pv = root.preview.clone();
+                                pv.update(cx, |p, cx| p.set_props(props, cx));
+                            });
+                        }
                     }
                 }
                 self.inspector_tab = InspectorTab::Layout;

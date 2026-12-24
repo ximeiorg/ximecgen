@@ -119,9 +119,27 @@ impl Workspace {
     pub(super) fn restore_recovery(&mut self, cx: &mut Context<Self>) {
         if let Some((dir, text)) = self.recovery.take() {
             recovery_remove(dir.as_deref());
-            self.project.custom_text = text;
-            self.project.dirty = true;
+            // 恢复工程目录元数据（若目录仍存在），否则作为内存缓冲区
+            if let Some(d) = dir.as_ref() {
+                if let Ok(mut p) = load_project(d) {
+                    p.custom_text = text.clone();
+                    p.dirty = true;
+                    self.target = if p.meta.target.is_empty() {
+                        "latest".into()
+                    } else {
+                        p.meta.target.clone()
+                    };
+                    self.project = p;
+                } else {
+                    self.project.custom_text = text;
+                    self.project.dirty = true;
+                }
+            } else {
+                self.project.custom_text = text;
+                self.project.dirty = true;
+            }
             self.router.close(OverlayKind::Recovery);
+            self.router.set_page(Page::Workbench);
             self.status = "已恢复未保存缓冲区（记得保存）".into();
             self.revalidate();
             self.sync_preview(cx);
@@ -230,6 +248,11 @@ impl Workspace {
         })();
         match r {
             Ok(written) => {
+                self.stage_device = match self.settings.default_device.as_str() {
+                    "phone-landscape" => DeviceProfile::PhoneLandscape,
+                    "tablet" => DeviceProfile::Tablet,
+                    _ => DeviceProfile::PhonePortrait,
+                };
                 self.apply_open(dir, cx);
                 self.status = format!("已用模板 {id} 建工程（资源 {written} 个落盘）").into();
             }

@@ -138,6 +138,9 @@ pub struct KeyAction {
     /// YAML 是否显式写了 `action`（区分显式 commit 与槽位默认 commit）。
     #[serde(default)]
     pub explicit_action: bool,
+    /// 长按是否连发（`repeat: true`）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub repeat: bool,
     /// 是否为 `{ use: 预设 }` 引用（解析后保留来源名，便于编辑器回显）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub preset: Option<String>,
@@ -290,6 +293,7 @@ pub fn parse_key_action(node: &Value, slot: &str, ctx: &mut GestureCtx, path: &s
                 // 字符串简写走数据类默认（display=both）；对象分支默认 key
                 display: DisplayMode::Both,
                 bubble: true,
+                repeat: false,
                 explicit_action: false,
                 preset: None,
             }
@@ -326,6 +330,7 @@ pub fn parse_key_action(node: &Value, slot: &str, ctx: &mut GestureCtx, path: &s
             let mut value = String::new();
             let mut display = "key".to_string();
             let mut bubble = true;
+            let mut repeat = false;
             for (k, v) in map {
                 match k.as_str() {
                     "label" => {
@@ -361,6 +366,7 @@ pub fn parse_key_action(node: &Value, slot: &str, ctx: &mut GestureCtx, path: &s
                     "composition" => literal_composition = v.as_str() == Some("literal"),
                     "display" => display = v.as_str().unwrap_or("key").to_string(),
                     "bubble" => bubble = v.as_bool().unwrap_or(true),
+                    "repeat" => repeat = v.as_bool().unwrap_or(false),
                     "icon" => {
                         if let Some(s) = v.as_str() {
                             let s = s.trim();
@@ -427,6 +433,7 @@ pub fn parse_key_action(node: &Value, slot: &str, ctx: &mut GestureCtx, path: &s
                 icon,
                 display: DisplayMode::from_value(&display),
                 bubble,
+                repeat,
                 explicit_action,
                 preset: None,
             }

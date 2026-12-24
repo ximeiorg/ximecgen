@@ -2,7 +2,7 @@
 //!
 //! 索引由上游 CI 生成：`index_version` / `updated_at` / `layouts[]`，每条目
 //! 含版本历史与 Release 附件（`xime.custom.yaml` 单文件或 `.zip` 布局包，
-//! 带 sha256/sizeBytes）。模型纯解析（HTTP 拉取在 CLI 层），离线可用。
+//! 带 sha256/sizeBytes）。模型解析 + 索引拉取（URL / 本地路径），离线可用。
 
 use serde::{Deserialize, Serialize};
 
@@ -96,4 +96,20 @@ pub fn parse_remote_index_yaml(text: &str) -> Result<RemoteIndex, String> {
     let value =
         xime_config_core::parser::yaml_to_value(text).map_err(|e| format!("YAML 解析失败: {e}"))?;
     parse_remote_index(&value)
+}
+
+/// 默认远端索引地址。
+pub const DEFAULT_INDEX_URL: &str = "https://index.ximei.me/layouts/index.yaml";
+
+/// 读取索引文本：`http(s)://` 走网络（ureq），否则按本地文件路径读取。
+pub fn load_index_text(source: &str) -> Result<String, String> {
+    if source.starts_with("http://") || source.starts_with("https://") {
+        ureq::get(source)
+            .call()
+            .map_err(|e| format!("{source}: {e}"))?
+            .into_string()
+            .map_err(|e| format!("{source}: {e}"))
+    } else {
+        std::fs::read_to_string(source).map_err(|e| format!("{source}: {e}"))
+    }
 }

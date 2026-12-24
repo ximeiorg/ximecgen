@@ -179,3 +179,20 @@ fn features_for_path() {
     let ids: Vec<&str> = feats.iter().map(|f| f.id.as_str()).collect();
     assert!(ids.contains(&"theme.background-types"));
 }
+
+#[test]
+fn latest_target_resolves_to_latest_version() {
+    let c = xime_versions::Catalog::builtin();
+    let latest = c.latest_version().expect("latest").version.clone();
+    let norm = xime_versions::normalize_version(&latest);
+    let r = c.resolve("latest");
+    assert_eq!(
+        r.entry.as_ref().map(|e| e.version.as_str()),
+        Some(latest.as_str())
+    );
+    assert_eq!(r.requested, norm);
+    let cap = c.capabilities("latest");
+    assert_eq!(cap.version, norm);
+    assert!(!cap.supported_features.is_empty());
+    assert!(!cap.beyond_catalog);
+}

@@ -353,9 +353,21 @@ impl Catalog {
         })
     }
 
+    /// 目标版本规范化：`latest`/空 → 目录最新版本号。
+    pub fn canonical_requested(&self, requested: &str) -> String {
+        let norm = normalize_version(requested);
+        if norm.is_empty() || norm.eq_ignore_ascii_case("latest") {
+            self.latest_version()
+                .map(|v| normalize_version(&v.version))
+                .unwrap_or(norm)
+        } else {
+            norm
+        }
+    }
+
     /// 解析目标版本：精确命中，或回退到不高于目标的最近版本（近似）。
     pub fn resolve(&self, requested: &str) -> ResolveResult {
-        let requested = normalize_version(requested);
+        let requested = self.canonical_requested(requested);
         let exact = self
             .versions
             .iter()
@@ -390,7 +402,7 @@ impl Catalog {
         requested: &str,
         base_root: Option<&Path>,
     ) -> Result<Option<ResolvedBase>, CatalogError> {
-        let requested = normalize_version(requested);
+        let requested = self.canonical_requested(requested);
         // 从近到远找第一个带快照且不高于目标的条目
         let mut candidates: Vec<&XimeVersion> = self
             .versions

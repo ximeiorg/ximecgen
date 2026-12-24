@@ -104,6 +104,10 @@ struct Press {
     rect: Rect,
     /// 长按是否已触发。
     long_fired: bool,
+    /// 移动超过容差：取消长按。
+    long_cancelled: bool,
+    /// 下一次连发时间（长按 repeat）。
+    repeat_next: Option<u64>,
     /// 直接执行型长按（单项且无气泡）：抬手时提交。
     long_direct: Option<KeyAction>,
     direction: Option<Direction>,
@@ -212,9 +216,37 @@ impl InteractionMachine {
                 let ready = self
                     .press
                     .as_ref()
-                    .is_some_and(|p| !p.long_fired && p.direction.is_none());
+                    .is_some_and(|p| !p.long_fired && !p.long_cancelled && p.direction.is_none());
                 if ready && *time_ms - self.press.as_ref().unwrap().start_time >= LONG_PRESS_MS {
                     self.fire_long_press();
+                }
+                // 长按连发（repeat: true；内置 delete 长按重复删除）
+                let mut cmds = Vec::new();
+                if let Some(p) = self.press.as_mut() {
+                    if p.long_fired {
+                        let repeat_action = if let Some(a) = &p.long_direct {
+                            a.repeat.then(|| (p.key.clone(), a.clone()))
+                        } else {
+                            p.bubble.as_ref().and_then(|b| {
+                                let idx = b.selected.unwrap_or(0);
+                                b.items.get(idx).and_then(|it| {
+                                    it.action.repeat.then(|| (p.key.clone(), it.action.clone()))
+                                })
+                            })
+                        };
+                        if let Some((key, action)) = repeat_action {
+                            let due = p.repeat_next.unwrap_or_else(|| *time_ms + 350);
+                            if *time_ms >= due {
+                                p.repeat_next = Some(*time_ms + 80);
+                                self.run_action(&key, &action, &mut cmds);
+                            } else if p.repeat_next.is_none() {
+                                p.repeat_next = Some(due);
+                            }
+                        }
+                    }
+                }
+                if !cmds.is_empty() {
+                    self.frame.commands.extend(cmds);
                 }
                 self.rebuild_frame();
             }
@@ -266,6 +298,8 @@ impl InteractionMachine {
             start_time: t,
             rect,
             long_fired: false,
+            long_cancelled: false,
+            repeat_next: None,
             long_direct: None,
             direction: None,
             bubble: None,
@@ -289,12 +323,18 @@ impl InteractionMachine {
             return;
         }
 
-        let (key, start) = {
+        let (key, start, long_fired) = {
             let p = self.press.as_ref().unwrap();
-            (p.key.clone(), p.start)
+            (p.key.clone(), p.start, p.long_fired)
         };
         let dx = x - start.0;
         let dy = y - start.1;
+        // 长按容差：未触发长按前移动超过 5dp 取消长按
+        if !long_fired && dx.hypot(dy) > LONG_PRESS_MOVE_TOLERANCE_DP {
+            if let Some(p) = self.press.as_mut() {
+                p.long_cancelled = true;
+            }
+        }
         let tv = self.threshold_v();
         let th = self.threshold_h();
 
@@ -326,6 +366,12 @@ impl InteractionMachine {
                 // 滑动气泡（bubble: true 且非纯 key 显示）
                 if crossed && action.bubble && action.display != DisplayMode::Key {
                     self.open_swipe_bubble(&key, &action);
+                }
+            } else if key == "delete" && matches!(dir, Direction::Up | Direction::Down) && committed
+            {
+                // 内置 delete 变体：上滑清空 / 下滑撤回（无绑定配置）
+                if let Some(p) = self.press.as_mut() {
+                    p.direction = Some(dir);
                 }
             }
         }
@@ -772,6 +818,7 @@ impl InteractionMachine {
                     anchor_key: p.key.clone(),
                     items: items_ir,
                     selected: b.selected,
+                    opacity: 1.0,
                 }));
                 animation = Some(AnimSpec {
                     duration_ms: BUBBLE_ANIM_MS,
@@ -804,6 +851,7 @@ fn builtin_long_press(key: &str) -> Vec<KeyAction> {
             value: String::new(),
             label: "删除".into(),
             display: DisplayMode::Key,
+            repeat: true,
             ..Default::default()
         }],
         "space" => vec![KeyAction {

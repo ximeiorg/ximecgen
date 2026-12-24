@@ -192,6 +192,9 @@ fn collect_source(
                     rejected,
                 )?;
             }
+            for (path, reason) in contents.skipped {
+                rejected.push(json!({ "path": path, "why": format!("{reason}（已跳过）") }));
+            }
             return Ok(());
         }
         place(base, &name, &bytes, r#as, dry_run, added, rejected)?;

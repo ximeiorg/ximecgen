@@ -145,7 +145,7 @@ fn command_tree() -> serde_json::Value {
         "preview": {
             "about": "预览（配置 → SceneIR/PNG/命中图；阶段 2.4）",
             "subcommands": {
-                "scene": { "args": ["target"], "flags": ["-o <out>", "--base <v>", "--width <dp>", "--height <dp>", "--scale <n>", "--dark light|dark|follow-system", "--device phone-portrait|phone-landscape|tablet|floating", "--section <id>", "--candidates <a,b>", "--scheme <name>", "--language <name>", "--ascii", "--shift off|single|caps", "--safe-area <t,r,b,l>", "--font <path>", "--meta"] },
+                "scene": { "args": ["target"], "flags": ["-o <out>", "--base <v>", "--width <dp>", "--height <dp>", "--scale <n>", "--dark light|dark|follow-system", "--device phone-portrait|phone-landscape|tablet|floating", "--section <id>", "--candidates <a,b>", "--scheme <name>", "--language <name>", "--ascii", "--shift off|single|caps", "--safe-area <t,r,b,l>", "--font <path>", "--backdrop none|warm|cool|night", "--meta"] },
                 "render": { "args": ["target"], "flags": ["同 scene", "-o <png>", "--meta"] },
                 "hitmap": { "args": ["target"], "flags": ["同 scene", "-o <png>", "--meta"] },
             }
@@ -191,7 +191,8 @@ fn command_tree() -> serde_json::Value {
 
 /// 静态补全脚本（命令树与 selfdesc commands 同源维护）。
 fn completion_script(shell: &str) -> Result<String, CliError> {
-    const TOP: &str = "project doc version tools export import preview template resource snapshot";
+    const TOP: &str =
+        "project doc version tools export import bundle preview template resource snapshot";
     const SUBS: &[(&str, &str)] = &[
         (
             "project",
@@ -203,6 +204,7 @@ fn completion_script(shell: &str) -> Result<String, CliError> {
         ),
         ("version", "list show features matrix"),
         ("tools", "help commands schema-version completions"),
+        ("bundle", ""),
         ("preview", "scene render hitmap"),
         ("template", "list show use save-as sync"),
         ("resource", "list add remove"),

@@ -262,10 +262,8 @@ pub fn run(command: ProjectCommand) -> Result<Output, CliError> {
             // 校验可解析
             parser::yaml_to_value(&text)
                 .map_err(|e| CliError::new("parse", format!("导入校验失败: {e}")))?;
-            std::fs::write(&project.custom_path, &text).map_err(|e| {
-                CliError::new("io", format!("{}: {e}", project.custom_path.display()))
-            })?;
-            let _ = atomic;
+            let custom_path = project.custom_path.display().to_string();
+            crate::write_output(Some(&custom_path), &text, atomic)?;
             Ok(Output {
                 data: json!({ "dir": dir, "custom": project.custom_path.display().to_string() }),
                 text: format!("已导入 {file} → {}", project.custom_path.display()),

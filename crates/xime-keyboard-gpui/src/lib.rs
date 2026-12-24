@@ -40,13 +40,13 @@ use gpui_kit::{
 };
 use xime_config_core::gesture::KeyBinding;
 use xime_keyboard_core::interaction::{
-    BubblePalette, Command, InputEvent, InteractionFrame, InteractionMachine, KeyVisualState,
-    MachineOptions, PreviewMode,
+    AnimSpec, BubblePalette, Command, InputEvent, InteractionFrame, InteractionMachine,
+    KeyVisualState, MachineOptions, PreviewMode,
 };
 use xime_keyboard_core::{
     DeviceProfile, Fill, KeyMeta, KeyboardScene, Node, OverlayNode, RoundedRectNode,
 };
-use xime_keyboard_render::{render_overlay_nodes, BubbleColors, RenderCache, RenderEnv};
+use xime_keyboard_render::{render_overlay_region, BubbleColors, RenderCache, RenderEnv};
 
 pub use build::BuildOutput;
 pub use props::{device_dims, PreviewFit, PreviewProps, PreviewZoom};
@@ -103,8 +103,14 @@ pub struct KeyboardPreview {
     render_cache: RenderCache,
     /// 防抖代际（只让最后一次 set_props 触发渲染）。
     render_gen: u64,
-    /// 按压缩放动画：(开始时刻, 时长 ms, 目标 scale)。
-    anim_start: Option<(Instant, u32, f32)>,
+    /// 后台渲染单飞：在飞时新请求合并到 pending（避免并发拿空 RenderEnv）。
+    render_in_flight: bool,
+    render_pending: bool,
+    /// overlay 单飞（与渲染共享 env，串行化）。
+    overlay_in_flight: bool,
+    overlay_pending: bool,
+    /// overlay 动画：(开始时刻, 时长 ms)；按压缩放/气泡淡入消费。
+    anim_start: Option<(Instant, u32)>,
     /// 诊断（错误横幅）。
     error: Option<SharedString>,
     /// 状态摘要。
@@ -125,8 +131,10 @@ pub struct KeyboardPreview {
     last_output: String,
     /// 最近选中键（KeySelected diff）。
     last_selected: Option<String>,
-    /// overlay 位图（透明底；合成在基础帧上）。
+    /// overlay 位图（脏区裁剪；透明底，合成在基础帧上）。
     overlay: Option<Arc<RenderImage>>,
+    /// overlay 位图在场景中的像素区域 `(x, y, w, h)`。
+    overlay_bounds: Option<(u32, u32, u32, u32)>,
     overlay_rev: u64,
     applied_overlay_rev: u64,
     /// 气泡/按压配色（KeyboardPalette 提取；机器选项）。
@@ -157,6 +165,10 @@ impl KeyboardPreview {
             env: RenderEnv::default(),
             render_cache: RenderCache::default(),
             render_gen: 0,
+            render_in_flight: false,
+            render_pending: false,
+            overlay_in_flight: false,
+            overlay_pending: false,
             anim_start: None,
             error: None,
             hash: String::new(),
@@ -169,6 +181,7 @@ impl KeyboardPreview {
             last_output: String::new(),
             last_selected: None,
             overlay: None,
+            overlay_bounds: None,
             overlay_rev: 0,
             applied_overlay_rev: 0,
             palette: BubblePalette {
@@ -190,8 +203,8 @@ impl KeyboardPreview {
         let config_changed = props.custom != self.props.custom || props.target != self.props.target;
         let view_changed = props.view_changed(&self.props);
         let display_changed = props.fit != self.props.fit || props.zoom != self.props.zoom;
-        // 字体集合变化 → 重建空环境 + 缓存失效（旧库无按路径卸载；层哈希不含字体）
-        if props.font_files != self.props.font_files {
+        // 字体/资源变化 → 重建空环境 + 缓存失效（旧库无按路径卸载；层哈希不含字体）
+        if props.font_files != self.props.font_files || props.asset_rev != self.props.asset_rev {
             self.env = RenderEnv::default();
             self.render_cache.invalidate();
         }
@@ -335,8 +348,8 @@ impl KeyboardPreview {
         }
         let frame = m.handle(&InputEvent::Tick { time_ms }).clone();
         self.consume_frame(frame, cx);
-        // 按压动画（AnimSpec.scale，100ms）：按压期间 16ms 推进 overlay 缩放
-        if let Some((start, dur, _)) = self.anim_start {
+        // overlay 动画（按压缩放/气泡淡入）：按压期间 16ms 推进
+        if let Some((start, dur)) = self.anim_start {
             if start.elapsed().as_millis() < dur as u128 + 16 {
                 self.request_overlay(cx);
             }
@@ -425,18 +438,13 @@ impl KeyboardPreview {
                 command: cmd.clone(),
             });
         }
-        // 动画起点：按压缩放/气泡出现时记时（AnimSpec 由 overlay 重绘消费）
-        let prev_anim = self
-            .last_frame
-            .as_ref()
-            .and_then(|f| f.animation.as_ref())
-            .is_some();
-        if let Some(anim) = frame.animation.as_ref() {
-            if !prev_anim {
-                self.anim_start = Some((Instant::now(), anim.duration_ms, anim.scale));
-            }
-        } else {
-            self.anim_start = None;
+        // 动画起点：AnimSpec 变化（按压 → 气泡切换）时重新记时
+        let prev_anim = self.last_frame.as_ref().and_then(|f| f.animation.as_ref());
+        if frame.animation.as_ref() != prev_anim {
+            self.anim_start = frame
+                .animation
+                .as_ref()
+                .map(|a| (Instant::now(), a.duration_ms));
         }
         // 编辑态选中键（diff 去重）
         if self.props.mode == PreviewMode::Select
@@ -483,6 +491,10 @@ impl KeyboardPreview {
 
     /// overlay 位图后台重绘（透明底、单飞；空 overlay 且无旧图 → 跳过）。
     fn request_overlay(&mut self, cx: &mut Context<Self>) {
+        if self.render_in_flight || self.overlay_in_flight {
+            self.overlay_pending = true;
+            return;
+        }
         let Some(scene) = self.scene.clone() else {
             return;
         };
@@ -492,31 +504,28 @@ impl KeyboardPreview {
             .map(|m| m.frame().clone())
             .unwrap_or_default();
         let mut nodes = overlay_nodes(&scene.keys, &frame, self.accent);
-        // 按压动画进度（0→1）：press overlay 矩形按 AnimSpec.scale 缩放
-        if let (Some((start, dur, target_scale)), Some(anim)) =
-            (self.anim_start, frame.animation.as_ref())
-        {
+        // 动画进度（0→1）：按压缩放 + 气泡淡入（共享图元变换）
+        if let (Some((start, dur)), Some(anim)) = (self.anim_start, frame.animation.as_ref()) {
             let p = if dur == 0 {
                 1.0
             } else {
                 (start.elapsed().as_millis() as f32 / dur as f32).clamp(0.0, 1.0)
             };
-            let eased = 1.0 - (1.0 - p) * (1.0 - p);
-            let s = 1.0 - (1.0 - (target_scale * anim.scale).clamp(0.5, 1.0)) * eased;
-            nodes = scale_press_nodes(nodes, s);
+            nodes = animate_overlay_nodes(nodes, anim, p);
         }
         let has = !nodes.is_empty();
         if !has && self.overlay.is_none() {
             return;
         }
         self.overlay_rev += 1;
+        self.overlay_in_flight = true;
         let rev = self.overlay_rev;
         let mut env = std::mem::take(&mut self.env);
         let weak = cx.entity().downgrade();
         let (tx, rx) = oneshot::channel();
         cx.background_spawn(async move {
             let img = if has {
-                Some(render_overlay_nodes(&scene, &nodes, &mut env))
+                render_overlay_region(&scene, &nodes, &mut env)
             } else {
                 None
             };
@@ -529,12 +538,24 @@ impl KeyboardPreview {
                     if let Some(this) = weak.upgrade() {
                         this.update(cx, |this, cx| {
                             this.env = env;
-                            if rev < this.applied_overlay_rev {
-                                return;
+                            this.overlay_in_flight = false;
+                            if rev >= this.applied_overlay_rev {
+                                this.applied_overlay_rev = rev;
+                                match img {
+                                    Some((i, (ox, oy))) => {
+                                        let (w, h) = i.dimensions();
+                                        this.overlay_bounds = Some((ox, oy, w, h));
+                                        this.overlay = Some(Arc::new(RenderImage::new(vec![
+                                            image::Frame::new(i),
+                                        ])));
+                                    }
+                                    None => {
+                                        this.overlay = None;
+                                        this.overlay_bounds = None;
+                                    }
+                                }
                             }
-                            this.applied_overlay_rev = rev;
-                            this.overlay =
-                                img.map(|i| Arc::new(RenderImage::new(vec![image::Frame::new(i)])));
+                            this.pump_pending(cx);
                             cx.notify();
                         });
                     }
@@ -594,7 +615,12 @@ impl KeyboardPreview {
 
     /// 触发后台构建（background 线程阻塞执行 resolve + render）。
     fn request_render(&mut self, cx: &mut Context<Self>) {
+        if self.render_in_flight || self.overlay_in_flight {
+            self.render_pending = true;
+            return;
+        }
         self.requested_rev += 1;
+        self.render_in_flight = true;
         let rev = self.requested_rev;
         let props = self.props.clone();
         let env = std::mem::take(&mut self.env);
@@ -622,23 +648,29 @@ impl KeyboardPreview {
 
     /// 后台产物落回 UI（stale revision 丢弃；错误总是显示）。
     fn apply(&mut self, out: BuildOutput, rev: u64, cx: &mut Context<Self>) {
-        // 环境/缓存先收回（无论新旧）
-        self.env = out.env;
-        self.render_cache = out.cache;
+        self.render_in_flight = false;
         if let Some(error) = out.error {
-            self.error = Some(error.clone().into());
+            self.env = out.env;
+            self.render_cache = out.cache;
             if rev >= self.applied_rev {
+                self.error = Some(error.clone().into());
                 cx.emit(PreviewEvent::Error {
                     revision: rev,
                     message: error,
                 });
             }
+            self.pump_pending(cx);
             cx.notify();
             return;
         }
         if rev < self.applied_rev {
+            self.env = out.env;
+            self.render_cache = out.cache;
+            self.pump_pending(cx);
             return; // stale：已被更新的请求取代
         }
+        self.env = out.env;
+        self.render_cache = out.cache;
         self.applied_rev = rev;
         self.frame = out.frame.map(|f| Arc::new(RenderImage::new(vec![f])));
         self.natural = Some(out.size);
@@ -673,6 +705,7 @@ impl KeyboardPreview {
         self.rebuild_machine();
         // overlay 复位（新场景仍可能有选中高亮 → 重新请求）
         self.overlay = None;
+        self.overlay_bounds = None;
         self.request_overlay(cx);
         cx.emit(PreviewEvent::Rendered {
             revision: rev,
@@ -680,7 +713,23 @@ impl KeyboardPreview {
             key_count: self.key_count,
             base_version: self.base_version.clone(),
         });
+        self.pump_pending(cx);
         cx.notify();
+    }
+
+    /// 单飞收尾：按优先级补发被合并的渲染/overlay 请求。
+    fn pump_pending(&mut self, cx: &mut Context<Self>) {
+        if self.render_in_flight || self.overlay_in_flight {
+            return;
+        }
+        if self.render_pending {
+            self.render_pending = false;
+            self.overlay_pending = false;
+            self.request_render(cx);
+        } else if self.overlay_pending {
+            self.overlay_pending = false;
+            self.request_overlay(cx);
+        }
     }
 }
 
@@ -697,12 +746,14 @@ impl Render for KeyboardPreview {
         let interactive = self.props.mode != PreviewMode::Static;
         let pressing = self.pressing;
         let overlay = self.overlay.clone();
+        let overlay_bounds = self.overlay_bounds;
         let origin = self.origin.clone();
         let scale = self.props.scale;
         let frame_img = self.frame.clone();
         let src_owned = src;
         let pan = self.view_pan;
         let self_view_zoom = self.view_zoom;
+        let key_regions = self.hit_regions();
         // 舞台内容构建（s = 显示缩放；stage 尺寸定居中偏移）。
         // 坐标换算：窗口 pos → 图像原点（paint 回写）→ 纹理 px → dp
         // （pan/zoom 已含在元素实际位置里，origin 每帧回写）。
@@ -745,14 +796,43 @@ impl Render for KeyboardPreview {
                         .maybe_src(src_owned)
                         .origin_out(origin.clone()),
                 );
-            // overlay 位图（透明底合成；按压/气泡/选中高亮）
-            if let Some(ov) = &overlay {
-                wrapper = wrapper.child(div().absolute().inset_0().child(PreviewImage::new(
-                    "ovl",
-                    ov.clone(),
-                    px(disp_w),
-                    px(disp_h),
-                )));
+            // overlay 位图（脏区裁剪；按压/气泡/选中高亮）
+            if let (Some(ov), Some((ox, oy, ow, oh))) = (&overlay, overlay_bounds) {
+                let left = (ox as f32 - cropf.0) * s;
+                let top = (oy as f32 - cropf.1) * s;
+                let w = (ow as f32 * s).max(1.);
+                let h = (oh as f32 * s).max(1.);
+                wrapper = wrapper.child(
+                    div()
+                        .absolute()
+                        .left(px(left))
+                        .top(px(top))
+                        .w(px(w))
+                        .h(px(h))
+                        .child(PreviewImage::new("ovl", ov.clone(), px(w), px(h))),
+                );
+            }
+            // 逐键无障碍语义子树：每个键一个 Button 节点（label/description/坐标；
+            // 鼠标事件冒泡到 wrapper 由共享状态机统一处理）
+            for (key_id, pointer, rect) in &key_regions {
+                let kx = ((rect.x * scale) - cropf.0) * s;
+                let ky = ((rect.y * scale) - cropf.1) * s;
+                let kw = (rect.w * scale * s).max(1.);
+                let kh = (rect.h * scale * s).max(1.);
+                let mut node = div()
+                    .id(gpui_kit::ElementId::from(format!("preview-key-{key_id}")))
+                    .role(Role::Button)
+                    .accessibility_id(format!("preview-key-{key_id}"))
+                    .aria_label(format!("键 {key_id}"))
+                    .absolute()
+                    .left(px(kx))
+                    .top(px(ky))
+                    .w(px(kw))
+                    .h(px(kh));
+                if let Some(p) = pointer {
+                    node = node.aria_description(p.clone());
+                }
+                wrapper = wrapper.child(node);
             }
             // 指针按下（图像层；捕获层在 root 上）
             if interactive {
@@ -922,10 +1002,13 @@ impl Render for KeyboardPreview {
     }
 }
 
-/// overlay 图元装配：frame.overlays + Active 键高亮
-/// （选中键/Shift——core 只报 key_states，高亮图元由显示层合成）。
-/// 按压 overlay 缩放（围绕键中心；动画 progress 插值后的 scale）。
-fn scale_press_nodes(nodes: Vec<Node>, scale: f32) -> Vec<Node> {
+/// overlay 动画变换（progress 0→1，ease-out）：
+/// - 按压 overlay 围绕键中心按 `AnimSpec.scale` 缩放；
+/// - 气泡（含气泡指针）整体淡入（存在 Bubble 时生效），其余图元不变。
+fn animate_overlay_nodes(nodes: Vec<Node>, anim: &AnimSpec, progress: f32) -> Vec<Node> {
+    let eased = 1.0 - (1.0 - progress.clamp(0.0, 1.0)).powi(2);
+    let has_bubble = nodes.iter().any(|n| matches!(n, Node::Bubble(_)));
+    let scale = 1.0 - (1.0 - anim.scale.clamp(0.5, 1.0)) * eased;
     nodes
         .into_iter()
         .map(|n| match n {
@@ -940,6 +1023,18 @@ fn scale_press_nodes(nodes: Vec<Node>, scale: f32) -> Vec<Node> {
                     }
                 }
                 Node::Overlay(ov)
+            }
+            Node::Overlay(mut ov) if has_bubble && ov.kind == "bubble_pointer" => {
+                for c in ov.content.iter_mut() {
+                    if let Node::RoundedRect(rr) = c {
+                        rr.opacity = (rr.opacity * eased).clamp(0.0, 1.0);
+                    }
+                }
+                Node::Overlay(ov)
+            }
+            Node::Bubble(mut b) if has_bubble => {
+                b.opacity = (b.opacity * eased).clamp(0.0, 1.0);
+                Node::Bubble(b)
             }
             other => other,
         })
@@ -1031,5 +1126,110 @@ mod tests {
             ..Default::default()
         };
         assert!(overlay_nodes(&keys, &frame2, 0xFF8F73E2).is_empty());
+    }
+
+    fn bubble_node(opacity: f32) -> Node {
+        Node::Bubble(xime_keyboard_core::BubbleNode {
+            rect: xime_keyboard_core::Rect {
+                x: 10.,
+                y: 10.,
+                w: 80.,
+                h: 40.,
+            },
+            anchor_key: "q".into(),
+            items: Vec::new(),
+            selected: None,
+            opacity,
+        })
+    }
+
+    #[test]
+    fn animate_overlay_fades_bubble_and_scales_press() {
+        let press = Node::Overlay(OverlayNode {
+            kind: "press".into(),
+            content: vec![Node::RoundedRect(RoundedRectNode {
+                rect: xime_keyboard_core::Rect {
+                    x: 10.,
+                    y: 20.,
+                    w: 100.,
+                    h: 40.,
+                },
+                radii: [8.0; 4],
+                fill: Fill::Color(0xFF00_0000),
+                opacity: 1.0,
+                shadow: None,
+                rim: None,
+                blur_radius: None,
+            })],
+        });
+        let pointer = Node::Overlay(OverlayNode {
+            kind: "bubble_pointer".into(),
+            content: vec![Node::RoundedRect(RoundedRectNode {
+                rect: xime_keyboard_core::Rect {
+                    x: 20.,
+                    y: 50.,
+                    w: 40.,
+                    h: 10.,
+                },
+                radii: [8.0; 4],
+                fill: Fill::Color(0xFF00_0000),
+                opacity: 1.0,
+                shadow: None,
+                rim: None,
+                blur_radius: None,
+            })],
+        });
+        let anim = AnimSpec {
+            duration_ms: 150,
+            scale: 0.96,
+        };
+        // progress 0：气泡与指针透明，按压保持初始尺寸
+        let start = animate_overlay_nodes(
+            vec![press.clone(), pointer.clone(), bubble_node(1.0)],
+            &anim,
+            0.0,
+        );
+        match &start[0] {
+            Node::Overlay(o) => match &o.content[0] {
+                Node::RoundedRect(r) => assert_eq!((r.rect.x, r.rect.w), (10., 100.)),
+                _ => panic!(),
+            },
+            _ => panic!(),
+        }
+        match &start[1] {
+            Node::Overlay(o) => match &o.content[0] {
+                Node::RoundedRect(r) => assert_eq!(r.opacity, 0.0),
+                _ => panic!(),
+            },
+            _ => panic!(),
+        }
+        match &start[2] {
+            Node::Bubble(b) => assert_eq!(b.opacity, 0.0),
+            _ => panic!(),
+        }
+        // progress 1：气泡不透明，按压按 AnimSpec.scale 收缩（仅一次）
+        let end = animate_overlay_nodes(vec![press, pointer, bubble_node(1.0)], &anim, 1.0);
+        match &end[0] {
+            Node::Overlay(o) => match &o.content[0] {
+                Node::RoundedRect(r) => {
+                    assert!((r.rect.w - 96.0).abs() < 1e-3);
+                    assert!((r.rect.x - 12.0).abs() < 1e-3);
+                    assert_eq!(r.opacity, 1.0);
+                }
+                _ => panic!(),
+            },
+            _ => panic!(),
+        }
+        match &end[1] {
+            Node::Overlay(o) => match &o.content[0] {
+                Node::RoundedRect(r) => assert_eq!(r.opacity, 1.0),
+                _ => panic!(),
+            },
+            _ => panic!(),
+        }
+        match &end[2] {
+            Node::Bubble(b) => assert_eq!(b.opacity, 1.0),
+            _ => panic!(),
+        }
     }
 }

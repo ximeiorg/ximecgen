@@ -126,6 +126,9 @@ pub fn build_render(
 
     // 字体：空库起步（渲染确定性），宿主显式提供字体文件；集合变化由组件
     // 重置环境处理（此处仅在环境为空时加载）
+    if let Some(root) = &props.asset_root {
+        env.images.set_root(root);
+    }
     if env.fonts.is_empty() {
         for p in &props.font_files {
             let _ = env.fonts.load_font_file(p);
@@ -151,6 +154,7 @@ pub fn build_render(
         language: None,
         candidate_bar,
         fonts: Default::default(),
+        backdrop: props.backdrop,
     };
     let mut scene = build_scene(&cfg, &ctx);
     scene.target_version = target_version

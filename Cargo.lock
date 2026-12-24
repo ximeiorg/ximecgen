@@ -8538,6 +8538,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "ureq",
  "xime-config-core",
  "xime-versions",
  "zip",
@@ -8576,6 +8577,7 @@ dependencies = [
 name = "ximecgen-desktop"
 version = "0.1.0"
 dependencies = [
+ "futures",
  "gpui-kit",
  "image",
  "serde",

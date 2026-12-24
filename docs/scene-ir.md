@@ -25,6 +25,7 @@
 | `language` | 语言/方案名（空格键文案、候选栏示例等） |
 | `candidate_bar` | 候选栏状态：`items`（静态示例内容）+ `selected` 下标；缺省不显示 |
 | `fonts` | 字体资源表：字体族名 → 工程资源路径（查找规则 `docs/font-policy.md`） |
+| `backdrop` | 玻璃态预览模拟 backdrop：`none`（缺省）/`warm`/`cool`/`night`；在背景层最底绘制全屏渐变+装饰色块（预览近似） |
 
 - `KeyboardScene` 另带 `target_version`（目标 Xime 版本，黄金快照与兼容展示用）。
 
@@ -44,7 +45,7 @@
 | `Text` | 文本、字体族/字号/bold、颜色、`align`（center/left/right）+ `vertical`（top/center/bottom 基线锚点）、max_lines、ellipsize |
 | `Icon` | 语义图标 id（见下） |
 | `Image` | 背景图/模板资源 + fit（cover/contain/fill/fit_width/fit_height/none）+ overlay_alpha |
-| `Bubble` | 长按气泡/滑动提示背板：rect、anchor_key、items（rect/label/icon）、selected |
+| `Bubble` | 长按气泡/滑动提示背板：rect、anchor_key、items（rect/label/icon）、selected、opacity（淡入动画，缺省 1） |
 | `Overlay` | kind（按压高亮、滑动提示层等）+ content |
 
 图标 id 清单（v1，渲染器内置矢量路径）：`shift` / `shift_caps` / `delete` /

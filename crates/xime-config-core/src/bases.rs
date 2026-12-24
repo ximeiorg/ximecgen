@@ -13,6 +13,21 @@ use xime_versions::{Catalog, CatalogError};
 /// 内嵌最新基线快照（`fixtures/xime/base/xime.yaml`，HEAD b9e7b678）。
 pub const BUILTIN_BASE_YAML: &str = include_str!("../../../fixtures/xime/base/xime.yaml");
 
+/// 历史基座快照内嵌（发布二进制无 fixtures 目录时仍可按目标版本解析）。
+fn embedded_snapshot(snapshot_version: &str) -> Option<&'static str> {
+    Some(match snapshot_version {
+        "3.0.0" => include_str!("../../../fixtures/xime/base/3.0.0/xime.yaml"),
+        "3.2.0" => include_str!("../../../fixtures/xime/base/3.2.0/xime.yaml"),
+        "3.5.0" => include_str!("../../../fixtures/xime/base/3.5.0/xime.yaml"),
+        "3.6.0" => include_str!("../../../fixtures/xime/base/3.6.0/xime.yaml"),
+        "3.7.0" => include_str!("../../../fixtures/xime/base/3.7.0/xime.yaml"),
+        "3.7.1" => include_str!("../../../fixtures/xime/base/3.7.1/xime.yaml"),
+        "3.7.2" => include_str!("../../../fixtures/xime/base/3.7.2/xime.yaml"),
+        v if v.starts_with("3.7.3") => BUILTIN_BASE_YAML,
+        _ => return None,
+    })
+}
+
 /// 内嵌基线的 sha256（与 MANIFEST 一致，供校验/显示）。
 pub const BUILTIN_BASE_SHA256: &str =
     "812ef369397a341fa33604ab27fc014add3c618f3aab3467b9ca1d6120cf8059";
@@ -90,12 +105,10 @@ pub fn load_base(
         let approximated =
             resolved.snapshot_version != xime_versions::normalize_version(&requested);
         let text = resolved.text.clone().unwrap_or_else(|| {
-            // 目录有记录但无 base_root：回退内嵌（仅 latest 快照语义一致时）
-            if resolved.snapshot_version == "3.7.3" {
-                BUILTIN_BASE_YAML.to_string()
-            } else {
-                String::new()
-            }
+            // 目录有记录但无 base_root（发布二进制/仓库外）：按快照版本回退内嵌
+            embedded_snapshot(&resolved.snapshot_version)
+                .map(str::to_string)
+                .unwrap_or_default()
         });
         return Ok(LoadedBase {
             requested,
@@ -133,6 +146,18 @@ mod tests {
         let value = base.to_value().unwrap();
         assert_eq!(value["metadata"]["app_name"], "Xime");
         assert!(value["keyboard"]["qwerty"].is_object());
+    }
+
+    #[test]
+    fn embedded_snapshots_work_without_fixtures() {
+        let catalog = Catalog::builtin();
+        for ver in ["3.0.0", "3.5.0", "3.7.2"] {
+            let base = load_base(&catalog, Some(ver), None).unwrap();
+            assert_eq!(base.snapshot_version, ver);
+            assert!(base.to_value().is_ok(), "{ver} 内嵌基座应可解析");
+        }
+        let latest = load_base(&catalog, Some("latest"), None).unwrap();
+        assert!(latest.to_value().is_ok());
     }
 
     #[test]

@@ -186,13 +186,13 @@ impl Workspace {
         let group = {
             move |id: &'static str,
                   options: Vec<(String, bool)>,
-                  pick: ToolPick,
+                  pick: fn(usize) -> ToolPick,
                   colors: &ThemeColor,
                   weak: &gpui_kit::WeakEntity<Workspace>| {
                 let mut row = div().flex().flex_row().items_center().gap(rems(0.125));
                 for (i, (label, active)) in options.into_iter().enumerate() {
                     let w = weak.clone();
-                    let pk = pick.clone();
+                    let pk = pick(i);
                     let mut cell = div()
                         .id(gpui_kit::ElementId::from(format!("tool-{id}-{i}")))
                         .cursor_pointer()
@@ -249,6 +249,28 @@ impl Workspace {
             ("适应".to_string(), self.stage_zoom == PreviewZoom::Fit),
             ("100%".to_string(), self.stage_zoom == PreviewZoom::Actual),
         ];
+        let fit_opts = vec![
+            ("键盘".to_string(), self.fit == PreviewFit::Keyboard),
+            ("设备".to_string(), self.fit == PreviewFit::Device),
+        ];
+        let backdrop_opts = vec![
+            (
+                "无背景".to_string(),
+                self.stage_backdrop == PreviewBackdrop::None,
+            ),
+            (
+                "暖色".to_string(),
+                self.stage_backdrop == PreviewBackdrop::Warm,
+            ),
+            (
+                "冷色".to_string(),
+                self.stage_backdrop == PreviewBackdrop::Cool,
+            ),
+            (
+                "夜色".to_string(),
+                self.stage_backdrop == PreviewBackdrop::Night,
+            ),
+        ];
         let mode_label = match self.mode {
             PreviewMode::Static => "静态",
             PreviewMode::Select => "选择",
@@ -263,38 +285,28 @@ impl Workspace {
             .py(rems(0.25))
             .border_b_1()
             .border_color(colors.border)
-            .child(group(
-                "dev",
-                dev_opts,
-                ToolPick::Device(0),
-                colors,
-                weak_ref,
-            ))
-            .child(group(
-                "dark",
-                dark_opts,
-                ToolPick::Dark(0),
-                colors,
-                weak_ref,
-            ))
+            .child(group("dev", dev_opts, ToolPick::Device, colors, weak_ref))
+            .child(group("dark", dark_opts, ToolPick::Dark, colors, weak_ref))
             .child(group(
                 "scheme",
                 scheme_opts,
-                ToolPick::Scheme(0),
+                ToolPick::Scheme,
                 colors,
                 weak_ref,
             ))
+            .child(group("zoom", zoom_opts, ToolPick::Zoom, colors, weak_ref))
             .child(group(
-                "zoom",
-                zoom_opts,
-                ToolPick::Zoom(0),
+                "backdrop",
+                backdrop_opts,
+                ToolPick::Backdrop,
                 colors,
                 weak_ref,
             ))
+            .child(group("fit", fit_opts, ToolPick::Fit, colors, weak_ref))
             .child(group(
                 "output",
                 vec![("输出区".to_string(), self.output_visible)],
-                ToolPick::OutputToggle,
+                |_| ToolPick::OutputToggle,
                 colors,
                 weak_ref,
             ))
@@ -379,6 +391,38 @@ impl Workspace {
                 .into();
                 self.sync_preview(cx);
             }
+            ToolPick::Backdrop(i) => {
+                self.stage_backdrop = match i {
+                    1 => PreviewBackdrop::Warm,
+                    2 => PreviewBackdrop::Cool,
+                    3 => PreviewBackdrop::Night,
+                    _ => PreviewBackdrop::None,
+                };
+                self.status = format!(
+                    "玻璃 backdrop:{}",
+                    match self.stage_backdrop {
+                        PreviewBackdrop::None => "无",
+                        PreviewBackdrop::Warm => "暖色",
+                        PreviewBackdrop::Cool => "冷色",
+                        PreviewBackdrop::Night => "夜色",
+                    }
+                )
+                .into();
+                self.sync_preview(cx);
+            }
+            ToolPick::Fit(i) => {
+                self.fit = if i == 1 {
+                    PreviewFit::Device
+                } else {
+                    PreviewFit::Keyboard
+                };
+                self.status = if self.fit == PreviewFit::Device {
+                    "取景:设备框".into()
+                } else {
+                    "取景:键盘裁切".into()
+                };
+                self.sync_preview(cx);
+            }
             ToolPick::OutputToggle => {
                 self.output_visible = !self.output_visible;
                 self.status = if self.output_visible {
@@ -401,11 +445,18 @@ impl Workspace {
         };
         self.status = format!("预览模式:{label}").into();
         let pv = self.preview.clone();
-        pv.update(cx, |p, cx| {
+        let props = pv.update(cx, |p, cx| {
             let mut props = p.props().clone();
             props.mode = mode;
-            p.set_props(props, cx);
+            p.set_props(props.clone(), cx);
+            props
         });
+        if let Some(w) = self.preview_win.as_ref().and_then(|w| w.upgrade()) {
+            w.update(cx, |root, cx| {
+                let pv = root.preview.clone();
+                pv.update(cx, |p, cx| p.set_props(props, cx));
+            });
+        }
         cx.notify();
     }
 }

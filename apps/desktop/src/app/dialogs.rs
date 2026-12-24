@@ -120,6 +120,7 @@ impl Workspace {
             ("⇧⌘S", "另存为…"),
             ("⌘I", "导入…"),
             ("⌘E", "导出 YAML…"),
+            ("⇧⌘E", "导出 .xly…"),
             ("⌘⇧T", "模板库"),
             ("⌘Z", "撤销"),
             ("⇧⌘Z", "重做"),
@@ -366,6 +367,53 @@ impl Workspace {
                 pick_mono_font_size,
             ),
         );
+        let row_template_source = {
+            let weak_sync = weak.clone();
+            div()
+                .flex()
+                .flex_col()
+                .gap(rems(0.25))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child("模板源（远端索引 URL 或本地路径）"),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(rems(0.5))
+                        .child(
+                            div().flex_1().child(
+                                Input::new(&self.template_source_input)
+                                    .id("settings-template-source")
+                                    .cleanable(true),
+                            ),
+                        )
+                        .child(
+                            Button::new("settings-template-sync")
+                                .label(if self.template_sync_busy {
+                                    "同步中…"
+                                } else {
+                                    "同步模板索引"
+                                })
+                                .small()
+                                .on_click(move |_, _, cx| {
+                                    if let Some(this) = weak_sync.upgrade() {
+                                        this.update(cx, |t, cx| t.sync_template_index(cx));
+                                    }
+                                }),
+                        ),
+                )
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child(self.template_sync_status.clone()),
+                )
+        };
         let close = {
             let weak_c = weak.clone();
             Button::new("settings-close")
@@ -417,8 +465,73 @@ impl Workspace {
                     .child(row_font)
                     .child(row_mono)
                     .child(row_font_ui)
+                    .child(row_template_source)
                     .child(div().pt(rems(0.25)).flex().justify_end().child(close)),
             )
+    }
+
+    /// 同步远端模板索引（后台拉取 → 本地缓存 → 刷新设置状态）。
+    pub(super) fn sync_template_index(&mut self, cx: &mut Context<Self>) {
+        if self.template_sync_busy {
+            return;
+        }
+        let source = self
+            .template_source_input
+            .read(cx)
+            .value()
+            .trim()
+            .to_string();
+        if source.is_empty() {
+            self.template_sync_status = "模板源不能为空".into();
+            cx.notify();
+            return;
+        }
+        self.settings.template_source = source.clone();
+        settings_save(&self.settings);
+        self.template_sync_busy = true;
+        self.template_sync_status = format!("同步中：{source}").into();
+        cx.notify();
+        let weak = cx.entity().downgrade();
+        let (tx, rx) = futures::channel::oneshot::channel();
+        cx.background_spawn(async move {
+            let res = xime_layouts::remote::load_index_text(&source).and_then(|text| {
+                let idx = xime_layouts::remote::parse_remote_index_yaml(&text)?;
+                Ok::<_, String>((text, idx))
+            });
+            let _ = tx.send(res);
+        })
+        .detach();
+        gpui_kit::App::spawn(cx, async move |cx| {
+            if let Ok(res) = rx.await {
+                cx.update(|cx| {
+                    if let Some(this) = weak.upgrade() {
+                        this.update(cx, |t, cx| {
+                            t.template_sync_busy = false;
+                            match res {
+                                Ok((text, idx)) => {
+                                    crate::state::template_index_cache_write(&text);
+                                    let remote = idx.layouts.len();
+                                    t.template_sync_status = format!(
+                                        "已同步 {remote} 个远端模板{}",
+                                        if idx.updated_at.is_empty() {
+                                            String::new()
+                                        } else {
+                                            format!("（更新于 {}）", idx.updated_at)
+                                        }
+                                    )
+                                    .into();
+                                }
+                                Err(e) => {
+                                    t.template_sync_status = format!("同步失败：{e}").into();
+                                }
+                            }
+                            cx.notify();
+                        });
+                    }
+                });
+            }
+        })
+        .detach();
     }
 
     /// 设置分段选择行（外观/字号共用）：点击 → `pick` 写设置 → 生效 + 持久化。

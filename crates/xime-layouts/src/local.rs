@@ -127,6 +127,17 @@ fn collect(dir: &Path, root: &Path, out: &mut Vec<String>) {
     }
 }
 
+/// 模板 id 安全校验（单段目录名；禁止路径分隔/穿越/隐藏空名）。
+pub fn valid_template_id(id: &str) -> bool {
+    !id.is_empty()
+        && id != "."
+        && id != ".."
+        && !id.starts_with('.')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+}
+
 /// 保存本地模板：custom + 资源 + template.json。
 pub fn save_local(
     store_root: &Path,
@@ -134,6 +145,20 @@ pub fn save_local(
     config_text: &str,
     assets: &[(&str, &[u8])],
 ) -> Result<(), String> {
+    if !valid_template_id(&meta.id) {
+        return Err(format!("非法模板 id：{}", meta.id));
+    }
+    for (rel, _) in assets {
+        if rel.is_empty()
+            || rel.starts_with('/')
+            || rel.contains('\\')
+            || rel
+                .split('/')
+                .any(|s| s.is_empty() || s == "." || s == "..")
+        {
+            return Err(format!("非法资源路径：{rel}"));
+        }
+    }
     let dir = store_root.join(&meta.id);
     std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     std::fs::write(dir.join("xime.custom.yaml"), config_text)
@@ -153,10 +178,63 @@ pub fn save_local(
 
 /// 本地模板资源字节读取（`<store>/<id>/<rel>`）。
 pub fn local_asset(store_root: &Path, id: &str, rel: &str) -> Option<Vec<u8>> {
+    if !valid_template_id(id)
+        || rel.is_empty()
+        || rel.starts_with('/')
+        || rel.contains('\\')
+        || rel
+            .split('/')
+            .any(|s| s.is_empty() || s == "." || s == "..")
+    {
+        return None;
+    }
     std::fs::read(store_root.join(id).join(rel)).ok()
 }
 
 /// 本地模板配置文本。
 pub fn local_config_text(store_root: &Path, id: &str) -> Option<String> {
+    if !valid_template_id(id) {
+        return None;
+    }
     std::fs::read_to_string(store_root.join(id).join("xime.custom.yaml")).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_traversal_ids_and_asset_paths() {
+        assert!(valid_template_id("my-theme_1"));
+        assert!(!valid_template_id("../evil"));
+        assert!(!valid_template_id("a/b"));
+        assert!(!valid_template_id(".."));
+        assert!(!valid_template_id(""));
+        let root = std::env::temp_dir().join(format!("xime-local-test-{}", std::process::id()));
+        let meta = LocalMeta {
+            id: "../evil".into(),
+            ..Default::default()
+        };
+        assert!(save_local(
+            &root,
+            &meta,
+            "metadata: {}
+",
+            &[]
+        )
+        .is_err());
+        let meta = LocalMeta {
+            id: "ok".into(),
+            ..Default::default()
+        };
+        assert!(save_local(
+            &root,
+            &meta,
+            "metadata: {}
+",
+            &[("../x", b"x")]
+        )
+        .is_err());
+        let _ = std::fs::remove_dir_all(&root);
+    }
 }

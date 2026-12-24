@@ -215,6 +215,7 @@ impl Workspace {
                             this.update(cx, |t, cx| {
                                 t.layout_key = Some(kn.clone());
                                 t.layout_sel = None;
+                                t.layout_key = None;
                                 cx.notify();
                             });
                         }
@@ -318,7 +319,12 @@ impl Workspace {
                 .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                     if let Some(this) = weak_h.upgrade() {
                         this.update(cx, |t, cx| {
-                            t.layout_slot_open = Some(slot_open.clone());
+                            t.layout_slot_open =
+                                if t.layout_slot_open.as_deref() == Some(slot_open.as_str()) {
+                                    None
+                                } else {
+                                    Some(slot_open.clone())
+                                };
                             cx.notify();
                         });
                     }

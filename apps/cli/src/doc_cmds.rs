@@ -267,14 +267,19 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
                 .iter()
                 .map(|s| s.id.as_str())
                 .collect();
-            let text = format!(
-                "Resolved：{} 段 [{}]，unsupported {}，warnings {}",
-                sections.len(),
-                sections.join(", "),
-                cfg.unsupported_fields.len(),
-                cfg.warnings.len()
-            );
-            let _ = format;
+            let text = match format.as_str() {
+                "yaml" => parser::value_to_yaml(&data)
+                    .map_err(|e| CliError::new("resolve", format!("{e}")))?,
+                "json" => serde_json::to_string_pretty(&data)
+                    .map_err(|e| CliError::new("resolve", format!("{e}")))?,
+                _ => format!(
+                    "Resolved：{} 段 [{}]，unsupported {}，warnings {}",
+                    sections.len(),
+                    sections.join(", "),
+                    cfg.unsupported_fields.len(),
+                    cfg.warnings.len()
+                ),
+            };
             Ok(Output { data, text })
         }
         DocCommand::Validate { target, strict } => {

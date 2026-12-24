@@ -285,12 +285,17 @@ fn run_layouts(
         }
         // 重生成 MANIFEST.json（模板目录全文件）
         let manifest_files = tree_files(&dest, LAYOUTS_EXCLUDE_TOP)?;
+        // 现有 MANIFEST 文件项格式为对象 {bytes, sha256}（builtin::verify_manifest 依赖）
+        let files_json: serde_json::Map<String, Value> = manifest_files
+            .into_iter()
+            .map(|(rel, (sha, bytes))| (rel, json!({ "bytes": bytes, "sha256": sha })))
+            .collect();
         let manifest = json!({
             "description": "Xime-layouts 模板快照（15 模板）；上游 README/LICENSE 与 previews/scripts 开发工具不随快照",
             "generated_at": today(),
             "upstream": "https://github.com/ximeiorg/xime-layouts",
             "templates": src_templates,
-            "files": manifest_files,
+            "files": files_json,
         });
         std::fs::write(
             dest.join("MANIFEST.json"),

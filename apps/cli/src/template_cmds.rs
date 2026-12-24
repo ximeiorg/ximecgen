@@ -446,17 +446,15 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
             dir,
             force,
         } => {
-            // 索引来源：URL 或本地路径
-            let text = if index.starts_with("http://") || index.starts_with("https://") {
-                ureq::get(&index)
-                    .call()
-                    .map_err(|e| CliError::new("net", format!("{index}: {e}")))?
-                    .into_string()
-                    .map_err(|e| CliError::new("net", format!("{index}: {e}")))?
-            } else {
-                std::fs::read_to_string(&index)
-                    .map_err(|e| CliError::new("io", format!("{index}: {e}")))?
-            };
+            // 索引来源：URL 或本地路径（共享 xime-layouts 拉取）
+            let text = xime_layouts::remote::load_index_text(&index).map_err(|e| {
+                let code = if index.starts_with("http://") || index.starts_with("https://") {
+                    "net"
+                } else {
+                    "io"
+                };
+                CliError::new(code, e)
+            })?;
             let value = xime_config_core::parser::yaml_to_value(&text)
                 .map_err(|e| CliError::new("parse", format!("索引: {e}")))?;
             let remote =
@@ -477,6 +475,7 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
                     .downloads
                     .iter()
                     .find(|d| d.url.ends_with(".xly") || d.url.ends_with(".zip"))
+                    .or_else(|| current.downloads.iter().find(|d| d.url.ends_with(".yaml")))
                     .or(current.downloads.first())
                     .ok_or_else(|| CliError::not_found(format!("{id} 无下载附件")))?;
                 let mut bytes = Vec::new();

@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 
 use cosmic_text::{Attrs, Buffer, CacheKey, Family, FontSystem, Metrics, Shaping};
 
@@ -122,10 +122,12 @@ pub struct ShapeKey {
     pub v_align: u8,
 }
 
-/// shaping 缓存（LRU 近似：超限整体清空；字体纪元变化整体失效）。
+/// shaping 缓存（真正 LRU：最近使用在尾，超限驱逐最久未用；字体纪元变化整体失效）。
 #[derive(Debug, Default)]
 pub struct ShapeCache {
     entries: HashMap<ShapeKey, Vec<ShapedRun>>,
+    /// 最近使用顺序（尾 = 最近使用）。
+    order: VecDeque<ShapeKey>,
     /// 上次快照的字体纪元。
     epoch: u64,
     /// 命中/未命中计数（性能测试与诊断）。
@@ -136,28 +138,43 @@ pub struct ShapeCache {
 impl ShapeCache {
     const LIMIT: usize = 512;
 
-    /// 取/存（自动处理字体纪元与超限清空）。
+    fn touch(&mut self, key: &ShapeKey) {
+        if let Some(pos) = self.order.iter().position(|k| k == key) {
+            self.order.remove(pos);
+        }
+        self.order.push_back(key.clone());
+    }
+
+    /// 取（自动处理字体纪元；命中刷新 LRU）。
     pub fn get(&mut self, key: &ShapeKey, fonts_epoch: u64) -> Option<&Vec<ShapedRun>> {
         if self.epoch != fonts_epoch {
             self.clear_all(fonts_epoch);
         }
-        if let Some(v) = self.entries.get(key) {
+        if self.entries.contains_key(key) {
             self.hits += 1;
-            return Some(v);
+            self.touch(key);
+            return self.entries.get(key);
         }
         self.misses += 1;
         None
     }
 
     pub fn insert(&mut self, key: ShapeKey, runs: Vec<ShapedRun>) {
-        if self.entries.len() >= Self::LIMIT {
-            self.entries.clear();
+        if !self.entries.contains_key(&key) {
+            while self.entries.len() >= Self::LIMIT {
+                let Some(oldest) = self.order.pop_front() else {
+                    break;
+                };
+                self.entries.remove(&oldest);
+            }
         }
+        self.touch(&key);
         self.entries.insert(key, runs);
     }
 
     pub fn clear_all(&mut self, fonts_epoch: u64) {
         self.entries.clear();
+        self.order.clear();
         self.epoch = fonts_epoch;
     }
 
@@ -254,5 +271,37 @@ mod tests {
             Family::Name(_)
         ));
         assert!(matches!(FontStore::default_family(None), Family::SansSerif));
+    }
+
+    fn key(text: &str) -> ShapeKey {
+        ShapeKey {
+            text: text.into(),
+            family: None,
+            size_px: 16,
+            bold: false,
+            align: 0,
+            wrap: false,
+            ellipsize: false,
+            max_lines: 1,
+            w_px: 100,
+            h_px: 20,
+            v_align: 0,
+        }
+    }
+
+    #[test]
+    fn shape_cache_evicts_least_recently_used() {
+        let mut cache = ShapeCache::default();
+        for i in 0..ShapeCache::LIMIT {
+            cache.insert(key(&i.to_string()), Vec::new());
+        }
+        assert!(cache.get(&key("0"), 0).is_some());
+        cache.insert(key("new"), Vec::new());
+        assert_eq!(cache.len(), ShapeCache::LIMIT);
+        assert!(cache.get(&key("1"), 0).is_none(), "最久未用应被驱逐");
+        assert!(cache.get(&key("0"), 0).is_some(), "刚命中的不应被驱逐");
+        assert!(cache.get(&key("new"), 0).is_some());
+        assert!(cache.get(&key("0"), 1).is_none());
+        assert_eq!(cache.len(), 0);
     }
 }

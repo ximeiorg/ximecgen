@@ -150,6 +150,7 @@ fn sample_scene() -> KeyboardScene {
             },
         ],
         selected: Some(0),
+        opacity: 1.0,
     }));
 
     // 键语义

@@ -57,12 +57,12 @@ pub struct CompatReport {
 }
 
 /// 内置 sound 名（无需随包资源）。
-const SOUND_BUILTIN: &[&str] = &["standard", "none"];
+const SOUND_BUILTIN: &[&str] = &["standard", "delete", "space", "enter", "none"];
 
 /// 兼容报告。
 pub fn compat_report(custom: &Value, catalog: &Catalog, target: &str) -> CompatReport {
-    let target_norm = xime_versions::normalize_version(target);
-    let resolve = catalog.resolve(&target_norm);
+    let resolve = catalog.resolve(target);
+    let target_norm = resolve.requested.clone();
     let unsupported = crate::resolved::collect_unsupported_pub(custom, catalog, &target_norm);
 
     // 资源要求：sound 引用 + 背景图 src
@@ -95,6 +95,20 @@ pub fn compat_report(custom: &Value, catalog: &Catalog, target: &str) -> CompatR
                 value: s.to_string(),
                 builtin,
             });
+        } else if path.contains("/keyboard/fonts/") {
+            // 工程字体路径（裸族名不算资源）
+            let ext = s.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
+            let looks_path =
+                s.contains('/') || matches!(ext.as_str(), "ttf" | "otf" | "ttc" | "woff" | "woff2");
+            if looks_path {
+                let builtin = s.starts_with("assets/") || s.starts_with("file://");
+                resources.push(ResourceRef {
+                    path,
+                    kind: "font".into(),
+                    value: s.to_string(),
+                    builtin,
+                });
+            }
         }
     }
 
@@ -116,7 +130,7 @@ pub fn compat_report(custom: &Value, catalog: &Catalog, target: &str) -> CompatR
         satisfied,
     };
 
-    let needs_xly = !resources.is_empty() || !unsupported.is_empty();
+    let needs_xly = resources.iter().any(|r| !r.builtin) || !unsupported.is_empty();
 
     CompatReport {
         target: target_norm,
@@ -147,7 +161,7 @@ pub fn prune_for_target(
     catalog: &Catalog,
     target: &str,
 ) -> (Value, Vec<UnsupportedField>) {
-    let target_norm = xime_versions::normalize_version(target);
+    let target_norm = catalog.resolve(target).requested;
     let unsupported = crate::resolved::collect_unsupported_pub(custom, catalog, &target_norm);
     let out = prune_unsupported(custom, &unsupported);
     (out, unsupported)
@@ -159,6 +173,30 @@ mod tests {
 
     fn catalog() -> Catalog {
         Catalog::builtin()
+    }
+
+    #[test]
+    fn latest_target_keeps_supported_fields() {
+        let custom = crate::parser::yaml_to_value(
+            r#"
+metadata:
+  app_name: Xime
+keyboard:
+  qwerty:
+    keys:
+      q:
+        tap:
+          value: q
+"#,
+        )
+        .unwrap();
+        let c = catalog();
+        let latest = xime_versions::normalize_version(&c.latest_version().unwrap().version);
+        let report = compat_report(&custom, &c, "latest");
+        assert_eq!(report.target, latest);
+        assert!(report.unsupported.is_empty(), "{:?}", report.unsupported);
+        let (_, removed) = prune_for_target(&custom, &c, "latest");
+        assert!(removed.is_empty(), "{removed:?}");
     }
 
     #[test]

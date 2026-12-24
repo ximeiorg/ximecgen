@@ -9,9 +9,12 @@ use std::path::PathBuf;
 use clap::Subcommand;
 use serde_json::{json, Value};
 use xime_config_core::{bases, resolved};
+use xime_keyboard_core::interaction::{
+    BubblePalette, InputEvent, InteractionMachine, MachineOptions, PreviewMode,
+};
 use xime_keyboard_core::layout::build_scene;
 use xime_keyboard_core::{
-    CandidateBar, DarkMode, DeviceProfile, PreviewContext, SafeArea, ShiftState,
+    CandidateBar, DarkMode, DeviceProfile, PreviewBackdrop, PreviewContext, SafeArea, ShiftState,
 };
 use xime_keyboard_render::{png_bytes, render_hitmap, render_scene_with, RenderEnv, RgbaImage};
 use xime_versions::Catalog;
@@ -28,6 +31,15 @@ pub enum PreviewCommand {
     Render(Shared),
     /// 命中图 PNG（键 hit_rect 编码，调试/自动化）
     Hitmap(Shared),
+}
+
+/// 模拟 backdrop 参数（与 PreviewBackdrop 对应）。
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
+pub enum BackdropArg {
+    None,
+    Warm,
+    Cool,
+    Night,
 }
 
 /// 共享参数集。
@@ -80,6 +92,12 @@ pub struct Shared {
     /// 字体文件（可重复；缺省扫工程根与 cwd 的 `assets/fonts`）
     #[arg(long = "font")]
     fonts: Vec<PathBuf>,
+    /// 玻璃态模拟 backdrop（none/warm/cool/night）
+    #[arg(long, value_enum, default_value = "none")]
+    backdrop: BackdropArg,
+    /// 交互状态预演（`<key>:<tap|double_tap|long_press|swipe_up|swipe_down|swipe_left|swipe_right>`）
+    #[arg(long)]
+    interaction: Option<String>,
     /// 输出 `--meta` JSON（尺寸/哈希/键数）
     #[arg(long)]
     meta: bool,
@@ -129,6 +147,12 @@ impl Shared {
                 selected: Some(0),
             }),
             fonts: Default::default(),
+            backdrop: match self.backdrop {
+                BackdropArg::Warm => PreviewBackdrop::Warm,
+                BackdropArg::Cool => PreviewBackdrop::Cool,
+                BackdropArg::Night => PreviewBackdrop::Night,
+                BackdropArg::None => PreviewBackdrop::None,
+            },
         };
         let tablet = matches!(device, DeviceProfile::Tablet);
         (ctx, tablet)
@@ -171,18 +195,27 @@ fn build_and_render(kind: &str, shared: &Shared) -> Result<Built, CliError> {
     let mut scene = build_scene(&cfg, &ctx);
     scene.target_version = target_version.or_else(|| Some(loaded.snapshot_version.clone()));
 
-    // 字体：显式 --font ?: 工程根/文件同级/cwd 的 assets/fonts
+    // 资源根（工程图片 themes/ 解析）+ 字体：显式 --font ?: 工程根/文件同级/cwd 的 fonts + assets/fonts
     let mut env = RenderEnv::default();
+    if let Target::Project(p) = &tgt {
+        env.images.set_root(&p.dir);
+    }
     let mut roots = shared.fonts.clone();
     if roots.is_empty() {
         match &tgt {
-            Target::Project(p) => roots.push(p.dir.join("assets/fonts")),
-            Target::File { path, .. } => roots.push(
-                path.parent()
-                    .unwrap_or(std::path::Path::new("."))
-                    .join("assets/fonts"),
-            ),
-            Target::Stdin { .. } => roots.push(PathBuf::from("assets/fonts")),
+            Target::Project(p) => {
+                roots.push(p.dir.join("fonts"));
+                roots.push(p.dir.join("assets/fonts"));
+            }
+            Target::File { path, .. } => {
+                let parent = path.parent().unwrap_or(std::path::Path::new("."));
+                roots.push(parent.join("fonts"));
+                roots.push(parent.join("assets/fonts"));
+            }
+            Target::Stdin { .. } => {
+                roots.push(PathBuf::from("fonts"));
+                roots.push(PathBuf::from("assets/fonts"));
+            }
         }
         roots.push(PathBuf::from("assets/fonts"));
     }
@@ -230,10 +263,105 @@ fn build_and_render(kind: &str, shared: &Shared) -> Result<Built, CliError> {
         "keyCount": scene.keys.len(),
     });
 
+    // 交互状态预演（可选：按压/长按气泡/滑动提示 overlay）
+    let interaction_frame = shared.interaction.as_deref().and_then(|spec| {
+        let (key, gesture) = spec.rsplit_once(':')?;
+        let rect = scene
+            .keys
+            .iter()
+            .find(|k| k.key_id == key)
+            .map(|k| k.hit_rect)?;
+        let bindings = cfg
+            .keyboard
+            .sections
+            .iter()
+            .find(|s| s.id == ctx.section)
+            .map(|s| s.keys.clone())
+            .unwrap_or_default();
+        let mut m = InteractionMachine::new(
+            &scene,
+            bindings,
+            MachineOptions {
+                mode: PreviewMode::Interactive,
+                home_section: ctx.section.clone(),
+                width_dp: ctx.width_dp,
+                compact: matches!(ctx.device, DeviceProfile::PhoneLandscape),
+                palette: BubblePalette {
+                    bg: 0xFF_8F_73_E2,
+                    text: 0xFF_FF_FF_FF,
+                    selected_text: 0xFF_FF_FF_FF,
+                    press_overlay: 0x33_00_00_00,
+                },
+                candidates: ctx
+                    .candidate_bar
+                    .as_ref()
+                    .map(|c| c.items.clone())
+                    .unwrap_or_default(),
+            },
+        );
+        let (cx, cy) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+        let _ = m.handle(&InputEvent::PointerDown {
+            x: cx,
+            y: cy,
+            time_ms: 0,
+        });
+        match gesture {
+            "long_press" => {
+                let _ = m.handle(&InputEvent::Tick { time_ms: 500 });
+            }
+            "swipe_up" => {
+                let _ = m.handle(&InputEvent::PointerMove {
+                    x: cx,
+                    y: cy - 120.0,
+                    time_ms: 0,
+                });
+            }
+            "swipe_down" => {
+                let _ = m.handle(&InputEvent::PointerMove {
+                    x: cx,
+                    y: cy + 120.0,
+                    time_ms: 0,
+                });
+            }
+            "swipe_left" => {
+                let _ = m.handle(&InputEvent::PointerMove {
+                    x: cx - 120.0,
+                    y: cy,
+                    time_ms: 0,
+                });
+            }
+            "swipe_right" => {
+                let _ = m.handle(&InputEvent::PointerMove {
+                    x: cx + 120.0,
+                    y: cy,
+                    time_ms: 0,
+                });
+            }
+            "double_tap" => {
+                let _ = m.handle(&InputEvent::PointerUp {
+                    x: cx,
+                    y: cy,
+                    time_ms: 50,
+                });
+                let _ = m.handle(&InputEvent::PointerDown {
+                    x: cx,
+                    y: cy,
+                    time_ms: 100,
+                });
+            }
+            _ => {}
+        }
+        Some(m.frame().clone())
+    });
+
     let img = match kind {
         "scene" => None,
         "hitmap" => Some(render_hitmap(&scene)),
-        _ => Some(render_scene_with(&scene, None, &mut env)),
+        _ => Some(render_scene_with(
+            &scene,
+            interaction_frame.as_ref(),
+            &mut env,
+        )),
     };
     Ok(Built {
         scene_json,

@@ -181,6 +181,29 @@ pub fn read_bytes(arg: &str) -> Result<Vec<u8>, CliError> {
     })
 }
 
+/// 写出二进制（`-` = stdout；`--atomic` 临时文件 + rename）。
+pub fn write_output_bytes(arg: Option<&str>, bytes: &[u8], atomic: bool) -> Result<(), CliError> {
+    match arg {
+        None | Some("-") => {
+            use std::io::Write as _;
+            std::io::stdout()
+                .write_all(bytes)
+                .map_err(|e| CliError::new("io", format!("stdout: {e}")))?;
+            Ok(())
+        }
+        Some(path) => {
+            if atomic {
+                let tmp = PathBuf::from(path).with_extension("tmp-write");
+                std::fs::write(&tmp, bytes)
+                    .map_err(|e| CliError::new("io", format!("{}: {e}", tmp.display())))?;
+                std::fs::rename(&tmp, path).map_err(|e| CliError::new("io", format!("{path}: {e}")))
+            } else {
+                std::fs::write(path, bytes).map_err(|e| CliError::new("io", format!("{path}: {e}")))
+            }
+        }
+    }
+}
+
 /// 写出（`-` = stdout；`--atomic` 临时文件 + rename）。
 pub fn write_output(arg: Option<&str>, text: &str, atomic: bool) -> Result<(), CliError> {
     match arg {
@@ -278,7 +301,7 @@ enum Command {
     /// 预览（scene/render/hitmap：配置 → SceneIR/PNG/命中图）
     Preview {
         #[command(subcommand)]
-        command: preview_cmds::PreviewCommand,
+        command: Box<preview_cmds::PreviewCommand>,
     },
     /// 导入 .yaml / .xly 为工程
     Import {
@@ -472,7 +495,7 @@ fn export_cmd(
                 .collect();
             let xly = xime_layouts::export_xly(normalized.as_bytes(), &assets)
                 .map_err(|e| CliError::new("xly", e))?;
-            std::fs::write(out, xly).map_err(|e| CliError::new("io", format!("{out}: {e}")))?;
+            write_output_bytes(Some(out), &xly, atomic)?;
             Ok(Output {
                 data: json!({
                     "format": "xly",
@@ -562,7 +585,7 @@ fn main() -> ExitCode {
             format,
             force,
         } => export_cmd(input, output, atomic, &format, force),
-        Command::Preview { command } => preview_cmds::run(command, json),
+        Command::Preview { command } => preview_cmds::run(*command, json),
         Command::Import {
             file,
             dir,

@@ -10,7 +10,9 @@ pub mod invalidation;
 pub mod ir;
 pub mod layout;
 
-pub use context::{CandidateBar, DarkMode, DeviceProfile, PreviewContext, SafeArea, ShiftState};
+pub use context::{
+    CandidateBar, DarkMode, DeviceProfile, PreviewBackdrop, PreviewContext, SafeArea, ShiftState,
+};
 pub use diff::SceneDiff;
 pub use interaction::{
     machine::{BubblePalette, InteractionMachine, InteractionState, MachineOptions, PanelTarget},

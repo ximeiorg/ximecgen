@@ -17,8 +17,8 @@ mod stroke;
 mod t9;
 
 use crate::ir::{
-    Fill, HitRegion, HitSlot, IconId, ImageNode, KeyMeta, KeyboardScene, Node, Rect,
-    RoundedRectNode, ShadowParams, TextAlign, TextNode, TextVAlign,
+    Fill, HitRegion, HitSlot, IconId, KeyMeta, KeyboardScene, Node, Rect, RoundedRectNode,
+    ShadowParams, TextAlign, TextNode, TextVAlign,
 };
 use crate::{DarkMode, PreviewContext};
 use xime_config_core::gesture::DisplayMode;
@@ -349,6 +349,68 @@ fn clone_context(ctx: &PreviewContext) -> PreviewContext {
     ctx.clone()
 }
 
+/// 模拟 backdrop 图元（全屏渐变 + 装饰色块；仅预览用）。
+fn backdrop_nodes(ctx: &PreviewContext, rect: &Rect) -> Option<Vec<Node>> {
+    use crate::context::PreviewBackdrop;
+    type Blob = (f32, f32, f32, f32, u32);
+    let (stops, blobs): (Vec<(f32, u32)>, &[Blob]) = match ctx.backdrop {
+        PreviewBackdrop::None => return None,
+        PreviewBackdrop::Warm => (
+            vec![(0.0, 0xFF_FF9A8B), (0.5, 0xFF_FF6A88), (1.0, 0xFF_FF99AC)],
+            &[
+                (0.18, 0.20, 0.42, 0.42, 0x55_FFFFFF),
+                (0.62, 0.55, 0.50, 0.50, 0x33_FFE0B2),
+            ],
+        ),
+        PreviewBackdrop::Cool => (
+            vec![(0.0, 0xFF_36D1DC), (0.5, 0xFF_5B86E5), (1.0, 0xFF_7F7FD5)],
+            &[
+                (0.20, 0.16, 0.46, 0.46, 0x44_FFFFFF),
+                (0.60, 0.58, 0.44, 0.44, 0x33_B3E5FC),
+            ],
+        ),
+        PreviewBackdrop::Night => (
+            vec![(0.0, 0xFF_141E30), (0.5, 0xFF_243B55), (1.0, 0xFF_2C5364)],
+            &[
+                (0.24, 0.22, 0.36, 0.36, 0x55_8E54E9),
+                (0.65, 0.60, 0.34, 0.34, 0x33_00C6FF),
+            ],
+        ),
+    };
+    let mut nodes = vec![Node::RoundedRect(RoundedRectNode {
+        rect: *rect,
+        radii: [0.0; 4],
+        fill: Fill::Gradient {
+            stops: stops
+                .into_iter()
+                .map(|(position, color)| crate::ir::GradientStop { position, color })
+                .collect(),
+            angle: 90.0,
+        },
+        opacity: 1.0,
+        shadow: None,
+        rim: None,
+        blur_radius: None,
+    })];
+    for &(rx, ry, rw, _, color) in blobs {
+        nodes.push(Node::RoundedRect(RoundedRectNode {
+            rect: Rect {
+                x: rect.x + rect.w * rx,
+                y: rect.y + rect.h * ry,
+                w: rect.w * rw,
+                h: rect.w * rw,
+            },
+            radii: [rect.w * rw / 2.0; 4],
+            fill: Fill::Color(color),
+            opacity: 1.0,
+            shadow: None,
+            rim: None,
+            blur_radius: None,
+        }));
+    }
+    Some(nodes)
+}
+
 /// 背景层：主题 keyboard_background（solid/gradient/image）> 纯色 > 兜底色；
 /// 整层 alpha = board_alpha；顶部圆角 = keyboard.background.corner_radius。
 fn build_background(
@@ -374,19 +436,50 @@ fn build_background(
     let bg = scheme.and_then(|s| s.keyboard_background.as_deref());
 
     let mut nodes = Vec::new();
+    // 玻璃态模拟 backdrop（位于键盘底板之下；底板半透明时透出，预览近似）
+    if let Some(backdrop) = backdrop_nodes(ctx, &rect) {
+        layer.extend(backdrop);
+    }
     match bg.and_then(|b| bg_fill(b, is_dark)) {
         Some(BgFill::Image {
             src,
             fit,
             overlay_alpha,
         }) => {
-            // 图片 + 遮罩 + 整层 alpha（渲染器按 ImageNode 处理）
-            nodes.push(Node::Image(ImageNode {
-                src,
+            // 兜底底色（缺图/加载失败时可见）
+            let fallback = palette.keyboard_bg.unwrap_or(palette.fallback_bg);
+            nodes.push(Node::RoundedRect(RoundedRectNode {
                 rect,
-                fit,
-                overlay_alpha: Some(overlay_alpha),
+                radii,
+                fill: Fill::Color(apply_alpha(fallback, 1.0)),
+                opacity: 1.0,
+                shadow: None,
+                rim: None,
+                blur_radius: None,
             }));
+            // 图片（整层 alpha + 顶部圆角 + blur_radius）
+            nodes.push(Node::RoundedRect(RoundedRectNode {
+                rect,
+                radii,
+                fill: Fill::Image { src, fit },
+                opacity: alpha,
+                shadow: None,
+                rim: None,
+                blur_radius,
+            }));
+            // 图片上叠半透明黑色遮罩
+            if overlay_alpha > 0.0 {
+                let a = (overlay_alpha.clamp(0.0, 1.0) * 255.0).round() as u32;
+                nodes.push(Node::RoundedRect(RoundedRectNode {
+                    rect,
+                    radii,
+                    fill: Fill::Color(a << 24),
+                    opacity: 1.0,
+                    shadow: None,
+                    rim: None,
+                    blur_radius: None,
+                }));
+            }
         }
         Some(bf) => {
             let fill = bf.into_fill();

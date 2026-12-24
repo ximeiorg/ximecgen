@@ -49,7 +49,26 @@ impl Workspace {
                             .text_color(colors.muted_foreground)
                             .child("选择一个模板开始，或继续最近的工程"),
                     )
-                    .child(div().pt(rems(0.5)).child(open_btn)),
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(rems(0.5))
+                            .pt(rems(0.5))
+                            .child(open_btn)
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.muted_foreground)
+                                    .child("目标版本"),
+                            )
+                            .child(
+                                Select::new(&self.version_select)
+                                    .id("start-target-version")
+                                    .w(px(140.)),
+                            ),
+                    ),
             )
             .when(!recents_empty, |s| {
                 s.child(
@@ -460,7 +479,35 @@ impl Workspace {
                                             .map(|v| format!(" · ≥{v}"))
                                             .unwrap_or_default()
                                     ),
-                            )),
+                            ))
+                            .child(div().text_xs().text_color(colors.muted_foreground).child(
+                                if t.required_features.is_empty() {
+                                    "所需特性：无".to_string()
+                                } else {
+                                    format!(
+                                        "所需特性：{}",
+                                        t.required_features
+                                            .iter()
+                                            .map(|(id, intro)| format!("{id}（≥{intro}）"))
+                                            .collect::<Vec<_>>()
+                                            .join("、")
+                                    )
+                                },
+                            ))
+                            .when(
+                                t.min_app_version
+                                    .as_ref()
+                                    .is_some_and(|v| !version_at_least(&self.target, v)),
+                                |d| {
+                                    d.child(div().text_xs().text_color(colors.danger).child(
+                                        format!(
+                                            "当前目标 {} 低于最低要求 {}，套用后可能降级预览",
+                                            self.target,
+                                            t.min_app_version.as_deref().unwrap_or("")
+                                        ),
+                                    ))
+                                },
+                            ),
                     )
                     .child(
                         div()

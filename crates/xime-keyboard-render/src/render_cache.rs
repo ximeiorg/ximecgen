@@ -20,8 +20,8 @@ use tiny_skia::Pixmap;
 pub struct RenderCache {
     /// 层 → (内容哈希, 位图)。
     layers: HashMap<LayerId, (String, RgbaImage)>,
-    /// 缓存对应的画布尺寸/缩放（变化即整体失效）。
-    size: Option<(u32, u32, f32)>,
+    /// 缓存对应的画布尺寸/缩放/字体纪元（变化即整体失效）。
+    size: Option<(u32, u32, f32, u64)>,
     /// 光栅化次数（性能测试）。
     pub rasterized: u64,
     /// 层命中次数。
@@ -53,11 +53,12 @@ impl RenderCache {
     ) -> RgbaImage {
         let (w, h) = scene_size(scene);
         let scale = scene.context.scale;
-        // 尺寸/缩放变化 → 整体失效
-        if self.size != Some((w, h, scale)) {
+        // 尺寸/缩放/字体纪元变化 → 整体失效
+        let epoch = env.fonts.epoch();
+        if self.size != Some((w, h, scale, epoch)) {
             self.invalidate();
         }
-        self.size = Some((w, h, scale));
+        self.size = Some((w, h, scale, epoch));
 
         let hashes = scene.layer_hashes();
         let hash_of = |id: LayerId| match id {

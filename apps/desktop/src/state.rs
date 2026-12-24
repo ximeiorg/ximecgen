@@ -124,6 +124,8 @@ pub struct TemplateCard {
     pub tags: Vec<SharedString>,
     pub min_app_version: Option<SharedString>,
     pub assets: usize,
+    /// 模板配置命中的特性 id + 引入版本（模板详情展示）。
+    pub required_features: Vec<(SharedString, SharedString)>,
     /// 首张预览图（内嵌快照解码 → 裁底部键区 → `RenderImage` 纹理）。
     pub preview: Option<std::sync::Arc<gpui_kit::RenderImage>>,
 }
@@ -255,6 +257,13 @@ pub struct AppSettings {
     /// 默认设备档（phone-portrait / phone-landscape / tablet）。
     #[serde(default = "default_device")]
     pub default_device: String,
+    /// 模板源（远端索引 URL 或本地路径）。
+    #[serde(default = "default_template_source")]
+    pub template_source: String,
+}
+
+fn default_template_source() -> String {
+    xime_layouts::remote::DEFAULT_INDEX_URL.into()
 }
 
 fn default_device() -> String {
@@ -279,6 +288,7 @@ impl Default for AppSettings {
             mono_font_size: default_mono_font_size(),
             ui_font: String::new(),
             default_device: default_device(),
+            template_source: default_template_source(),
         }
     }
 }
@@ -297,6 +307,29 @@ pub fn settings_load() -> AppSettings {
         .and_then(|p| std::fs::read_to_string(p).ok())
         .and_then(|t| serde_json::from_str::<AppSettings>(&t).ok())
         .unwrap_or_default()
+}
+
+fn template_index_cache_path() -> Option<PathBuf> {
+    std::env::var_os("HOME").map(|h| {
+        PathBuf::from(h)
+            .join(".local/share/ximecgen")
+            .join("template_index.yaml")
+    })
+}
+
+/// 读取本地缓存的远端模板索引文本。
+pub fn template_index_cache_load() -> Option<String> {
+    template_index_cache_path().and_then(|p| std::fs::read_to_string(p).ok())
+}
+
+/// 写远端模板索引缓存（失败静默）。
+pub fn template_index_cache_write(text: &str) {
+    if let Some(p) = template_index_cache_path() {
+        if let Some(parent) = p.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        let _ = std::fs::write(p, text);
+    }
 }
 
 /// 未保存恢复缓冲区（`recovery.json`：导入写、保存/打开清、启动恢复一次）。

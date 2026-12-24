@@ -99,7 +99,7 @@ xcg
 - 审查修正（2026-12）：`doc schema` 字段描述符扩至 175 条（含 `{section}/{key}/{name}` 模板）；`doc describe` 占位匹配；`doc schema --section` 过滤；`doc validate --json` 失败也输出 `data.errors`（按 path 可定位）。
 - 缺口（阶段 3 后续+）：
   - `device scan/push`（阶段 7，TODO 7.2 未勾；桌面端推送 UI 入口同批）
-  - `template sync` 无本地索引缓存（每次拉取，缓存随后续批次）
+  - `template sync` 无本地索引缓存（每次拉取；桌面设置已提供模板源+同步缓存，CLI 尚未复用同一缓存文件）
   - `xcg mcp` 包装（计划明确「不在首版承诺」）
 - 审查修正（2026-12 第二批）：已补 `tools completions bash|zsh|fish`、`project format/save`、`bundle <dir> --out <dir|.xly>`（目录→各 `<id>.xly`+manifest / 文件→单 zip：`manifest.json`+`<id>/...`）；`doc validate` 输出带 `resources`（工程目录：missing/unreferenced/invalid/totalBytes）与 `compat`（unsupported/appVersion）；`template show` 输出 `requiredFeatures`（含目标是否支持）。
 - 二进制名：`xcg`（包名仍 `ximecgen-cli`，Cargo `[[bin]]` 显式指定；信封 `schemaVersion` 仍为 `ximecgen.cli/1` 不变）。

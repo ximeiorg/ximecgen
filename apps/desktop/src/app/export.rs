@@ -12,21 +12,6 @@ impl Workspace {
             .unwrap_or_else(|| PathBuf::from("."))
     }
 
-    pub(super) fn export_yaml_dialog(&mut self, cx: &mut Context<Self>) {
-        let rx = cx.prompt_for_new_path(&self.export_base_dir(), Some("xime.custom.yaml"));
-        let weak = cx.entity().downgrade();
-        gpui_kit::App::spawn(cx, async move |cx| {
-            if let Ok(Ok(Some(path))) = rx.await {
-                cx.update(|cx| {
-                    if let Some(this) = weak.upgrade() {
-                        this.update(cx, |this, cx| this.export_yaml_to(&path, cx));
-                    }
-                });
-            }
-        })
-        .detach();
-    }
-
     /// 导出对话框：格式选择 + 兼容报告 + 按目标清理 + app_version 建议。
     pub(super) fn render_export_dialog(
         &mut self,
@@ -365,22 +350,6 @@ impl Workspace {
             Err(e) => self.status = format!("导出失败：{e}").into(),
         }
         cx.notify();
-    }
-
-    pub(super) fn export_xly_dialog(&mut self, cx: &mut Context<Self>) {
-        let name = format!("{}.xly", self.project.name());
-        let rx = cx.prompt_for_new_path(&self.export_base_dir(), Some(&name));
-        let weak = cx.entity().downgrade();
-        gpui_kit::App::spawn(cx, async move |cx| {
-            if let Ok(Ok(Some(path))) = rx.await {
-                cx.update(|cx| {
-                    if let Some(this) = weak.upgrade() {
-                        this.update(cx, |this, cx| this.export_xly_to(&path, cx));
-                    }
-                });
-            }
-        })
-        .detach();
     }
 
     pub(super) fn export_xly_to(&mut self, out: &std::path::Path, cx: &mut Context<Self>) {

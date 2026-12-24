@@ -1,7 +1,7 @@
 //! 组件入参（计划 §3.9）：声明式 props，父页面只改 props，不碰纹理/命中细节。
 
 use xime_keyboard_core::interaction::PreviewMode;
-use xime_keyboard_core::{DarkMode, DeviceProfile, ShiftState};
+use xime_keyboard_core::{DarkMode, DeviceProfile, PreviewBackdrop, ShiftState};
 
 /// 舞台缩放策略（**仅显示层**；不进 `view_changed`）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -71,6 +71,12 @@ pub struct PreviewProps {
     pub zoom: PreviewZoom,
     /// 面板 back 键返回的宿主 section（机器选项；缺省 qwerty）。
     pub home_section: String,
+    /// 玻璃态预览模拟 backdrop。
+    pub backdrop: PreviewBackdrop,
+    /// 工程资源根（图片 `themes/` 等相对路径解析；None = 不加载工程图片）。
+    pub asset_root: Option<std::path::PathBuf>,
+    /// 资源版本（资源增删改/替换后递增 → 重置 env/缓存并重载字体/图片）。
+    pub asset_rev: u64,
 }
 
 impl Default for PreviewProps {
@@ -93,6 +99,9 @@ impl Default for PreviewProps {
             fit: PreviewFit::default(),
             zoom: PreviewZoom::default(),
             home_section: "qwerty".into(),
+            backdrop: PreviewBackdrop::None,
+            asset_root: None,
+            asset_rev: 0,
         }
     }
 }
@@ -113,5 +122,8 @@ impl PreviewProps {
             || self.candidates != other.candidates
             || self.font_files != other.font_files
             || self.home_section != other.home_section
+            || self.backdrop != other.backdrop
+            || self.asset_root != other.asset_root
+            || self.asset_rev != other.asset_rev
     }
 }

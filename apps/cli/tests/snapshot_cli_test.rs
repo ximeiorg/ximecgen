@@ -108,6 +108,11 @@ fn layouts_diff_and_sync() {
     let data = json_of(&out);
     assert_eq!(data["synced"], true);
     assert!(dst.join("MANIFEST.json").is_file());
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(dst.join("MANIFEST.json")).unwrap()).unwrap();
+    let file_entry = &manifest["files"]["c/xime.custom.yaml"];
+    assert!(file_entry["sha256"].is_string());
+    assert!(file_entry["bytes"].is_u64());
     assert!(dst.join("c/xime.custom.yaml").is_file());
     assert!(!dst.join("a/previews").exists(), "previews 不随快照");
     assert!(!dst.join("a/.DS_Store").exists());

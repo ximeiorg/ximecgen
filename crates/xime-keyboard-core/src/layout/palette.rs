@@ -362,12 +362,13 @@ pub fn resolve_palette(
         .and_then(|s| s.keyboard_background.as_deref())
         .and_then(|bg| bg_solid_color(bg, is_dark))
         .or_else(|| {
-            pick(if is_dark {
-                "keyboard_bg_color_dark"
+            if is_dark {
+                pick("keyboard_bg_color_dark")
+                    .map(opaque)
+                    .or_else(|| pick("keyboard_bg_color").map(|c| darken(c, 0.7)))
             } else {
-                "keyboard_bg_color"
-            })
-            .map(|c| if is_dark { darken(c, 0.7) } else { opaque(c) })
+                pick("keyboard_bg_color").map(opaque)
+            }
         })
         .or(Some(if is_dark {
             KEYBOARD_BG_DARK

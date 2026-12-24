@@ -59,11 +59,12 @@ const FONT_EXTS: &[&str] = &["ttf", "otf", "ttc", "woff", "woff2"];
 fn classify(path: &str) -> Option<AssetKind> {
     let top = path.split('/').next().unwrap_or("");
     if path.starts_with('/')
+        || path.contains('\\')
         || path
             .split('/')
             .any(|s| s == ".." || s == "." || s.is_empty())
     {
-        return None; // 绝对路径/穿越
+        return None; // 绝对路径/反斜杠/穿越
     }
     AssetKind::from_top(top)
 }
@@ -98,13 +99,15 @@ fn walk_refs(v: &Value, pointer: &str, out: &mut Vec<ResourceRef>) {
         Value::Object(map) => {
             // image 背景对象：{type: image, src: ...}（越界路径也收集，check 分流 invalid）
             if map.get("type").and_then(|t| t.as_str()) == Some("image") {
-                if let Some(src) = map.get("src").and_then(|s| s.as_str()) {
-                    if !src.is_empty() {
-                        out.push(ResourceRef {
-                            path: src.to_string(),
-                            pointer: format!("{pointer}/src"),
-                            kind: classify(src).unwrap_or(AssetKind::Theme),
-                        });
+                for key in ["src", "src_dark"] {
+                    if let Some(src) = map.get(key).and_then(|s| s.as_str()) {
+                        if !src.is_empty() {
+                            out.push(ResourceRef {
+                                path: src.to_string(),
+                                pointer: format!("{pointer}/{key}"),
+                                kind: classify(src).unwrap_or(AssetKind::Theme),
+                            });
+                        }
                     }
                 }
             }

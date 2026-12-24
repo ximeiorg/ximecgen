@@ -119,8 +119,14 @@ impl Workspace {
             PaletteCmd::Save => self.save(cx),
             PaletteCmd::SaveAs => self.save_as_dialog(cx),
             PaletteCmd::Import => self.import_dialog(cx),
-            PaletteCmd::ExportYaml => self.export_yaml_dialog(cx),
-            PaletteCmd::ExportXly => self.export_xly_dialog(cx),
+            PaletteCmd::ExportYaml => {
+                self.export_xly = false;
+                self.open_overlay(Overlay::Export);
+            }
+            PaletteCmd::ExportXly => {
+                self.export_xly = true;
+                self.open_overlay(Overlay::Export);
+            }
             PaletteCmd::Templates => self.router.set_page(Page::Start),
             PaletteCmd::Undo => self.undo(cx),
             PaletteCmd::Redo => self.redo(cx),
@@ -129,7 +135,7 @@ impl Workspace {
             PaletteCmd::ModeStatic => self.set_mode(PreviewMode::Static, cx),
             PaletteCmd::ModeSelect => self.set_mode(PreviewMode::Select, cx),
             PaletteCmd::ModeInteractive => self.set_mode(PreviewMode::Interactive, cx),
-            PaletteCmd::StageYaml => self.stage_yaml = true,
+            PaletteCmd::StageYaml => self.stage_yaml = !self.stage_yaml,
             PaletteCmd::LeftFiles => self.left_tab = LeftTab::Projects,
             PaletteCmd::LeftResources => self.left_tab = LeftTab::Resources,
             PaletteCmd::InspGeneral => self.inspector_tab = InspectorTab::General,
@@ -138,7 +144,10 @@ impl Workspace {
             PaletteCmd::InspLayout => self.inspector_tab = InspectorTab::Layout,
             PaletteCmd::InspValidate => self.inspector_tab = InspectorTab::Validate,
             PaletteCmd::InspYaml => self.inspector_tab = InspectorTab::Yaml,
-            PaletteCmd::Settings => self.open_overlay(Overlay::Settings),
+            PaletteCmd::Settings => {
+                self.font_sync_pending = true;
+                self.open_overlay(Overlay::Settings);
+            }
             PaletteCmd::Matrix => {
                 self.open_overlay(Overlay::Matrix);
                 self.matrix_sel = 0;

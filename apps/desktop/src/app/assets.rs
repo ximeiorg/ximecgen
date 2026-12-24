@@ -31,6 +31,7 @@ impl Workspace {
                         this.update(cx, |this, cx| {
                             match std::fs::copy(src, dir.join(&rel)) {
                                 Ok(n) => {
+                                    this.asset_rev = this.asset_rev.wrapping_add(1);
                                     this.status =
                                         format!("已替换 {rel}（{}）", format_bytes(n)).into()
                                 }
@@ -133,7 +134,10 @@ impl Workspace {
             Ok(())
         })();
         match r {
-            Ok(()) => self.status = format!("已导入资源 {sub}/{name}").into(),
+            Ok(()) => {
+                self.asset_rev = self.asset_rev.wrapping_add(1);
+                self.status = format!("已导入资源 {sub}/{name}").into();
+            }
             Err(e) => {
                 self.status = format!("导入资源失败：{e}").into();
                 cx.notify();
@@ -155,7 +159,10 @@ impl Workspace {
             return;
         }
         match std::fs::remove_file(dir.join(rel)) {
-            Ok(()) => self.status = format!("已删除资源 {rel}").into(),
+            Ok(()) => {
+                self.asset_rev = self.asset_rev.wrapping_add(1);
+                self.status = format!("已删除资源 {rel}").into();
+            }
             Err(e) => self.status = format!("删除失败：{e}").into(),
         }
         self.sync_preview(cx);
@@ -230,6 +237,7 @@ impl Workspace {
         self.redo.clear();
         // 崩溃恢复：导入是外部覆盖，先写恢复缓冲区
         recovery_write(self.project.dir.as_deref(), &self.project.custom_text);
+        self.router.set_page(Page::Workbench);
         self.revalidate();
         self.sync_preview(cx);
         self.status = format!("已导入 {name}").into();

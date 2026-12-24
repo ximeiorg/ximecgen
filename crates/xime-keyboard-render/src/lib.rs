@@ -104,6 +104,16 @@ fn color_bytes(c: u32) -> (u8, u8, u8, u8) {
     )
 }
 
+/// 颜色整体乘以透明度（保留 alpha 编码约定：opacity > 0 时 alpha 至少 1）。
+fn with_opacity(c: u32, opacity: f32) -> u32 {
+    if opacity >= 1.0 {
+        return c;
+    }
+    let (r, g, b, a) = color_bytes(c);
+    let a = ((a as f32 * opacity.clamp(0.0, 1.0)).round() as u32).clamp(1, 255);
+    (a << 24) | ((r as u32) << 16) | ((g as u32) << 8) | b as u32
+}
+
 /// premultiplied source-over 合成（tiny-skia 0.11 无 `Pixmap::draw`）。
 pub(crate) fn composite(dst: &mut Pixmap, src: &Pixmap, x: i32, y: i32) {
     let (dw, dh) = (dst.width() as i32, dst.height() as i32);
@@ -448,10 +458,11 @@ impl<'e> R<'e> {
         }
         let (dw, dh) = (r.width(), r.height());
         let (sw, sh) = match fit {
-            ImageFit::Cover | ImageFit::None => {
+            ImageFit::Cover => {
                 let s = (dw / iw).max(dh / ih);
                 (iw * s, ih * s)
             }
+            ImageFit::None => (iw, ih),
             ImageFit::Contain => {
                 let s = (dw / iw).min(dh / ih);
                 (iw * s, ih * s)
@@ -685,12 +696,36 @@ impl<'e> R<'e> {
         }
     }
 
-    /// 气泡（主体 + items 等分 + 选中高亮）。
+    /// 气泡（主体 + items 等分 + 选中高亮）；支持整体透明度（淡入动画）。
     fn render_bubble(&mut self, b: &xime_keyboard_core::BubbleNode) {
+        let opacity = b.opacity.clamp(0.0, 1.0);
+        if opacity <= 0.0 {
+            return;
+        }
         let r = self.rect_px(&b.rect);
         let radii = [8.0 * self.scale; 4];
+        // 气泡投影（4dp 近似：下移 + 半透明黑底；真实模糊在阶段 5 精细化）
+        let shadow_dy = 2.0 * self.scale;
+        if let Some(sr) =
+            tiny_skia::Rect::from_xywh(r.left(), r.top() + shadow_dy, r.width(), r.height())
+        {
+            if let Some(path) =
+                rounded_rect_path(sr.left(), sr.top(), sr.width(), sr.height(), &radii)
+            {
+                let mut paint = Paint::default();
+                paint.set_color_rgba8(0, 0, 0, (56.0 * opacity).round() as u8);
+                self.pixmap.fill_path(
+                    &path,
+                    &paint,
+                    FillRule::Winding,
+                    SkTransform::identity(),
+                    None,
+                );
+            }
+        }
         if let Some(path) = rounded_rect_path(r.left(), r.top(), r.width(), r.height(), &radii) {
             let (cr, cg, cb, ca) = color_bytes(self.env.bubble.bg);
+            let ca = (ca as f32 * opacity).round() as u8;
             let mut paint = Paint::default();
             paint.set_color_rgba8(cr, cg, cb, ca);
             self.pixmap.fill_path(
@@ -721,6 +756,7 @@ impl<'e> R<'e> {
                     &[6.0 * self.scale; 4],
                 ) {
                     let (cr, cg, cb, ca) = color_bytes(self.env.bubble.selected_bg);
+                    let ca = (ca as f32 * opacity).round() as u8;
                     let mut paint = Paint::default();
                     paint.set_color_rgba8(cr, cg, cb, ca);
                     self.pixmap.fill_path(
@@ -737,8 +773,19 @@ impl<'e> R<'e> {
             } else {
                 self.env.bubble.text
             };
+            let color = with_opacity(color, opacity);
             let size = if selected { 20.0 } else { 16.0 };
             let icon_pad = if item.icon.is_some() { size * 1.4 } else { 0.0 };
+            if let Some(icon) = item.icon {
+                let isz = size * 1.15;
+                let ir_icon = Rect {
+                    x: ir.x + (ir.w - icon_pad) / 2.0 - isz / 2.0,
+                    y: ir.y + (ir.h - isz) / 2.0,
+                    w: isz,
+                    h: isz,
+                };
+                self.render_icon(icon, &ir_icon, with_opacity(color, opacity));
+            }
             self.render_text(&TextNode {
                 text: item.label.clone(),
                 rect: Rect {
@@ -902,6 +949,130 @@ pub fn render_overlay_nodes(
     let w = r.pixmap.width();
     let h = r.pixmap.height();
     RgbaImage::from_raw(w, h, r.pixmap.data().to_vec()).expect("dimensions match")
+}
+
+/// 节点集 dp 包围盒（只用于 overlay 脏区裁剪；忽略阴影/模糊外扩）。
+pub fn nodes_bounds_dp(nodes: &[Node]) -> Option<Rect> {
+    fn add(out: &mut Option<Rect>, r: &Rect) {
+        if r.w <= 0.0 || r.h <= 0.0 {
+            return;
+        }
+        *out = Some(match *out {
+            None => *r,
+            Some(b) => {
+                let x0 = b.x.min(r.x);
+                let y0 = b.y.min(r.y);
+                let x1 = (b.x + b.w).max(r.x + r.w);
+                let y1 = (b.y + b.h).max(r.y + r.h);
+                Rect {
+                    x: x0,
+                    y: y0,
+                    w: x1 - x0,
+                    h: y1 - y0,
+                }
+            }
+        });
+    }
+    fn walk(n: &Node, out: &mut Option<Rect>) {
+        match n {
+            Node::Group(g) => {
+                let (ox, oy, s) = g
+                    .transform
+                    .map(|t| (t.offset_x, t.offset_y, t.scale))
+                    .unwrap_or((0.0, 0.0, 1.0));
+                let mut inner = None;
+                for c in &g.children {
+                    walk(c, &mut inner);
+                }
+                if let Some(r) = inner {
+                    add(
+                        out,
+                        &Rect {
+                            x: r.x * s + ox,
+                            y: r.y * s + oy,
+                            w: r.w * s,
+                            h: r.h * s,
+                        },
+                    );
+                }
+            }
+            Node::Clip(c) => {
+                let mut inner = None;
+                for n in &c.content {
+                    walk(n, &mut inner);
+                }
+                if let Some(r) = inner {
+                    let x0 = r.x.max(c.rect.x);
+                    let y0 = r.y.max(c.rect.y);
+                    let x1 = (r.x + r.w).min(c.rect.x + c.rect.w);
+                    let y1 = (r.y + r.h).min(c.rect.y + c.rect.h);
+                    add(
+                        out,
+                        &Rect {
+                            x: x0,
+                            y: y0,
+                            w: (x1 - x0).max(0.0),
+                            h: (y1 - y0).max(0.0),
+                        },
+                    );
+                }
+            }
+            Node::RoundedRect(r) => add(out, &r.rect),
+            Node::Text(t) => add(out, &t.rect),
+            Node::Icon(i) => add(out, &i.rect),
+            Node::Image(i) => add(out, &i.rect),
+            Node::Bubble(b) => add(out, &b.rect),
+            Node::Overlay(o) => {
+                for n in &o.content {
+                    walk(n, out);
+                }
+            }
+        }
+    }
+    let mut out = None;
+    for n in nodes {
+        walk(n, &mut out);
+    }
+    out
+}
+
+/// 脏区裁剪的 overlay 渲染：只栅格化节点包围盒区域，返回（位图, 场景像素原点）。
+/// 与全幅 `render_overlay_nodes` 像素一致；无内容或越界返回 None。
+pub fn render_overlay_region(
+    scene: &KeyboardScene,
+    nodes: &[Node],
+    env: &mut RenderEnv,
+) -> Option<(RgbaImage, (u32, u32))> {
+    let bounds = nodes_bounds_dp(nodes)?;
+    let (full_w, full_h) = scene_size(scene);
+    let scale = scene.context.scale;
+    if scale <= 0.0 {
+        return None;
+    }
+    let x0 = (bounds.x * scale).floor().max(0.0) as u32;
+    let y0 = (bounds.y * scale).floor().max(0.0) as u32;
+    let x1 = ((bounds.x + bounds.w) * scale)
+        .ceil()
+        .clamp(0.0, full_w as f32) as u32;
+    let y1 = ((bounds.y + bounds.h) * scale)
+        .ceil()
+        .clamp(0.0, full_h as f32) as u32;
+    if x1 <= x0 || y1 <= y0 {
+        return None;
+    }
+    let (w, h) = (x1 - x0, y1 - y0);
+    let pixmap = Pixmap::new(w, h)?;
+    let mut r = R {
+        pixmap,
+        env,
+        scale,
+        s: 1.0,
+        ox: -(x0 as f32) / scale,
+        oy: -(y0 as f32) / scale,
+    };
+    r.render_nodes(nodes);
+    let img = RgbaImage::from_raw(w, h, r.pixmap.data().to_vec())?;
+    Some((img, (x0, y0)))
 }
 
 /// 命中图（调试/自动化）：每键黄金角色相编码。
