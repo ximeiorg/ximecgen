@@ -1,0 +1,23 @@
+{
+  "description": "Xime-layouts 模板库快照（15 个模板，含 resources；不含 previews/ 预览素材与 git 元数据）",
+  "source": {
+    "repo_local": "~/vscode/xime-layouts",
+    "remote": "git@github.com:ximeiorg/xime-layouts.git",
+    "commit": "2e7b31cb4297c9acf1fd43ceba28af4d795341c6",
+    "commit_date": "2026-12-23T22:31:00+08:00",
+    "license": "GPL-3.0",
+    "license_file": "LICENSE"
+  },
+  "templates": [
+    "adcd", "colorful", "comma_period", "fcitx5", "flypy", "gboard",
+    "liquidglass", "liquidglass-round", "msdouble", "no_bubble",
+    "number_rows", "piano", "sougou", "wetype", "wubi_compact"
+  ],
+  "layout": "每个模板目录含 xime.custom.yaml + 可选 images/（预览素材，不进布局包）+ sounds/（piano）+ themes/ 等资源",
+  "synced_at": "2026-12-24",
+  "notes": [
+    "用于：解析/合并回归、模板库内置快照对照、导入导出往返测试、预览黄金测试。",
+    "piano 的 sounds/piano/*.ogg 必须完整保留（.xly 往返测试用例）。",
+    "第三方资源（如 piano 音效）许可需在阶段 0 单独核对。"
+  ]
+}

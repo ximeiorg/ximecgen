@@ -1,0 +1,270 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 钢琴键盘（全键盘 + 钢琴音效 + 黑白键风格）
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml
+#       （Android/data/com.kingzcheung.xime/files/rime/），
+#       然后在键盘设置里重新部署 / 重启输入法。
+#
+# 说明：
+#   · 保留标准 26 键全键盘布局（不改 layout.rows），每个键按下时播放对应钢琴音；
+#     26 个字母键按 C4-C#6 半音阶排列，自然音（白键）象牙白、升号半音（黑键）深色；
+#     功能键用 C3-B3，其余布局（九键 / 数字 / 常用符号 / 笔画 / 手写）复用同一批音效。
+#   · 布局包自带 sounds/piano/*.ogg（安装时解压到 rime/sounds/piano）；
+#     单文件 ≤256KB、≤2 秒、最多 48 个文件且总计 ≤2MB。
+#   · 主题覆盖当前内置 lavender_purple（同名自定义主题会替换内置项），
+#     浅色为浅枫木底板，深色为深胡桃木底板；均区分 light/dark。
+#   · 只写 sound / background / background_dark / text_color / text_color_dark 等非行为字段时，
+#     会保留该键原有的点按、上滑数字、长按候选等手势；不需要把整套 keys 复制过来。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  config_version: 1
+
+color_schemes:
+  lavender_purple:
+    name: "钢琴"
+    primary_color: 0xC79A5B
+    keyboard_bg_color: 0xEADCC8
+    keyboard_background:
+      type: gradient
+      colors: [0xFFF0E4D2, 0xFFDCC8AC]
+      colors_dark: [0xFF3C2A1E, 0xFF241811]
+      angle: 90
+    key_bg_color: 0xFFFFFDF7
+    key_bg_color_dark: 0xFFB3A894
+    special_key_bg_color: 0xFF4A3728
+    special_key_bg_color_dark: 0xFF3D2D20
+    key_text_color: 0xFF2A2119
+    key_text_color_dark: 0xFF241C15
+    candidate_bar_bg_color: 0xFFF0E4D2
+    candidate_bar_bg_color_dark: 0xFF302218
+    candidate_text_color: 0xFF2A2119
+    candidate_text_color_dark: 0xFFF5EDE0
+    candidate_selected_text_color: 0xFF8A5A1E
+    candidate_selected_text_color_dark: 0xFFC79A5B
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    blur_radius: 0
+
+  key:
+    alpha: 100
+    rim: 0
+    corner_radius: 4
+    spacing_x: 2
+    spacing_y: 4
+
+  shadow:
+    enabled: true
+    elevation: 1
+    shape_radius: 4
+
+  colors:
+    key_bg_color: 0xFFFFFDF7
+    key_bg_color_dark: 0xFFB3A894
+    special_key_bg_color: 0xFF4A3728
+    special_key_bg_color_dark: 0xFF3D2D20
+    key_text_color: 0xFF2A2119
+    key_text_color_dark: 0xFF241C15
+    candidate_text_color: 0xFF2A2119
+    candidate_text_color_dark: 0xFFF5EDE0
+
+  # ── 中文 26 键全键盘：字母 C4-C#6 + 功能键 C3-B3 ──
+  qwerty:
+    keys:
+      q: { sound: sounds/piano/c4.ogg }
+      w: { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      e: { sound: sounds/piano/d4.ogg }
+      r: { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      t: { sound: sounds/piano/e4.ogg }
+      y: { sound: sounds/piano/f4.ogg }
+      u: { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      i: { sound: sounds/piano/g4.ogg }
+      o: { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      p: { sound: sounds/piano/a4.ogg }
+      a: { sound: sounds/piano/as4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      s: { sound: sounds/piano/b4.ogg }
+      d: { sound: sounds/piano/c5.ogg }
+      f: { sound: sounds/piano/cs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      g: { sound: sounds/piano/d5.ogg }
+      h: { sound: sounds/piano/ds5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      j: { sound: sounds/piano/e5.ogg }
+      k: { sound: sounds/piano/f5.ogg }
+      l: { sound: sounds/piano/fs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      z: { sound: sounds/piano/g5.ogg }
+      x: { sound: sounds/piano/gs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      c: { sound: sounds/piano/a5.ogg }
+      v: { sound: sounds/piano/as5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      b: { sound: sounds/piano/b5.ogg }
+      n: { sound: sounds/piano/c6.ogg }
+      m: { sound: sounds/piano/cs6.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      shift: { sound: sounds/piano/c3.ogg }
+      delete: { sound: sounds/piano/d3.ogg }
+      mode_change: { sound: sounds/piano/e3.ogg }
+      comma: { sound: sounds/piano/f3.ogg }
+      space: { sound: sounds/piano/g3.ogg }
+      earth: { sound: sounds/piano/a3.ogg }
+      enter: { sound: sounds/piano/b3.ogg }
+
+  # ── 英文 26 键全键盘：与中文同一套音效/配色 ──
+  qwerty_en:
+    keys:
+      q: { sound: sounds/piano/c4.ogg }
+      w: { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      e: { sound: sounds/piano/d4.ogg }
+      r: { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      t: { sound: sounds/piano/e4.ogg }
+      y: { sound: sounds/piano/f4.ogg }
+      u: { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      i: { sound: sounds/piano/g4.ogg }
+      o: { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      p: { sound: sounds/piano/a4.ogg }
+      a: { sound: sounds/piano/as4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      s: { sound: sounds/piano/b4.ogg }
+      d: { sound: sounds/piano/c5.ogg }
+      f: { sound: sounds/piano/cs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      g: { sound: sounds/piano/d5.ogg }
+      h: { sound: sounds/piano/ds5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      j: { sound: sounds/piano/e5.ogg }
+      k: { sound: sounds/piano/f5.ogg }
+      l: { sound: sounds/piano/fs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      z: { sound: sounds/piano/g5.ogg }
+      x: { sound: sounds/piano/gs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      c: { sound: sounds/piano/a5.ogg }
+      v: { sound: sounds/piano/as5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      b: { sound: sounds/piano/b5.ogg }
+      n: { sound: sounds/piano/c6.ogg }
+      m: { sound: sounds/piano/cs6.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      shift: { sound: sounds/piano/c3.ogg }
+      delete: { sound: sounds/piano/d3.ogg }
+      mode_change: { sound: sounds/piano/e3.ogg }
+      comma: { sound: sounds/piano/f3.ogg }
+      space: { sound: sounds/piano/g3.ogg }
+      earth: { sound: sounds/piano/a3.ogg }
+      enter: { sound: sounds/piano/b3.ogg }
+
+  # ── 数字面板 ──
+  number:
+    keys:
+      "1": { sound: sounds/piano/c4.ogg }
+      "2": { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "3": { sound: sounds/piano/d4.ogg }
+      "4": { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "5": { sound: sounds/piano/e4.ogg }
+      "6": { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "7": { sound: sounds/piano/g4.ogg }
+      "8": { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "9": { sound: sounds/piano/a4.ogg }
+      "0": { sound: sounds/piano/b4.ogg }
+      ".": { sound: sounds/piano/as4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "+": { sound: sounds/piano/cs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "-": { sound: sounds/piano/d5.ogg }
+      "*": { sound: sounds/piano/ds5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "/": { sound: sounds/piano/e5.ogg }
+      back: { sound: sounds/piano/c3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      open_symbols: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      delete: { sound: sounds/piano/d3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      space_bar: { sound: sounds/piano/g3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      emoji: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      enter: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+
+  # ── 常用符号面板 ──
+  common_symbols:
+    keys:
+      "1": { sound: sounds/piano/c4.ogg }
+      "2": { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "3": { sound: sounds/piano/d4.ogg }
+      "4": { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "5": { sound: sounds/piano/e4.ogg }
+      "6": { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "7": { sound: sounds/piano/g4.ogg }
+      "8": { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "9": { sound: sounds/piano/a4.ogg }
+      "0": { sound: sounds/piano/as4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "@": { sound: sounds/piano/b4.ogg }
+      "＃": { sound: sounds/piano/cs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "＄": { sound: sounds/piano/d5.ogg }
+      "＆": { sound: sounds/piano/ds5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "＿": { sound: sounds/piano/e5.ogg }
+      "－": { sound: sounds/piano/fs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "＋": { sound: sounds/piano/g5.ogg }
+      "（": { sound: sounds/piano/gs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "）": { sound: sounds/piano/a5.ogg }
+      "／": { sound: sounds/piano/as5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "＊": { sound: sounds/piano/a5.ogg }
+      "“": { sound: sounds/piano/as5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "”": { sound: sounds/piano/b5.ogg }
+      "！": { sound: sounds/piano/c6.ogg }
+      "？": { sound: sounds/piano/cs6.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      ",": { sound: sounds/piano/f3.ogg }
+      ".": { sound: sounds/piano/g3.ogg }
+      open_symbols: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      delete: { sound: sounds/piano/d3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      back: { sound: sounds/piano/c3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      number: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      space_key: { sound: sounds/piano/g3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      enter: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+
+  # ── 九键（T9） ──
+  t9:
+    keys:
+      "1": { sound: sounds/piano/c4.ogg }
+      "2": { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "3": { sound: sounds/piano/d4.ogg }
+      "4": { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "5": { sound: sounds/piano/e4.ogg }
+      "6": { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "7": { sound: sounds/piano/g4.ogg }
+      "8": { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "9": { sound: sounds/piano/a4.ogg }
+      candidates: { sound: sounds/piano/c3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      symbol: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      number: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      space: { sound: sounds/piano/g3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      earth: { sound: sounds/piano/a3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      delete: { sound: sounds/piano/d3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      clear: { sound: sounds/piano/d3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      enter: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      mode_change: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+
+  # ── 笔画 ──
+  stroke:
+    keys:
+      "一": { sound: sounds/piano/c4.ogg }
+      "丨": { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "丿": { sound: sounds/piano/d4.ogg }
+      "丶": { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "乛": { sound: sounds/piano/e4.ogg }
+      "*": { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "分词": { sound: sounds/piano/g4.ogg }
+      "，": { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "英": { sound: sounds/piano/a4.ogg }
+      number: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      ".": { sound: sounds/piano/f3.ogg }
+      delete: { sound: sounds/piano/d3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      clear: { sound: sounds/piano/d3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      enter: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      symbol: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      space: { sound: sounds/piano/g3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      "。": { sound: sounds/piano/a3.ogg }
+      "？": { sound: sounds/piano/b3.ogg }
+      "！": { sound: sounds/piano/c3.ogg }
+      "~": { sound: sounds/piano/d3.ogg }
+
+  # ── 手写 ──
+  handwriting:
+    keys:
+      "，": { sound: sounds/piano/c4.ogg }
+      "。": { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "？": { sound: sounds/piano/d4.ogg }
+      "！": { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      delete: { sound: sounds/piano/d3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      symbol: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      number: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      space: { sound: sounds/piano/g3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      ime_switch: { sound: sounds/piano/a3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      enter: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      exit: { sound: sounds/piano/c3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
