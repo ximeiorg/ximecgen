@@ -26,6 +26,7 @@ pub enum OverlayKind {
     Recovery,
     About,
     Shortcuts,
+    DevicePush,
 }
 
 /// 模态覆盖层（带载荷）。
@@ -49,6 +50,8 @@ pub enum Overlay {
     About,
     /// 快捷键帮助。
     Shortcuts,
+    /// 导出到手机（Xime 无线导入推送）。
+    DevicePush,
 }
 
 impl Overlay {
@@ -63,6 +66,7 @@ impl Overlay {
             Overlay::Recovery => OverlayKind::Recovery,
             Overlay::About => OverlayKind::About,
             Overlay::Shortcuts => OverlayKind::Shortcuts,
+            Overlay::DevicePush => OverlayKind::DevicePush,
         }
     }
 

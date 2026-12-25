@@ -446,8 +446,9 @@ impl KeyboardPreview {
                 .as_ref()
                 .map(|a| (Instant::now(), a.duration_ms));
         }
-        // 编辑态选中键（diff 去重）
-        if self.props.mode == PreviewMode::Select
+        // 选中键（diff 去重）：编辑态定位 + 模拟态点按同发
+        //（右栏按键检查器两种模式都跟随）
+        if self.props.mode != PreviewMode::Static
             && frame.selected_key.is_some()
             && frame.selected_key != self.last_selected
         {

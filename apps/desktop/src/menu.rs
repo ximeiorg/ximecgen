@@ -18,6 +18,10 @@ pub struct FileImport;
 pub struct FileExportYaml;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
 pub struct FileExportXly;
+
+/// 导出到手机（Xime 无线导入）。
+#[derive(Clone, Copy, Debug, PartialEq, Action)]
+pub struct FileDevicePush;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
 pub struct EditUndo;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
@@ -95,6 +99,8 @@ pub fn install(cx: &mut App) {
             MenuItem::separator(),
             MenuItem::action("导出 YAML…", FileExportYaml),
             MenuItem::action("导出 .xly…", FileExportXly),
+            MenuItem::separator(),
+            MenuItem::action("导出到手机…", FileDevicePush),
         ]),
         Menu::new("帮助").items([
             MenuItem::action("键盘快捷键", HelpShortcuts),

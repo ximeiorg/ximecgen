@@ -7,6 +7,8 @@
 
 电脑端把当前布局以 `.yaml` 单文件或 `.xly` 布局包推送到手机 Xime。
 
+> **落地进度**：LAN 首版已实现——`crates/xime-device-link/src/lib.rs`（发现/指纹/multipart/回执，mock 测试 8 项）+ 桌面「文件 → 导出到手机…」（`apps/desktop/src/app/device_push.rs`：自动扫描列表 + 手填 URL + 推送回执）。Xime 侧零改动。
+
 ## 2. 可复用能力
 
 ### 2.1 局域网网页导入（首版路径，无需改 Xime）

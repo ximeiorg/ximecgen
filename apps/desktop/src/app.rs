@@ -41,6 +41,7 @@ use gpui_kit::{
     PathPromptOptions, Render, SharedString, Styled, Window,
 };
 mod assets;
+mod device_push;
 mod dialogs;
 mod export;
 mod formui;
@@ -76,10 +77,10 @@ use xime_layouts::builtin::builtin_library;
 use xime_versions::catalog::Catalog;
 
 use crate::menu::{
-    AppAbout, AppQuit, EditRedo, EditUndo, FileExportXly, FileExportYaml, FileImport,
-    FileNewProject, FileOpenProject, FileSave, FileSaveAs, FileTemplates, HelpShortcuts,
-    PaletteDown, PaletteEnter, PaletteEscape, PaletteUp, Settings, ViewMatrix, ViewPalette,
-    ViewPreviewWindow,
+    AppAbout, AppQuit, EditRedo, EditUndo, FileDevicePush, FileExportXly, FileExportYaml,
+    FileImport, FileNewProject, FileOpenProject, FileSave, FileSaveAs, FileTemplates,
+    HelpShortcuts, PaletteDown, PaletteEnter, PaletteEscape, PaletteUp, Settings, ViewMatrix,
+    ViewPalette, ViewPreviewWindow,
 };
 use crate::state::{
     load_project, recent_load, recent_record, recent_remove, recovery_load, recovery_remove,
@@ -510,8 +511,6 @@ pub struct Workspace {
     /// 布局页签键盘段下拉
     layout_section_select: Entity<SelectState<Vec<String>>>,
     /// 布局类型下拉（段 type：full/t9/…/自定义）
-    sec_type_select: Entity<SelectState<Vec<String>>>,
-    sec_type_items: Vec<String>,
     /// 布局页签键盘段下拉当前 items
     layout_section_items: Vec<String>,
     /// 舞台缩放
@@ -611,6 +610,9 @@ pub struct Workspace {
     color_hue_origin: Option<gpui_kit::Point<gpui_kit::Pixels>>,
     /// 表单输入框（懒建；key = 解析后 pointer）
     form_inputs: HashMap<String, Entity<InputState>>,
+    /// 长枚举下拉状态（>6 选项的 Select：per-path SelectState + 选项快照）
+    #[allow(clippy::type_complexity)]
+    form_selects: HashMap<String, (Entity<SelectState<Vec<String>>>, Vec<String>)>,
     /// pointer → 上次同步到输入框的来源文本（变化才回写；防 blur 前重置读旧值）
     form_synced: HashMap<String, String>,
     /// pointer → 字段类型（Enter/失焦提交；含无输入框的 choice 字段）
@@ -633,6 +635,18 @@ pub struct Workspace {
     layout_sel: Option<(usize, usize)>,
     /// 布局按键检查器选中的键 id（可不来自行，如面板/T9 的 keys）
     layout_key: Option<String>,
+    /// 预览点键聚焦视图（右栏只出该键检查器；None = 完整布局结构页）
+    key_focus: Option<String>,
+    /// 设备推送：扫描状态
+    device_scan: device_push::DeviceScan,
+    /// 设备推送：选中设备（base URL）
+    device_sel: Option<String>,
+    /// 设备推送：推送进度/回执
+    device_push: Option<device_push::DevicePushState>,
+    /// 设备推送：手动 URL 输入
+    device_url: Entity<InputState>,
+    /// 设备推送：.xly 包字节数缓存（打开对话框重算一次，避免每帧打包）
+    device_pkg_bytes: Option<usize>,
     /// 新键输入要追加到的数组路径（layout.left / right）
     layout_list_target: Option<String>,
     /// 动作预设编辑选中名
@@ -731,7 +745,6 @@ impl Workspace {
             cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
         let layout_section_select =
             cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
-        let sec_type_select = cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
 
         // 启动屏模板搜索框
         let tpl_search = cx.new(|cx| InputState::new(window, cx).placeholder("搜索模板…"));
@@ -800,12 +813,6 @@ impl Workspace {
                 if !kid.is_empty() {
                     this.layout_chip_add(&kid, cx);
                 }
-            }
-        })
-        .detach();
-        cx.subscribe(&sec_type_select, |this: &mut Self, _, ev, cx| {
-            if let SelectEvent::Confirm(Some(t)) = ev {
-                this.commit_sec_type(t, cx);
             }
         })
         .detach();
@@ -949,6 +956,7 @@ impl Workspace {
                 this.layout_section = Some(label.clone());
                 this.layout_sel = None;
                 this.layout_key = None;
+                this.key_focus = None;
                 cx.notify();
             }
         })
@@ -991,8 +999,6 @@ impl Workspace {
             light_theme_synced: None,
             dark_theme_synced: None,
             layout_section_select,
-            sec_type_select,
-            sec_type_items: Vec::new(),
             layout_section_items: Vec::new(),
             stage_zoom: PreviewZoom::Fit,
             stage_backdrop: PreviewBackdrop::None,
@@ -1021,6 +1027,7 @@ impl Workspace {
             form_cache: None,
             form_subs: Vec::new(),
             form_inputs: HashMap::new(),
+            form_selects: HashMap::new(),
             form_synced: HashMap::new(),
             color_picker_states: HashMap::new(),
             color_subs: Vec::new(),
@@ -1036,6 +1043,13 @@ impl Workspace {
             layout_section: None,
             layout_sel: None,
             layout_key: None,
+            key_focus: None,
+            device_scan: device_push::DeviceScan::Idle,
+            device_sel: None,
+            device_push: None,
+            device_url: cx
+                .new(|cx| InputState::new(window, cx).placeholder("http://192.168.1.5:5000")),
+            device_pkg_bytes: None,
             layout_list_target: None,
             actions_sel: None,
             layout_slot_open: None,
@@ -1130,15 +1144,35 @@ impl Workspace {
                     config_pointer,
                 } => {
                     this.stage_selected = Some((key_id.clone(), config_pointer.clone()));
-                    this.status = match config_pointer {
-                        Some(p) => {
+                    // 点键 → 按键检查器聚焦
+                    this.key_focus = Some(key_id.clone());
+                    let mode = this.preview.read(cx).props().mode;
+                    match config_pointer {
+                        Some(p) if mode == PreviewMode::Select => {
+                            // 编辑态：舞台 + 检查器跟随
                             let p = p.clone();
                             this.jump_to_path(&p, cx);
-                            format!("选中键 {key_id} → {p}").into()
+                            this.status = format!("选中键 {key_id} → {p}").into();
+                        }
+                        Some(p) => {
+                            // 模拟态：只聚焦检查器，**不重置舞台段**——
+                            // 面板切换键同拍发 PanelChanged + KeySelected，
+                            // jump 回写 props.section 会把面板弹回键所在段
+                            let sec = p
+                                .trim_start_matches('/')
+                                .split('/')
+                                .nth(1)
+                                .unwrap_or("")
+                                .to_string();
+                            if !sec.is_empty() {
+                                this.layout_section = Some(sec);
+                            }
+                            this.inspector_tab = InspectorTab::Layout;
+                            this.status = format!("选中键 {key_id}").into();
                         }
                         None => {
                             this.inspector_tab = InspectorTab::General;
-                            format!("选中键 {key_id}").into()
+                            this.status = format!("选中键 {key_id}").into();
                         }
                     };
                 }
@@ -1182,6 +1216,12 @@ impl Workspace {
         self.on::<FileExportXly>(cx, |t, cx| {
             t.export_xly = true;
             t.open_overlay(Overlay::Export);
+            cx.notify();
+        });
+        self.on::<FileDevicePush>(cx, |t, cx| {
+            t.open_overlay(Overlay::DevicePush);
+            t.device_pkg_bytes = None;
+            t.device_scan_start(cx);
             cx.notify();
         });
         self.on::<EditUndo>(cx, |t, cx| t.undo(cx));
@@ -2034,6 +2074,7 @@ impl Render for Workspace {
                 Overlay::Palette => root.child(self.render_palette(&colors, cx)),
                 Overlay::Settings => root.child(self.render_settings(&colors, cx)),
                 Overlay::Export => root.child(self.render_export_dialog(&colors, cx)),
+                Overlay::DevicePush => root.child(self.render_device_push(&colors, cx)),
                 Overlay::Matrix => root.child(self.render_matrix(&colors, window, cx)),
                 Overlay::Recovery => {
                     if self.recovery.is_some() {

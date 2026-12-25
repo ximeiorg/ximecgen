@@ -357,33 +357,38 @@ impl Workspace {
         cx.notify();
     }
 
-    pub(super) fn export_xly_to(&mut self, out: &std::path::Path, cx: &mut Context<Self>) {
-        let yaml = match self.normalized_yaml() {
-            Ok(y) => y,
-            Err(e) => {
-                self.status = format!("导出失败：{e}").into();
-                cx.notify();
-                return;
-            }
-        };
+    /// 构建 .xly 字节（导出对话框与推送手机共用）：当前 custom YAML + 工程资源。
+    pub(super) fn build_xly_bytes(&self) -> Result<(Vec<u8>, Vec<String>), String> {
+        let yaml = self.normalized_yaml()?;
         let assets = self
             .project
             .dir
             .as_deref()
             .map(project_assets)
             .unwrap_or_default();
+        let manifest: Vec<String> = assets.iter().map(|(r, _)| r.clone()).collect();
         let pairs: Vec<(&str, &[u8])> = assets
             .iter()
             .map(|(r, d)| (r.as_str(), d.as_slice()))
             .collect();
-        match xime_layouts::export_xly(yaml.as_bytes(), &pairs) {
-            Ok(bytes) => match std::fs::write(out, bytes) {
-                Ok(()) => {
-                    self.status =
-                        format!("已导出 {}（xly，资源 {}）", out.display(), assets.len()).into();
-                }
-                Err(e) => self.status = format!("导出失败：{e}").into(),
-            },
+        let bytes = xime_layouts::export_xly(yaml.as_bytes(), &pairs).map_err(|e| e.to_string())?;
+        Ok((bytes, manifest))
+    }
+
+    pub(super) fn export_xly_to(&mut self, out: &std::path::Path, cx: &mut Context<Self>) {
+        let (bytes, manifest) = match self.build_xly_bytes() {
+            Ok(v) => v,
+            Err(e) => {
+                self.status = format!("导出失败：{e}").into();
+                cx.notify();
+                return;
+            }
+        };
+        match std::fs::write(out, bytes) {
+            Ok(()) => {
+                self.status =
+                    format!("已导出 {}（xly，资源 {}）", out.display(), manifest.len()).into();
+            }
             Err(e) => self.status = format!("导出失败：{e}").into(),
         }
         cx.notify();

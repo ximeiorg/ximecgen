@@ -56,6 +56,7 @@ xime-keyboard-core = { path = "crates/xime-keyboard-core" }
 xime-keyboard-render = { path = "crates/xime-keyboard-render" }
 xime-keyboard-gpui = { path = "crates/xime-keyboard-gpui" }
 xime-layouts = { path = "crates/xime-layouts" }
+xime-device-link = { path = "crates/xime-device-link" }
 
 [workspace.lints.cargo]
 # 阶段 1/2/3 逐步接入的占位依赖（如 keyboard-core 暂持有 config-core/versions）先不报警

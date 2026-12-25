@@ -399,8 +399,10 @@ impl InteractionMachine {
             self.run_swipe(&p.key, dir, &mut cmds);
         } else {
             // tap
+            // 点按即选中键（模拟态也选中——右栏按键检查器跟随；
+            // Select 态额外只发 PressKey 不跑动作）
+            self.state.selected_key = Some(p.key.clone());
             if self.opts.mode == PreviewMode::Select {
-                self.state.selected_key = Some(p.key.clone());
                 cmds.push(Command::PressKey {
                     key_id: p.key.clone(),
                 });

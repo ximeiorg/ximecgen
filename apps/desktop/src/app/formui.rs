@@ -788,7 +788,8 @@ impl Workspace {
         let cur_text = form::value_text(cur, &ft);
         let badge = form::feature_badge(&Catalog::builtin(), path, &self.target);
         let highlight = self.inspector_highlight.as_deref() == Some(path);
-        // 描述次级文本：单行行不再渲染（标签列只留 label + 徽标）
+        // 描述次级文本：单行行不再渲染，长说明收进标签旁 ⓘ tooltip
+        let hint_desc = d.description.clone();
         // 层级徽标：方案级字段在全局 keyboard.colors 有同名键时标注生效来源
         // （两层都有 = 「方案」压过「全局」；只有全局配了 = 「全局」兜底中）
         let level_badge = if path.starts_with("/color_schemes/") {
@@ -860,69 +861,28 @@ impl Workspace {
                 }
                 FieldType::Boolean => {
                     let cur_b = cur.and_then(Value::as_bool);
-                    let mut row = div()
+                    // 开关（stage 输出区同款）：未配置 = 默认开（bubble 缺省
+                    // true），拨动才显式落盘 true/false
+                    let weak = cx.entity().downgrade();
+                    let p = path.to_string();
+                    div()
                         .flex()
                         .flex_row()
                         .items_center()
-                        .gap(px(2.))
-                        .p(px(2.))
+                        .justify_end()
                         .w_full()
-                        .rounded_md()
-                        .bg(colors.muted);
-                    for (label, val, active) in [
-                        ("真", true, cur_b == Some(true)),
-                        ("假", false, cur_b == Some(false)),
-                    ] {
-                        let weak = cx.entity().downgrade();
-                        let p = path.to_string();
-                        let mut cell = div()
-                            .id(gpui_kit::ElementId::from(format!("fb-{path}-{val}")))
-                            .cursor_pointer()
-                            .flex_1()
-                            .h(px(22.))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded_sm()
-                            .text_xs()
-                            .font_medium()
-                            .text_color(if active {
-                                colors.foreground
-                            } else {
-                                colors.muted_foreground
-                            })
-                            .hover(|s| s.text_color(colors.foreground))
-                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                                if let Some(this) = weak.upgrade() {
-                                    this.update(cx, |t, cx| {
-                                        // 点已激活项 = 清除（回退默认）
-                                        let text = if active {
-                                            ""
-                                        } else if val {
-                                            "true"
-                                        } else {
-                                            "false"
-                                        };
-                                        t.commit_form_field(&p, text.to_string(), cx);
-                                    });
-                                }
-                            })
-                            .child(label);
-                        if active {
-                            cell = cell
-                                .bg(active_pill_bg(colors))
-                                .border_1()
-                                .border_color(colors.border)
-                                .shadow_xs();
-                        } else {
-                            cell = cell
-                                .bg(colors.muted.opacity(0.))
-                                .border_1()
-                                .border_color(colors.muted.opacity(0.));
-                        }
-                        row = row.child(cell);
-                    }
-                    row
+                        .child(
+                            Switch::new(gpui_kit::ElementId::from(format!("fsw-{path}")))
+                                .checked(cur_b.unwrap_or(true))
+                                .small()
+                                .on_change(move |checked, _, cx| {
+                                    if let Some(this) = weak.upgrade() {
+                                        this.update(cx, |t, cx| {
+                                            t.commit_form_field(&p, checked.to_string(), cx);
+                                        });
+                                    }
+                                }),
+                        )
                 }
                 // 显示模式：单选 radio（文本显示；0/1/2 数字落盘）
                 FieldType::Select if path == "/style/dark_mode" => {
@@ -1036,6 +996,58 @@ impl Workspace {
                         let e = self.form_input(path, window, cx);
                         self.sync_input(&e, path, &cur_text, window, cx);
                         div().child(Input::new(&e).small().cleanable(true))
+                    } else if opts.len() > 6 {
+                        // 长枚举（手势动作 30 项等）→ 真下拉；
+                        // 短枚举（2-4 项）保持内联 pills 快捷切换
+                        let stale = match self.form_selects.get(path) {
+                            Some((_, items)) => items != &opts,
+                            None => true,
+                        };
+                        let entity = match self.form_selects.get(path) {
+                            Some((e, _)) if !stale => e.clone(),
+                            _ => {
+                                let st =
+                                    cx.new(|cx| SelectState::new(opts.clone(), None, window, cx));
+                                let p = path.to_string();
+                                cx.subscribe(&st, {
+                                    move |this: &mut Self,
+                                          st: Entity<SelectState<Vec<String>>>,
+                                          ev: &SelectEvent<Vec<String>>,
+                                          cx: &mut Context<Self>| {
+                                        if let SelectEvent::Confirm(Some(_)) = ev {
+                                            if let Some(v) = st.read(cx).selected_value() {
+                                                this.commit_form_field(&p, v.clone(), cx);
+                                            }
+                                        }
+                                    }
+                                })
+                                .detach();
+                                self.form_selects
+                                    .insert(path.to_string(), (st.clone(), opts.clone()));
+                                st
+                            }
+                        };
+                        if stale {
+                            entity.update(cx, |s, cx| s.set_items(opts.clone(), window, cx));
+                        }
+                        let want = cur.and_then(|v| {
+                            opts.iter().position(|o| {
+                                v.as_str() == Some(o.as_str())
+                                    || v.as_i64() == o.parse::<i64>().ok()
+                            })
+                        });
+                        let sel = entity.read(cx).selected_index(cx).map(|p| p.row);
+                        if sel != want {
+                            entity.update(cx, |s, cx| {
+                                s.set_selected_index(want.map(IndexPath::new), window, cx)
+                            });
+                        }
+                        div().w_full().child(
+                            Select::new(&entity)
+                                .id(gpui_kit::ElementId::from(format!("fsel-{path}")))
+                                .small()
+                                .w_full(),
+                        )
                     } else {
                         let weak = cx.entity().downgrade();
                         div()
@@ -1137,7 +1149,7 @@ impl Workspace {
                     .flex_row()
                     .items_center()
                     .gap(px(3.))
-                    .w(px(112.))
+                    // label 优先：按内容取宽（不占定列）
                     .flex_shrink_0()
                     .child(
                         div()
@@ -1146,6 +1158,18 @@ impl Workspace {
                             .text_color(colors.foreground)
                             .child(d.label.clone()),
                     )
+                    // 描述提示：标签旁 ⓘ（悬停 tooltip 显示解释，
+                    // 长说明不占标签列；ghost Button 免费 tooltip——页签同款）
+                    .when(!hint_desc.is_empty(), |d| {
+                        d.child(
+                            Button::new(gpui_kit::ElementId::from(format!("hint-{path}")))
+                                .ghost()
+                                .small()
+                                .label("ⓘ")
+                                .text_color(colors.muted_foreground)
+                                .tooltip(hint_desc),
+                        )
+                    })
                     .when_some(badge, |d, b| {
                         d.child(
                             div()
@@ -1177,6 +1201,7 @@ impl Workspace {
                         )
                     }),
             )
+            // label 取宽后控件填充剩余
             .child(div().flex_1().min_w_0().child(widget))
     }
 
@@ -1256,7 +1281,14 @@ impl Workspace {
         if let Some(rest) = path.strip_prefix("/keyboard/") {
             let sec: String = rest.split('/').take(2).collect::<Vec<_>>().join("/");
             let sec_name = sec.split('/').next().unwrap_or("").to_string();
-            if self.sections.contains(&sec_name) {
+            // `*_tablet` 被布局下拉过滤（设备变体不是独立页），但 custom 里
+            // 是真段——预览点平板键（pointer 指向 tablet 段）也要能跳
+            let known = self.sections.contains(&sec_name)
+                || self
+                    .cfg_value()
+                    .pointer(&format!("/keyboard/{sec_name}"))
+                    .is_some();
+            if known {
                 self.layout_section = Some(sec_name.clone());
                 if path.contains("/keys/") {
                     let kid = rest
@@ -1267,6 +1299,7 @@ impl Workspace {
                         .to_string();
                     if !kid.is_empty() {
                         let root = self.cfg_value();
+                        let mut found = false;
                         'outer: for (ri, row) in root
                             .pointer(&format!("/keyboard/{sec_name}/layout/rows"))
                             .and_then(Value::as_array)
@@ -1277,9 +1310,15 @@ impl Workspace {
                             for (ei, elem) in Self::row_elems(row).iter().enumerate() {
                                 if Self::chip_id(elem) == kid {
                                     self.layout_sel = Some((ri, ei));
+                                    found = true;
                                     break 'outer;
                                 }
                             }
+                        }
+                        // rows 里没有（面板/T9/笔画固定行/基座键）——
+                        // 直接按 id 开检查器
+                        if !found {
+                            self.layout_key = Some(kid.clone());
                         }
                         self.stage_section = sec_name.clone();
                         let pv = self.preview.clone();

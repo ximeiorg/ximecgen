@@ -177,12 +177,11 @@ impl Workspace {
 
     /// 当前编辑段。
     pub(super) fn layout_sec(&self) -> Option<String> {
-        if self
-            .layout_section
-            .as_ref()
-            .is_some_and(|s| self.sections.contains(s))
-        {
-            return self.layout_section.clone();
+        if let Some(s) = self.layout_section.as_ref() {
+            // layout_section_items = 下拉段 ∪ custom tablet 段（渲染期同步）
+            if self.sections.contains(s) || self.layout_section_items.contains(s) {
+                return Some(s.clone());
+            }
         }
         if self.sections.contains(&self.stage_section) {
             return Some(self.stage_section.clone());
@@ -312,19 +311,16 @@ impl Workspace {
             .and_then(Value::as_object)
             .map(|o| o.keys().cloned().collect())
             .unwrap_or_default();
-        let mut key_chips = div()
-            .flex()
-            .flex_row()
-            .flex_wrap()
-            .gap(rems(0.25))
-            .px(rems(0.5))
-            .py(rems(0.5))
-            .child(
+        let mut key_chips = div().flex().flex_row().flex_wrap().gap(rems(0.25));
+        // 空段不出「keys (0)」空行
+        if !keys_names.is_empty() {
+            key_chips = key_chips.px(rems(0.5)).py(rems(0.5)).child(
                 div()
                     .text_xs()
                     .text_color(colors.muted_foreground)
                     .child(format!("keys（{}）", keys_names.len())),
             );
+        }
         for kname in &keys_names {
             let w = weak.clone();
             let kn = kname.clone();
@@ -352,7 +348,6 @@ impl Workspace {
                             this.update(cx, |t, cx| {
                                 t.layout_key = Some(kn.clone());
                                 t.layout_sel = None;
-                                t.layout_key = None;
                                 cx.notify();
                             });
                         }
@@ -386,6 +381,9 @@ impl Workspace {
                         if let Some(this) = w.upgrade() {
                             this.update(cx, |t, cx| {
                                 t.layout_sel = None;
+                                t.layout_key = None;
+                                // 聚焦视图：收起回完整结构页
+                                t.key_focus = None;
                                 cx.notify();
                             });
                         }
@@ -483,30 +481,109 @@ impl Workspace {
                     }
                 })
                 .child("清除");
+            // 未配置槽不出「清除」（没东西可清）
             let header_row = div()
                 .flex()
                 .flex_row()
                 .items_center()
                 .child(header)
-                .child(clear);
+                .when(cur.is_some(), |d| d.child(clear));
 
             let mut body = div().flex().flex_col().gap(rems(0.125)).pl(rems(0.5));
             if open {
-                for (field, label) in [
-                    ("action", "动作"),
-                    ("value", "值"),
-                    ("label", "标签"),
-                    ("icon", "图标（@前缀）"),
-                    ("composition", "组合语义（literal=字面提交）"),
+                for (field, label, desc) in [
+                    ("action", "动作", ""),
+                    ("value", "值", ""),
+                    ("label", "标签", ""),
+                    ("icon", "图标", "@前缀图标名（language/emoji/…）"),
+                    (
+                        "composition",
+                        "组合语义",
+                        "literal=字面提交（组合态键值按字面上屏）",
+                    ),
                     (
                         "use",
-                        "预设引用（keyboard.actions 预设名；只写 use 时其它字段忽略）",
+                        "预设引用",
+                        "keyboard.actions 预设名；只写 use 时其它字段忽略",
                     ),
                 ] {
+                    if field == "action" {
+                        // 动作枚举（gesture.rs GESTURE_ACTIONS ∪ 当前值——
+                        // 自定义/未知动作不被下拉吞掉）
+                        let mut opts: Vec<String> = xime_config_core::gesture::GESTURE_ACTIONS
+                            .iter()
+                            .map(|s| s.to_string())
+                            .collect();
+                        if let Some(cur) = ops::get_by_pointer(root, &format!("{sp}/action"))
+                            .and_then(Value::as_str)
+                        {
+                            if !opts.contains(&cur.to_string()) {
+                                opts.push(cur.to_string());
+                            }
+                        }
+                        body = body.child(self.form_pointer_row_opts(
+                            &format!("{sp}/{field}"),
+                            label,
+                            desc,
+                            FieldType::Select,
+                            Some(opts),
+                            root,
+                            colors,
+                            false,
+                            window,
+                            cx,
+                        ));
+                        continue;
+                    }
+                    if field == "composition" {
+                        // 组合语义枚举（gesture.rs 闭集：literal=字面提交）
+                        body = body.child(self.form_pointer_row_opts(
+                            &format!("{sp}/{field}"),
+                            label,
+                            desc,
+                            FieldType::Select,
+                            Some(vec!["literal".to_string()]),
+                            root,
+                            colors,
+                            false,
+                            window,
+                            cx,
+                        ));
+                        continue;
+                    }
+                    if field == "use" {
+                        // 预设引用枚举：custom keyboard.actions 预设名键
+                        // ∪ 当前值；没配预设（空）→ Select 分支回落手输
+                        let mut opts: Vec<String> = root
+                            .pointer("/keyboard/actions")
+                            .and_then(Value::as_object)
+                            .map(|o| o.keys().cloned().collect())
+                            .unwrap_or_default();
+                        if let Some(cur) =
+                            ops::get_by_pointer(root, &format!("{sp}/use")).and_then(Value::as_str)
+                        {
+                            if !opts.contains(&cur.to_string()) {
+                                opts.push(cur.to_string());
+                            }
+                        }
+                        body = body.child(self.form_pointer_row_opts(
+                            &format!("{sp}/{field}"),
+                            label,
+                            desc,
+                            FieldType::Select,
+                            Some(opts),
+                            root,
+                            colors,
+                            false,
+                            window,
+                            cx,
+                        ));
+                        continue;
+                    }
                     body = body.child(self.form_pointer_row(
                         &format!("{sp}/{field}"),
                         label,
-                        "",
+                        desc,
                         FieldType::Text,
                         root,
                         colors,
@@ -595,9 +672,16 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Div {
         let root = self.cfg_value();
-        let sections = self.sections.clone();
-        let sec = self.layout_sec();
-
+        // 下拉项 = 布局下拉段 ∪ custom 的 `*_tablet` 段（点平板键跳转后
+        // 要能回显/切回 tablet 段）
+        let mut sections = self.sections.clone();
+        if let Some(kb) = root.pointer("/keyboard").and_then(Value::as_object) {
+            for k in kb.keys() {
+                if k.ends_with("_tablet") && !sections.contains(k) {
+                    sections.push(k.clone());
+                }
+            }
+        }
         // 键盘段下拉（属性面板风格）
         let weak = cx.entity().downgrade();
         if self.layout_section_items != sections {
@@ -605,6 +689,8 @@ impl Workspace {
             self.layout_section_select
                 .update(cx, |s, cx| s.set_items(sections.clone(), window, cx));
         }
+        // 同步后再取段（layout_sec 依赖 layout_section_items 收编 tablet）
+        let sec = self.layout_sec();
         let sel_idx = sec
             .as_ref()
             .and_then(|s| sections.iter().position(|n| n == s));
@@ -618,291 +704,260 @@ impl Workspace {
                 s.set_selected_index(sel_idx.map(IndexPath::new), window, cx)
             });
         }
-        let head = div()
-            .flex()
-            .flex_col()
-            .gap(px(4.))
-            // 基线 0.5rem（与正文 fields/行卡片同一条线）
-            .px(rems(0.5))
-            .pt(rems(0.625))
-            .pb(rems(0.5))
-            .border_b_1()
-            .border_color(colors.border)
-            .child(
-                div()
-                    .text_xs()
-                    .font_semibold()
-                    .text_color(colors.foreground.opacity(0.78))
-                    .child("键盘段"),
-            )
-            .child(
-                div().flex().flex_row().items_center().gap(px(2.)).child(
-                    div().flex_1().min_w_0().child(
-                        Select::new(&self.layout_section_select)
-                            .id("layout-section")
-                            .small()
-                            .w_full(),
+        // 预览点键聚焦视图：右栏只出该键检查器（段/行结构是点击前就知道的，
+        // 不再陪跑）；「收起 ✕」回完整结构页
+        let focus = self.key_focus.clone();
+        let head = if focus.is_some() {
+            div()
+        } else {
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(4.))
+                // 基线 0.5rem（与正文 fields/行卡片同一条线）
+                .px(rems(0.5))
+                .pt(rems(0.625))
+                .pb(rems(0.5))
+                .border_b_1()
+                .border_color(colors.border)
+                .child(
+                    div()
+                        .text_xs()
+                        .font_semibold()
+                        .text_color(colors.foreground.opacity(0.78))
+                        .child("键盘段"),
+                )
+                .child(
+                    div().flex().flex_row().items_center().gap(px(2.)).child(
+                        div().flex_1().min_w_0().child(
+                            Select::new(&self.layout_section_select)
+                                .id("layout-section")
+                                .small()
+                                .w_full(),
+                        ),
                     ),
-                ),
-            );
+                )
+        };
 
-        let body = match sec {
-            None => div()
-                .p(rems(0.75))
-                .text_xs()
-                .text_color(colors.muted_foreground)
-                .child("配置里没有带 keys 的键盘段"),
-            Some(sec) => {
-                let mut col = div().flex().flex_col();
-                // 段级 layout 字段（统一 0.5rem 缩进：fields 0.25 + form_row 0.25，
-                // 与侧列/行卡片/添加行/新键输入同一条基线）
-                let mut fields = div().flex().flex_col();
-                fields = fields
-                    .child(self.form_pointer_row(
-                        &format!("/keyboard/{sec}/layout/columns"),
-                        "uniform 列数",
-                        "uniform 行宽 = 键数 ÷ 此列数；未设/≤0 忽略",
-                        FieldType::Number,
-                        &root,
-                        colors,
-                        false,
-                        window,
-                        cx,
-                    ))
-                    .child(self.form_pointer_row_opts(
-                        &format!("/keyboard/{sec}/layout/row_align"),
-                        "行对齐",
-                        "uniform=按列宽 / stretch=铺满",
-                        FieldType::Select,
-                        Some(vec!["uniform".into(), "stretch".into()]),
-                        &root,
-                        colors,
-                        false,
-                        window,
-                        cx,
-                    ))
-                    .child({
-                        // 布局类型：下拉（已知 ∪ 配置出现 ∪ 当前值）+ 自定义输入。
-                        // type = 段的渲染形态（full 全键盘/t9/笔画/手写/面板三列）；
-                        // 行键排列是 layout.rows（键面布局），两者不同层。
-                        let cur_type = ops::get_by_pointer(&root, &format!("/keyboard/{sec}/type"))
-                            .and_then(Value::as_str)
-                            .unwrap_or("")
-                            .to_string();
-                        let mut type_opts: Vec<String> = [
-                            "full",
-                            "t9",
-                            "stroke",
-                            "handwriting",
-                            "columns",
-                        ]
-                        .iter()
-                        .map(|s| s.to_string())
-                        .collect();
-                        if let Some(kb) = root.pointer("/keyboard").and_then(Value::as_object) {
-                            for sv in kb.values() {
-                                if let Some(t) = sv.get("type").and_then(Value::as_str) {
-                                    if !type_opts.contains(&t.to_string()) {
-                                        type_opts.push(t.to_string());
+        let body = if focus.is_some() {
+            match sec {
+                None => div()
+                    .p(rems(0.75))
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child("没有带 keys 的键盘段"),
+                Some(sec) => self.layout_inspector(colors, &root, &sec, window, cx),
+            }
+        } else {
+            match sec {
+                None => div()
+                    .p(rems(0.75))
+                    .text_xs()
+                    .text_color(colors.muted_foreground)
+                    .child("配置里没有带 keys 的键盘段"),
+                Some(sec) => {
+                    let mut col = div().flex().flex_col();
+                    // 段级 layout 字段（统一 0.5rem 缩进：fields 0.25 + form_row 0.25，
+                    // 与侧列/行卡片/添加行/新键输入同一条基线）
+                    let mut fields = div().flex().flex_col();
+                    fields = fields
+                        .child(self.form_pointer_row(
+                            &format!("/keyboard/{sec}/layout/columns"),
+                            "uniform 列数",
+                            "uniform 行宽 = 键数 ÷ 此列数；未设/≤0 忽略",
+                            FieldType::Number,
+                            &root,
+                            colors,
+                            false,
+                            window,
+                            cx,
+                        ))
+                        .child(self.form_pointer_row_opts(
+                            &format!("/keyboard/{sec}/layout/row_align"),
+                            "行对齐",
+                            "uniform=按列宽 / stretch=铺满",
+                            FieldType::Select,
+                            Some(vec!["uniform".into(), "stretch".into()]),
+                            &root,
+                            colors,
+                            false,
+                            window,
+                            cx,
+                        ))
+                        .child({
+                            // 布局类型：标准单行 form 行（ⓘ 描述 + Select/长枚举
+                            // 自动下拉）；自定义类型输入只在当前值不在已知五类时
+                            // 出现（编辑非常规形态才需要）。
+                            // type = 段的渲染形态（full 全键盘/t9/笔画/手写/面板三列）；
+                            // 行键排列是 layout.rows（键面布局），两者不同层。
+                            let cur_type =
+                                ops::get_by_pointer(&root, &format!("/keyboard/{sec}/type"))
+                                    .and_then(Value::as_str)
+                                    .unwrap_or("")
+                                    .to_string();
+                            let known5 = ["full", "t9", "stroke", "handwriting", "columns"];
+                            let mut type_opts: Vec<String> =
+                                known5.iter().map(|s| s.to_string()).collect();
+                            if let Some(kb) = root.pointer("/keyboard").and_then(Value::as_object) {
+                                for sv in kb.values() {
+                                    if let Some(t) = sv.get("type").and_then(Value::as_str) {
+                                        if !type_opts.contains(&t.to_string()) {
+                                            type_opts.push(t.to_string());
+                                        }
                                     }
                                 }
                             }
-                        }
-                        if !cur_type.is_empty() && !type_opts.contains(&cur_type) {
-                            type_opts.push(cur_type.clone());
-                        }
-                        // 未声明 type：下拉回显 Xime sectionKindOf 推断值
-                        // （t9/stroke/handwriting 段名即类型，其余 full）——
-                        // 只作显示，用户改动才落盘
-                        let shown = if cur_type.is_empty() {
-                            if matches!(sec.as_str(), "t9" | "stroke" | "handwriting") {
-                                sec.clone()
-                            } else {
-                                "full".to_string()
+                            if !cur_type.is_empty() && !type_opts.contains(&cur_type) {
+                                type_opts.push(cur_type.clone());
                             }
-                        } else {
-                            cur_type.clone()
-                        };
-                        if self.sec_type_items != type_opts {
-                            self.sec_type_items = type_opts.clone();
-                            self.sec_type_select.update(cx, |s, cx| {
-                                s.set_items(type_opts.clone(), window, cx)
-                            });
-                        }
-                        let sel_idx = type_opts.iter().position(|o| *o == shown);
-                        let cur_idx = self
-                            .sec_type_select
-                            .read(cx)
-                            .selected_index(cx)
-                            .map(|p| p.row);
-                        if cur_idx != sel_idx {
-                            self.sec_type_select.update(cx, |s, cx| {
-                                s.set_selected_index(sel_idx.map(IndexPath::new), window, cx)
-                            });
-                        }
-                        // 纵排行（与 form_row 同构：标签 → 描述 → 全宽控件）
-                        div()
-                            .flex()
-                            .flex_col()
-                            .gap(px(2.))
-                            .py(px(5.))
-                            .px(rems(0.25))
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_col()
-                                    .gap(px(1.))
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .font_medium()
-                                            .text_color(colors.foreground)
-                                            .child("布局类型"),
-                                    )
-                                    .child(
-                                        div()
-                                            .text_xs()
-                                            .text_color(colors.muted_foreground)
-                                            .overflow_hidden()
-                                            .whitespace_nowrap()
-                                            .text_ellipsis()
-                                            .child("段的渲染形态：全键盘/九键/笔画/手写/面板三列；缺省按段名推断"),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .child(
-                                        Select::new(&self.sec_type_select)
-                                            .id("layout-sec-type")
-                                            .small()
-                                            .w_full(),
-                                    ),
-                            )
-                            .child(
-                                div()
-                                    .flex()
-                                    .flex_row()
-                                    .pl(px(2.))
-                                    .child(div().flex_1().child(
-                                        Input::new(&self.layout_sec_type_new).cleanable(true),
-                                    )),
-                            )
-                    })
-                    .child(self.form_pointer_row(
-                        &format!("/keyboard/{sec}/schemas"),
-                        "绑定输入方案（schemas）",
-                        "schema id 列表（逗号分隔）；并集追加",
-                        FieldType::StringList,
-                        &root,
-                        colors,
-                        false,
-                        window,
-                        cx,
-                    ))
-                    .child(self.form_pointer_row_opts(
-                        &format!("/keyboard/{sec}/button_layout"),
-                        "键面布局模式",
-                        "仅 full 段：standard=居中 / compact=左上",
-                        FieldType::Select,
-                        Some(vec!["standard".into(), "compact".into()]),
-                        &root,
-                        colors,
-                        false,
-                        window,
-                        cx,
-                    ))
-                    .child(self.form_pointer_row(
-                        &format!("/keyboard/{sec}/side_symbols"),
-                        "左侧快捷符号（T9/笔画）",
-                        "字符串列表（逗号分隔）；≤4 等分，>4 滚动",
-                        FieldType::StringList,
-                        &root,
-                        colors,
-                        false,
-                        window,
-                        cx,
-                    ));
-                col = col.child(div().px(rems(0.25)).child(fields));
-                // 面板/T9 侧列（left / right）
-                for (side, label) in [
-                    ("left", "左列（键柱/单键）"),
-                    ("right", "右列（键柱/单键）"),
-                ] {
-                    if ops::get_by_pointer(&root, &format!("/keyboard/{sec}/layout/{side}"))
-                        .is_some()
-                    {
-                        col =
-                            col.child(self.render_side_list(colors, &sec, side, label, &root, cx));
-                    }
-                }
-                // 行列表
-                let rows_val = ops::get_by_pointer(&root, &format!("/keyboard/{sec}/layout/rows"));
-                let rows = rows_val
-                    .and_then(Value::as_array)
-                    .cloned()
-                    .unwrap_or_default();
-                if rows.is_empty() {
-                    col = col.child(
-                        div()
-                            .text_xs()
-                            .text_color(colors.muted_foreground)
-                            .p(rems(0.5))
-                            .child("（未配置行——用基座布局；添加行后按索引覆盖，缺行回退基座）"),
-                    );
-                }
-                for (ri, row) in rows.iter().enumerate() {
-                    // 卡片缩进 0.25：边框与 fields/侧列/添加行的 0.5rem 基线对齐
-                    col =
-                        col.child(div().px(rems(0.25)).pb(rems(0.25)).child(
-                            self.render_layout_row(colors, &sec, ri, row, &root, window, cx),
-                        ));
-                }
-                // 添加行
-                let weak_a = weak.clone();
-                col = col.child({
-                    let w = weak_a.clone();
-                    let sec2 = sec.clone();
-                    div()
-                        .id("layout-row-add")
-                        .cursor_pointer()
-                        .text_xs()
-                        .px(rems(0.5))
-                        .py(rems(0.25))
-                        .text_color(colors.muted_foreground)
-                        .hover(|s| s.text_color(colors.foreground))
-                        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                            if let Some(this) = w.upgrade() {
-                                this.update(cx, |t, cx| {
-                                    let sec = sec2.clone();
-                                    t.commit_rows(&sec, |rows| rows.push(Value::Array(vec![])), cx);
-                                    t.status = "已添加行（选中后输入键 id 插入）".into();
-                                });
-                            }
-                        })
-                        .child("＋ 添加行")
-                });
-                // 新键输入
-                col = col.child(
-                    div()
-                        .flex()
-                        .flex_row()
-                        .gap(rems(0.375))
-                        .px(rems(0.5))
-                        .child(
+                            let custom =
+                                !cur_type.is_empty() && !known5.contains(&cur_type.as_str());
                             div()
-                                .flex_1()
-                                .child(Input::new(&self.layout_new_key).cleanable(true)),
-                        )
-                        .child(
+                                .flex()
+                                .flex_col()
+                                .child(self.form_pointer_row_opts(
+                                    &format!("/keyboard/{sec}/type"),
+                                    "布局类型",
+                                    "段的渲染形态：全键盘/九键/笔画/手写/面板三列；缺省按段名推断",
+                                    FieldType::Select,
+                                    Some(type_opts),
+                                    &root,
+                                    colors,
+                                    false,
+                                    window,
+                                    cx,
+                                ))
+                                .when(custom, |d| {
+                                    d.child(div().flex().flex_row().pl(px(2.)).child(
+                                        div().flex_1().child(
+                                            Input::new(&self.layout_sec_type_new).cleanable(true),
+                                        ),
+                                    ))
+                                })
+                        })
+                        .child(self.form_pointer_row(
+                            &format!("/keyboard/{sec}/schemas"),
+                            "绑定输入方案（schemas）",
+                            "schema id 列表（逗号分隔）；并集追加",
+                            FieldType::StringList,
+                            &root,
+                            colors,
+                            false,
+                            window,
+                            cx,
+                        ))
+                        .child(self.form_pointer_row_opts(
+                            &format!("/keyboard/{sec}/button_layout"),
+                            "键面布局模式",
+                            "仅 full 段：standard=居中 / compact=左上",
+                            FieldType::Select,
+                            Some(vec!["standard".into(), "compact".into()]),
+                            &root,
+                            colors,
+                            false,
+                            window,
+                            cx,
+                        ))
+                        .child(self.form_pointer_row(
+                            &format!("/keyboard/{sec}/side_symbols"),
+                            "左侧快捷符号（T9/笔画）",
+                            "字符串列表（逗号分隔）；≤4 等分，>4 滚动",
+                            FieldType::StringList,
+                            &root,
+                            colors,
+                            false,
+                            window,
+                            cx,
+                        ));
+                    col = col.child(div().px(rems(0.25)).child(fields));
+                    // 按键检查器上移：预览点键跳过来直接可见（免滚过行列表）
+                    col = col.child(self.layout_inspector(colors, &root, &sec, window, cx));
+                    // 面板/T9 侧列（left / right）
+                    for (side, label) in [
+                        ("left", "左列（键柱/单键）"),
+                        ("right", "右列（键柱/单键）"),
+                    ] {
+                        if ops::get_by_pointer(&root, &format!("/keyboard/{sec}/layout/{side}"))
+                            .is_some()
+                        {
+                            col = col
+                                .child(self.render_side_list(colors, &sec, side, label, &root, cx));
+                        }
+                    }
+                    // 行列表
+                    let rows_val =
+                        ops::get_by_pointer(&root, &format!("/keyboard/{sec}/layout/rows"));
+                    let rows = rows_val
+                        .and_then(Value::as_array)
+                        .cloned()
+                        .unwrap_or_default();
+                    if rows.is_empty() {
+                        col = col.child(
                             div()
                                 .text_xs()
                                 .text_color(colors.muted_foreground)
-                                .child("Enter 插入选中行（或点侧列＋后追加到该列）"),
-                        ),
-                );
-                col = col.child(self.layout_inspector(colors, &root, &sec, window, cx));
-                col = col.child(self.render_actions_block(colors, &root, window, cx));
-                col
+                                .p(rems(0.5))
+                                .child(
+                                    "（未配置行——用基座布局；添加行后按索引覆盖，缺行回退基座）",
+                                ),
+                        );
+                    }
+                    for (ri, row) in rows.iter().enumerate() {
+                        // 卡片缩进 0.25：边框与 fields/侧列/添加行的 0.5rem 基线对齐
+                        col = col.child(div().px(rems(0.25)).pb(rems(0.25)).child(
+                            self.render_layout_row(colors, &sec, ri, row, &root, window, cx),
+                        ));
+                    }
+                    // 添加行
+                    let weak_a = weak.clone();
+                    col = col.child({
+                        let w = weak_a.clone();
+                        let sec2 = sec.clone();
+                        div()
+                            .id("layout-row-add")
+                            .cursor_pointer()
+                            .text_xs()
+                            .px(rems(0.5))
+                            .py(rems(0.25))
+                            .text_color(colors.muted_foreground)
+                            .hover(|s| s.text_color(colors.foreground))
+                            .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                if let Some(this) = w.upgrade() {
+                                    this.update(cx, |t, cx| {
+                                        let sec = sec2.clone();
+                                        t.commit_rows(
+                                            &sec,
+                                            |rows| rows.push(Value::Array(vec![])),
+                                            cx,
+                                        );
+                                        t.status = "已添加行（选中后输入键 id 插入）".into();
+                                    });
+                                }
+                            })
+                            .child("＋ 添加行")
+                    });
+                    // 新键输入
+                    col = col.child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .gap(rems(0.375))
+                            .px(rems(0.5))
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .child(Input::new(&self.layout_new_key).cleanable(true)),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.muted_foreground)
+                                    .child("Enter 插入选中行（或点侧列＋后追加到该列）"),
+                            ),
+                    );
+                    col = col.child(self.render_actions_block(colors, &root, window, cx));
+                    col
+                }
             }
         };
 

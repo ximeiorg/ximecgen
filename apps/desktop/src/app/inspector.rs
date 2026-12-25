@@ -43,6 +43,8 @@ impl Workspace {
                         if let Some(this) = weak.upgrade() {
                             this.update(cx, |this, cx| {
                                 this.inspector_tab = InspectorTab::ALL[i];
+                                // 手动切页签退出按键聚焦视图
+                                this.key_focus = None;
                                 cx.notify();
                             });
                         }

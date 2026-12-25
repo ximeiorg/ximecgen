@@ -8632,6 +8632,7 @@ dependencies = [
  "serde_json",
  "toml 0.8.23",
  "xime-config-core",
+ "xime-device-link",
  "xime-keyboard-core",
  "xime-keyboard-gpui",
  "xime-keyboard-render",
