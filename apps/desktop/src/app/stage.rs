@@ -587,68 +587,6 @@ impl Workspace {
             ),
         ];
 
-        let mode_opts = vec![
-            ("静态".to_string(), self.mode == PreviewMode::Static),
-            ("选择".to_string(), self.mode == PreviewMode::Select),
-            ("模拟".to_string(), self.mode == PreviewMode::Interactive),
-        ];
-        // 模式需要 set_mode（非 ToolPick）
-        let mode_weak = weak.clone();
-        let mut mode_row = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(px(2.))
-            .p(px(2.))
-            .w_full()
-            .rounded_md()
-            .bg(colors.muted);
-        for (label, mode) in [
-            ("静态", PreviewMode::Static),
-            ("选择", PreviewMode::Select),
-            ("模拟", PreviewMode::Interactive),
-        ] {
-            let w = mode_weak.clone();
-            let active = self.mode == mode;
-            let mut cell = div()
-                .id(gpui_kit::ElementId::from(format!("pc-mode-{label}")))
-                .cursor_pointer()
-                .flex_1()
-                .h(px(24.))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_sm()
-                .text_xs()
-                .font_medium()
-                .text_color(if active {
-                    colors.foreground
-                } else {
-                    colors.muted_foreground
-                })
-                .hover(|s| s.text_color(colors.foreground))
-                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                    if let Some(this) = w.upgrade() {
-                        this.update(cx, |t, cx| t.set_mode(mode, cx));
-                    }
-                })
-                .child(label);
-            if active {
-                cell = cell
-                    .bg(active_pill_bg(colors))
-                    .border_1()
-                    .border_color(colors.border)
-                    .shadow_xs();
-            } else {
-                cell = cell
-                    .bg(colors.muted.opacity(0.))
-                    .border_1()
-                    .border_color(colors.muted.opacity(0.));
-            }
-            mode_row = mode_row.child(cell);
-        }
-        let _ = mode_opts;
-
         let output_weak = weak.clone();
         let output_switch = Switch::new("preview-output")
             .checked(self.output_visible)
@@ -687,16 +625,11 @@ impl Workspace {
             .flex()
             .flex_col()
             .child(section(
-                "预览模式",
-                div()
-                    .flex()
-                    .flex_col()
-                    .gap(px(2.))
-                    .child(mode_row)
-                    .child(row(
-                        "显示输出区",
-                        div().flex().justify_end().child(output_switch),
-                    )),
+                "输出",
+                div().flex().flex_col().gap(px(2.)).child(row(
+                    "显示输出区",
+                    div().flex().justify_end().child(output_switch),
+                )),
             ))
             .child(section(
                 "设备与外观",
@@ -719,6 +652,19 @@ impl Workspace {
                                 .id("preview-scheme")
                                 .small()
                                 .w_full(),
+                        ),
+                    ))
+                    .child(row(
+                        "候选栏",
+                        seg(
+                            "cand",
+                            vec![
+                                ("示例".to_string(), !self.stage_cand_idle),
+                                ("空闲".to_string(), self.stage_cand_idle),
+                            ],
+                            ToolPick::CandIdle,
+                            colors,
+                            &weak,
                         ),
                     )),
             ))
@@ -743,7 +689,8 @@ impl Workspace {
                     .child(div().pt(rems(0.5)).child(div().w_full().child(reset))),
             ));
         div()
-            .size_full()
+            .flex_1()
+            .min_h_0()
             .flex()
             .flex_col()
             .child(div().flex_1().overflow_y_scrollbar().child(body))
@@ -827,6 +774,15 @@ impl Workspace {
                 };
                 self.sync_preview(cx);
             }
+            ToolPick::CandIdle(i) => {
+                self.stage_cand_idle = i == 1;
+                self.status = if self.stage_cand_idle {
+                    "候选栏:空闲态".into()
+                } else {
+                    "候选栏:示例".into()
+                };
+                self.sync_preview(cx);
+            }
             ToolPick::OutputToggle => {
                 self.output_visible = !self.output_visible;
                 self.status = if self.output_visible {
@@ -835,31 +791,6 @@ impl Workspace {
                     "输出区:隐藏".into()
                 };
             }
-        }
-        cx.notify();
-    }
-
-    /// 预览模式切换（视图菜单；舞台不再放模式 Segmented）。
-    pub(super) fn set_mode(&mut self, mode: PreviewMode, cx: &mut Context<Self>) {
-        self.mode = mode;
-        let label = match mode {
-            PreviewMode::Static => "静态",
-            PreviewMode::Select => "选择",
-            PreviewMode::Interactive => "模拟",
-        };
-        self.status = format!("预览模式:{label}").into();
-        let pv = self.preview.clone();
-        let props = pv.update(cx, |p, cx| {
-            let mut props = p.props().clone();
-            props.mode = mode;
-            p.set_props(props.clone(), cx);
-            props
-        });
-        if let Some(w) = self.preview_win.as_ref().and_then(|w| w.upgrade()) {
-            w.update(cx, |root, cx| {
-                let pv = root.preview.clone();
-                pv.update(cx, |p, cx| p.set_props(props, cx));
-            });
         }
         cx.notify();
     }

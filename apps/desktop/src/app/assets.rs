@@ -240,6 +240,7 @@ impl Workspace {
         self.router.set_page(Page::Workbench);
         self.revalidate();
         self.sync_preview(cx);
+        self.schedule_save(cx);
         self.status = format!("已导入 {name}").into();
         cx.notify();
     }
@@ -320,6 +321,7 @@ impl Workspace {
                 .into();
                 self.revalidate();
                 self.sync_preview(cx);
+                self.schedule_save(cx);
                 cx.notify();
             }
             // 无目录 → 输名建解包目录（新工程）

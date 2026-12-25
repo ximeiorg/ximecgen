@@ -276,7 +276,7 @@ impl Workspace {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.4))
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
             .on_mouse_down(MouseButton::Left, {
                 let w = weak.clone();
                 move |_, _, cx| {
@@ -301,7 +301,11 @@ impl Workspace {
                     .border_color(colors.border)
                     .p(rems(1.))
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(div().font_semibold().text_sm().child("导出"))
+                    .child(dialog_header(
+                        colors,
+                        "导出",
+                        "规范化 YAML（去注释）或 .xly 打包（含资源白名单校验）",
+                    ))
                     .child(fmts)
                     .child(prune_row)
                     .child(div().border_t_1().border_color(colors.border).child(body))

@@ -20,10 +20,14 @@
 use std::path::PathBuf;
 
 use gpui_kit::assets::IconName as Lucide;
-use gpui_kit::base::{h_resizable, resizable_panel, IndexPath, StyledExt};
+use gpui_kit::base::{h_resizable, resizable_panel, ElementExt, IndexPath, StyledExt};
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::input::{Editor, EditorState, Input, InputEvent, InputState};
+use gpui_kit::component::color_picker::{ColorPickerEvent, ColorPickerState};
+use gpui_kit::component::input::{
+    Editor, EditorState, Input, InputEvent, InputState, MoveDown, MoveUp,
+};
 use gpui_kit::component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
+use gpui_kit::component::popover::Popover;
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::switch::Switch;
@@ -59,6 +63,10 @@ use xime_versions::pattern_matches;
 
 use self::router::{Overlay, OverlayKind, Page, Router};
 use crate::form;
+use crate::ui::{
+    brand_gradient, brand_mark, dialog_header, err_color, form_section_title, kbd_chip, ok_color,
+    scrim_opacity, warn_color,
+};
 use xime_keyboard_core::{DarkMode, DeviceProfile, PreviewBackdrop, PreviewMode};
 use xime_keyboard_gpui::{
     device_dims, KeyboardPreview, PreviewEvent, PreviewFit, PreviewImage, PreviewProps, PreviewZoom,
@@ -69,8 +77,8 @@ use xime_versions::catalog::Catalog;
 use crate::menu::{
     AppAbout, AppQuit, EditRedo, EditUndo, FileExportXly, FileExportYaml, FileImport,
     FileNewProject, FileOpenProject, FileSave, FileSaveAs, FileTemplates, HelpShortcuts,
-    PaletteDown, PaletteEnter, PaletteEscape, PaletteUp, Settings, ViewInteractive, ViewMatrix,
-    ViewPalette, ViewPreviewWindow, ViewSelect, ViewStatic,
+    PaletteDown, PaletteEnter, PaletteEscape, PaletteUp, Settings, ViewMatrix, ViewPalette,
+    ViewPreviewWindow,
 };
 use crate::state::{
     load_project, recent_load, recent_record, recent_remove, recovery_load, recovery_remove,
@@ -400,6 +408,8 @@ enum ToolPick {
     Backdrop(usize),
     Fit(usize),
     OutputToggle,
+    /// 候选栏：0 = 示例候选 / 1 = 空闲态（logo + 工具栏图标占位）
+    CandIdle(usize),
 }
 
 /// 版本兼容：目标（"latest" 或版本号）≥ 模板 `min_app_version`（数字段比较）。
@@ -491,6 +501,8 @@ pub struct Workspace {
     stage_zoom: PreviewZoom,
     /// 玻璃态预览模拟 backdrop
     stage_backdrop: PreviewBackdrop,
+    /// 候选栏空闲态（logo + 工具栏图标占位；示例候选 = false）
+    stage_cand_idle: bool,
     /// 输出区显示开关
     output_visible: bool,
     /// 舞台输出缓冲（机器 OutputChanged）
@@ -573,14 +585,29 @@ pub struct Workspace {
     form_cache: Option<(String, Value)>,
     /// 表单输入订阅句柄（drop 即退订——必须持有）
     form_subs: Vec<gpui_kit::Subscription>,
+    /// 颜色行选择器状态（懒建，与 form_inputs 同 path 键）
+    color_picker_states: HashMap<String, Entity<ColorPickerState>>,
+    color_subs: Vec<gpui_kit::Subscription>,
+    /// 2D 饱和度/明度面原点（窗口坐标；on_prepaint 记录，指针换算用）
+    color_sq_origin: Option<gpui_kit::Point<gpui_kit::Pixels>>,
+    /// hue 条原点
+    color_hue_origin: Option<gpui_kit::Point<gpui_kit::Pixels>>,
     /// 表单输入框（懒建；key = 解析后 pointer）
     form_inputs: HashMap<String, Entity<InputState>>,
+    /// pointer → 上次同步到输入框的来源文本（变化才回写；防 blur 前重置读旧值）
+    form_synced: HashMap<String, String>,
     /// pointer → 字段类型（Enter/失焦提交；含无输入框的 choice 字段）
     form_types: HashMap<String, FieldType>,
     /// 仅显示当前版本支持项（表单过滤）
     version_filter: bool,
     /// 配色分区选中方案（None = 首个/默认）
     scheme_edit: Option<String>,
+    /// 「从基座复制」弹层开合
+    scheme_copy_pop: bool,
+    /// 「方案操作」（⋯）菜单开合
+    scheme_more_pop: bool,
+    /// 方案下拉已同步到控件的 sel（防渲染期 set+notify 收敛不了成循环）
+    theme_synced: Option<String>,
     /// 检查器跳转字段高亮（矩阵/校验面板跳入）
     inspector_highlight: Option<String>,
     /// 布局分区编辑的键盘段（None = 跟随舞台 section）
@@ -601,6 +628,8 @@ pub struct Workspace {
     yaml_editor: Entity<EditorState>,
     /// YAML 编辑会话起点（1.5s 内合并撤销项）
     yaml_last_edit: Option<std::time::Instant>,
+    /// 自动保存代号（代际合并防抖：只有最新代号的任务落盘）
+    save_gen: u64,
     /// 格式化待执行（on_mouse_down 无 Window；render 有 Window 时消费）
     yaml_format_pending: bool,
     /// 最近有效 custom（解析失败时预览保留上一有效帧）
@@ -750,16 +779,32 @@ impl Workspace {
             }
         })
         .detach();
-        cx.subscribe(
-            &palette_input,
-            |this: &mut Self, _e, ev: &InputEvent, cx| {
-                if matches!(ev, InputEvent::Change) {
-                    this.palette_selected = 0;
-                    cx.notify();
-                }
-            },
-        )
-        .detach();
+        // 命令面板输入：Change 重置选中；PressEnter 执行当前项。
+        // 输入框按键在 "Input" 上下文被编辑器消费（keymap 焦点节点优先于
+        // 根 "Workspace"），键盘事件到不了菜单绑定——走事件订阅兜住。
+        {
+            let weak_pal = cx.entity().downgrade();
+            window
+                .subscribe(&palette_input, cx, move |_e, ev: &InputEvent, _w, cx| {
+                    let Some(this) = weak_pal.upgrade() else {
+                        return;
+                    };
+                    this.update(cx, |this, cx| match ev {
+                        InputEvent::Change => {
+                            this.palette_selected = 0;
+                            cx.notify();
+                        }
+                        InputEvent::PressEnter { .. } => {
+                            let list = this.palette_matches(cx);
+                            if let Some(&(_, _, cmd)) = list.get(this.palette_selected) {
+                                this.palette_exec(cmd, cx);
+                            }
+                        }
+                        _ => {}
+                    });
+                })
+                .detach();
+        }
         cx.subscribe(&settings_font, |this: &mut Self, _, ev, cx| {
             if let SelectEvent::Confirm(Some(label)) = ev {
                 let fam = UI_FONTS
@@ -826,6 +871,10 @@ impl Workspace {
         cx.subscribe(&theme_scheme_select, |this: &mut Self, _, ev, cx| {
             if let SelectEvent::Confirm(Some(label)) = ev {
                 this.scheme_edit = Some(label.clone());
+                // 舞台预览同步编辑中方案（resolve_palette 优先 stage_scheme，
+                // 否则落在首个方案 → 改色预览不动）
+                this.stage_scheme = Some(label.clone());
+                this.sync_preview(cx);
                 cx.notify();
             }
         })
@@ -854,7 +903,8 @@ impl Workspace {
             status: "就绪".into(),
             left_collapsed: false,
             inspector_collapsed: false,
-            mode: PreviewMode::default(),
+            // 舞台固定选择模式（点按选键定位配置；静态/模拟无独立价值）
+            mode: PreviewMode::Select,
             fit: PreviewFit::Keyboard,
             sections: Vec::new(),
             stage_section: "qwerty".into(),
@@ -873,6 +923,7 @@ impl Workspace {
             layout_section_items: Vec::new(),
             stage_zoom: PreviewZoom::Fit,
             stage_backdrop: PreviewBackdrop::None,
+            stage_cand_idle: false,
             output_visible: true,
             stage_output: String::new(),
             stage_selected: None,
@@ -897,9 +948,17 @@ impl Workspace {
             form_cache: None,
             form_subs: Vec::new(),
             form_inputs: HashMap::new(),
+            form_synced: HashMap::new(),
+            color_picker_states: HashMap::new(),
+            color_subs: Vec::new(),
+            color_sq_origin: None,
+            color_hue_origin: None,
             form_types: HashMap::new(),
             version_filter: false,
             scheme_edit: None,
+            scheme_copy_pop: false,
+            scheme_more_pop: false,
+            theme_synced: None,
             inspector_highlight: None,
             layout_section: None,
             layout_sel: None,
@@ -910,6 +969,7 @@ impl Workspace {
             layout_new_key,
             yaml_editor,
             yaml_last_edit: None,
+            save_gen: 0,
             yaml_format_pending: false,
             last_valid_custom: None,
             descriptors: parser::get_field_descriptors(),
@@ -1053,9 +1113,6 @@ impl Workspace {
         self.on::<EditRedo>(cx, |t, cx| t.redo(cx));
         self.on::<FileSave>(cx, |t, cx| t.save(cx));
         self.on::<FileSaveAs>(cx, |t, cx| t.save_as_dialog(cx));
-        self.on::<ViewStatic>(cx, |t, cx| t.set_mode(PreviewMode::Static, cx));
-        self.on::<ViewSelect>(cx, |t, cx| t.set_mode(PreviewMode::Select, cx));
-        self.on::<ViewInteractive>(cx, |t, cx| t.set_mode(PreviewMode::Interactive, cx));
         self.on::<AppQuit>(cx, |t, cx| t.request_quit(cx));
         self.on::<ViewPalette>(cx, |t, cx| t.open_palette(cx));
         self.on::<Settings>(cx, |t, cx| {
@@ -1092,6 +1149,21 @@ impl Workspace {
             }
         });
         self.on::<PaletteDown>(cx, |t, cx| {
+            if t.overlay_open(OverlayKind::Palette) {
+                let n = t.palette_matches(cx).len();
+                t.palette_selected = (t.palette_selected + 1).min(n.saturating_sub(1));
+                cx.notify();
+            }
+        });
+        // 输入框聚焦时 ↑↓ 被编辑器 "Input" 上下文吞掉（MoveUp/MoveDown）——
+        // 全局监听同样会收到；输入框侧单行光标移动是 no-op，无害。
+        self.on::<MoveUp>(cx, |t, cx| {
+            if t.overlay_open(OverlayKind::Palette) {
+                t.palette_selected = t.palette_selected.saturating_sub(1);
+                cx.notify();
+            }
+        });
+        self.on::<MoveDown>(cx, |t, cx| {
             if t.overlay_open(OverlayKind::Palette) {
                 let n = t.palette_matches(cx).len();
                 t.palette_selected = (t.palette_selected + 1).min(n.saturating_sub(1));
@@ -1182,13 +1254,13 @@ impl Workspace {
             backdrop: self.stage_backdrop,
             asset_root: self.project.dir.clone(),
             asset_rev: self.asset_rev,
-            // 候选栏静态示例（不接真实引擎；后续可改成可编辑）
-            candidates: Some(vec![
-                "你好".to_string(),
-                "我们".to_string(),
-                "你们".to_string(),
-                "他们".to_string(),
-            ]),
+            // 候选栏静态示例（不接真实引擎；后续开放配置 + 可编辑）；
+            // 空闲态 = 空 items → 渲染器画 logo + 工具栏图标占位
+            candidates: Some(if self.stage_cand_idle {
+                Vec::new()
+            } else {
+                vec!["你好".to_string(), "曦码".to_string(), "输入法".to_string()]
+            }),
             home_section: self
                 .sections
                 .first()
@@ -1252,13 +1324,16 @@ impl Workspace {
             }
         }
         self.sections = sections;
-        // 配色方案选项：基座 + custom（去重）+ 当前方案有效性
-        let mut schemes = color_schemes_of(&base);
-        for s in value.as_ref().map(color_schemes_of).unwrap_or_default() {
-            if !schemes.contains(&s) {
-                schemes.push(s);
-            }
-        }
+        // 配色方案选项：**custom 声明的方案**（编辑器语义 = 编辑 custom；
+        // 基座 color_schemes 是框架调色板池，不进列表——`dynamic` 为 Xime
+        // 运行时保留，防御性剔除）
+        let schemes: Vec<String> = value
+            .as_ref()
+            .map(color_schemes_of)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|s| s != "dynamic")
+            .collect();
         self.scheme_options = schemes;
         if let Some(s) = &self.stage_scheme {
             if !self.scheme_options.contains(s) {
@@ -1526,7 +1601,58 @@ impl Workspace {
         recovery_write(self.project.dir.as_deref(), &self.project.custom_text);
         self.revalidate();
         self.sync_preview(cx);
+        self.schedule_save(cx);
         cx.notify();
+    }
+
+    /// 自动保存：文本变化后防抖落盘（custom + project.toml）。
+    ///
+    /// 代号计数合并高频变化（调色盘拖拽逐帧提交等）只写一次；写完代号
+    /// 仍最新且内容未变才清脏 + 清恢复缓冲。未命名工程（无目录）留内存，
+    /// 由 ⌘S 提示另存为。
+    fn schedule_save(&mut self, cx: &mut Context<Self>) {
+        if self.project.dir.is_none() {
+            return;
+        }
+        self.save_gen += 1;
+        let gen = self.save_gen;
+        let weak = cx.entity().downgrade();
+        gpui_kit::App::spawn(cx, async move |cx| {
+            cx.background_executor()
+                .timer(std::time::Duration::from_millis(600))
+                .await;
+            // 代号检查：更新编辑已到达 → 让位给下一次任务
+            let snap = weak
+                .update(cx, |t, _| {
+                    (t.save_gen == gen).then(|| (t.project.dir.clone(), t.project.clone()))
+                })
+                .ok()
+                .flatten();
+            let Some((dir, proj)) = snap else { return };
+            let Some(dir) = dir else { return };
+            let text = proj.custom_text.clone();
+            if let Err(e) = save_project(&proj) {
+                cx.update(|cx| {
+                    if let Some(t) = weak.upgrade() {
+                        t.update(cx, |t, _| t.status = format!("自动保存失败：{e}").into());
+                    }
+                });
+                return;
+            }
+            cx.update(|cx| {
+                if let Some(t) = weak.upgrade() {
+                    t.update(cx, |t, cx| {
+                        if t.save_gen == gen && t.project.custom_text == text {
+                            t.project.dirty = false;
+                            recovery_remove(Some(&dir));
+                            t.status = "已自动保存".into();
+                            cx.notify();
+                        }
+                    });
+                }
+            });
+        })
+        .detach();
     }
 
     /// YAML 编辑器提交（1.5s 会话内合并撤销项）。
@@ -1554,6 +1680,7 @@ impl Workspace {
         recovery_write(self.project.dir.as_deref(), &self.project.custom_text);
         self.revalidate();
         self.sync_preview(cx);
+        self.schedule_save(cx);
         cx.notify();
     }
 
@@ -1566,6 +1693,7 @@ impl Workspace {
             self.status = "已撤销".into();
             self.revalidate();
             self.sync_preview(cx);
+            self.schedule_save(cx);
             cx.notify();
         }
     }
@@ -1579,6 +1707,7 @@ impl Workspace {
             self.status = "已重做".into();
             self.revalidate();
             self.sync_preview(cx);
+            self.schedule_save(cx);
             cx.notify();
         }
     }
@@ -1930,12 +2059,12 @@ impl Workspace {
             .items_center()
             .gap(rems(0.375))
             .w(px(300.))
-            .h(px(26.))
+            .h(px(28.))
             .px(rems(0.5))
             .rounded_md()
             .border_1()
             .border_color(colors.border)
-            .bg(colors.muted.opacity(0.65))
+            .bg(colors.muted.opacity(0.55))
             .hover(|s| s.bg(colors.muted).border_color(colors.input))
             .cursor_pointer()
             .child(lucide(Lucide::Search, 13., colors.muted_foreground))
@@ -1946,12 +2075,7 @@ impl Workspace {
                     .text_color(colors.muted_foreground)
                     .child("搜索命令与设置…"),
             )
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(colors.muted_foreground)
-                    .child("⌘K"),
-            )
+            .child(kbd_chip(colors, "⌘K"))
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 if let Some(this) = pal_weak.upgrade() {
                     this.update(cx, |t, cx| t.open_palette(cx));
@@ -1997,23 +2121,7 @@ impl Workspace {
                         true,
                         "收起 / 展开左栏",
                     ))
-                    .child(
-                        div()
-                            .size(px(24.))
-                            .rounded_md()
-                            .bg(gpui_kit::linear_gradient(
-                                135.,
-                                gpui_kit::linear_color_stop(gpui_kit::rgb(0x7828C8), 0.),
-                                gpui_kit::linear_color_stop(gpui_kit::rgb(0x006FEE), 1.),
-                            ))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .text_xs()
-                            .font_semibold()
-                            .text_color(gpui_kit::white())
-                            .child("X"),
-                    )
+                    .child(brand_mark(22.))
                     .child(
                         div()
                             .flex()
@@ -2028,20 +2136,10 @@ impl Workspace {
                                     .child(name),
                             )
                             .when(!dirty.is_empty(), |d| {
-                                d.child(
-                                    div()
-                                        .size(px(6.))
-                                        .rounded_full()
-                                        .bg(gpui_kit::rgb(0xF5_A5_24)),
-                                )
+                                d.child(div().size(px(6.)).rounded_full().bg(warn_color()))
                             }),
                     )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(colors.muted_foreground)
-                            .child("工作台"),
-                    ),
+                    .child(div().w(px(1.)).h(px(16.)).bg(colors.border).mx(px(2.))),
             )
             .child(palette_btn)
             .child(
@@ -2082,13 +2180,11 @@ impl Workspace {
             "已保存"
         };
         let (validation, val_color) = match &self.validation {
-            Some(v) if v.errors == 0 && v.warnings == 0 => {
-                ("通过".to_string(), gpui_kit::rgb(0x17C964).into())
+            Some(v) if v.errors == 0 && v.warnings == 0 => ("通过".to_string(), ok_color()),
+            Some(v) if v.errors > 0 => {
+                (format!("{} 错 / {} 警", v.errors, v.warnings), err_color())
             }
-            Some(v) => (
-                format!("{} 错 / {} 警", v.errors, v.warnings),
-                gpui_kit::rgb(0xE0_4F_4F).into(),
-            ),
+            Some(v) => (format!("{} 错 / {} 警", v.errors, v.warnings), warn_color()),
             None => ("—".to_string(), colors.muted_foreground),
         };
         let target = if self.target == "latest" {
@@ -2103,8 +2199,10 @@ impl Workspace {
             .flex_row()
             .items_center()
             .gap(rems(0.25))
+            .px(rems(0.375))
+            .rounded_md()
             .cursor_pointer()
-            .hover(|s| s.text_color(colors.foreground))
+            .hover(|s| s.bg(colors.muted).text_color(colors.foreground))
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 if let Some(this) = v_weak.upgrade() {
                     this.update(cx, |t, cx| {
@@ -2128,8 +2226,10 @@ impl Workspace {
         let p_weak = cx.entity().downgrade();
         let panel_cell = div()
             .id("sb-panel")
+            .px(rems(0.375))
+            .rounded_md()
             .cursor_pointer()
-            .hover(|s| s.text_color(colors.foreground))
+            .hover(|s| s.bg(colors.muted).text_color(colors.foreground))
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 if let Some(this) = p_weak.upgrade() {
                     this.update(cx, |t, cx| {

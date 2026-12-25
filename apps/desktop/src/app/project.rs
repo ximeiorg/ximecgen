@@ -143,6 +143,7 @@ impl Workspace {
             self.status = "已恢复未保存缓冲区（记得保存）".into();
             self.revalidate();
             self.sync_preview(cx);
+            self.schedule_save(cx);
             cx.notify();
         }
     }

@@ -545,9 +545,8 @@ impl KeyboardPreview {
                                     Some((i, (ox, oy))) => {
                                         let (w, h) = i.dimensions();
                                         this.overlay_bounds = Some((ox, oy, w, h));
-                                        this.overlay = Some(Arc::new(RenderImage::new(vec![
-                                            image::Frame::new(i),
-                                        ])));
+                                        this.overlay =
+                                            Some(Arc::new(RenderImage::new(vec![frame_bgra(i)])));
                                     }
                                     None => {
                                         this.overlay = None;
@@ -1069,6 +1068,18 @@ pub fn overlay_nodes(keys: &[KeyMeta], frame: &InteractionFrame, accent: u32) ->
         }));
     }
     nodes
+}
+
+/// image crate RGBA 字节 → gpui `RenderImage` 纹理约定的 **BGRA** 字节序
+/// （gpui `RenderImage` 文档："in BGRA format"；不转则 R/B 通道对调——
+/// 蓝色方案渲染成橙）。
+pub(crate) fn frame_bgra(img: image::RgbaImage) -> image::Frame {
+    let (w, h) = img.dimensions();
+    let mut buf = img.into_raw();
+    for px in buf.chunks_mut(4) {
+        px.swap(0, 2);
+    }
+    image::Frame::new(image::RgbaImage::from_raw(w, h, buf).expect("dimensions match"))
 }
 
 #[cfg(test)]

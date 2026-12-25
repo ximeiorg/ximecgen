@@ -24,7 +24,7 @@ impl Workspace {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.4))
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
             .on_mouse_down(MouseButton::Left, {
                 let weak_bg = weak.clone();
                 move |_, _, cx| {
@@ -49,18 +49,11 @@ impl Workspace {
                     .border_1()
                     .border_color(colors.border)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(
-                        div()
-                            .font_semibold()
-                            .text_sm()
-                            .child("关于 Xime Config Generator"),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(colors.muted_foreground)
-                            .child("Xime 输入法配置可视化编辑器 · 纯 Rust 共享核心 + GPUI"),
-                    )
+                    .child(dialog_header(
+                        colors,
+                        "关于 Xime Config Generator",
+                        "Xime 输入法配置可视化编辑器 · 纯 Rust 共享核心 + GPUI",
+                    ))
                     .child(
                         div()
                             .flex()
@@ -142,7 +135,7 @@ impl Workspace {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.4))
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
             .on_mouse_down(MouseButton::Left, {
                 let weak_bg = weak.clone();
                 move |_, _, cx| {
@@ -167,7 +160,11 @@ impl Workspace {
                     .border_1()
                     .border_color(colors.border)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(div().font_semibold().text_sm().child("键盘快捷键"))
+                    .child(dialog_header(
+                        colors,
+                        "键盘快捷键",
+                        "与原生菜单绑定同源（macOS）",
+                    ))
                     .child(
                         div()
                             .flex()
@@ -248,7 +245,7 @@ impl Workspace {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.4))
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
             .child(
                 div()
                     .w(px(380.))
@@ -261,7 +258,7 @@ impl Workspace {
                     .bg(colors.background)
                     .border_1()
                     .border_color(colors.border)
-                    .child(div().font_semibold().text_sm().child("缓冲区恢复"))
+                    .child(dialog_header(colors, "缓冲区恢复", ""))
                     .child(
                         div()
                             .text_xs()
@@ -438,7 +435,7 @@ impl Workspace {
             .flex_col()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.4))
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
             .on_mouse_down(MouseButton::Left, {
                 let weak_bg = weak.clone();
                 move |_, _, cx| {
@@ -452,10 +449,10 @@ impl Workspace {
             })
             .child(
                 div()
-                    .w(px(480.))
+                    .w(px(520.))
                     .flex()
                     .flex_col()
-                    .gap(rems(0.75))
+                    .gap(rems(1.))
                     .p(rems(1.25))
                     .rounded_xl()
                     .shadow_lg()
@@ -463,14 +460,35 @@ impl Workspace {
                     .border_1()
                     .border_color(colors.border)
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .child(div().font_semibold().text_sm().child("设置"))
-                    .child(row_device)
-                    .child(row_appearance)
-                    .child(row_font)
-                    .child(row_mono)
-                    .child(row_font_ui)
-                    .child(row_template_source)
-                    .child(div().pt(rems(0.25)).flex().justify_end().child(close)),
+                    .child(dialog_header(colors, "设置", "外观与字号立即生效并持久化"))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(rems(0.75))
+                            .child(settings_group_label(colors, "预览与设备"))
+                            .child(row_device)
+                            .child(row_appearance),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(rems(0.75))
+                            .child(settings_group_label(colors, "界面文本"))
+                            .child(row_font)
+                            .child(row_mono)
+                            .child(row_font_ui),
+                    )
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(rems(0.75))
+                            .child(settings_group_label(colors, "模板源"))
+                            .child(row_template_source),
+                    )
+                    .child(div().flex().justify_end().child(close)),
             )
     }
 
@@ -608,6 +626,7 @@ impl Workspace {
                         .child(div().text_sm().child(*label))
                 }));
         let empty = list.is_empty();
+        let count = list.len();
         let body: Div = if empty {
             div()
                 .p(rems(1.))
@@ -623,6 +642,9 @@ impl Workspace {
                     .child(rows),
             )
         };
+        // 高度随结果数收缩（少结果不撑 360 空壳）
+        let body_h = (count as f32 * 32. + 16.).clamp(96., 360.);
+        let weak_keys = weak.clone();
         div()
             .absolute()
             .inset_0()
@@ -630,7 +652,7 @@ impl Workspace {
             .flex_col()
             .items_center()
             .pt(rems(3.))
-            .bg(gpui_kit::black().opacity(0.4))
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
             .on_mouse_down(MouseButton::Left, {
                 let weak_bg = weak.clone();
                 move |_, _, cx| {
@@ -645,6 +667,7 @@ impl Workspace {
             })
             .child(
                 div()
+                    .id("palette-card")
                     .w(px(560.))
                     .rounded_xl()
                     .shadow_lg()
@@ -655,6 +678,24 @@ impl Workspace {
                     .flex()
                     .flex_col()
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                    .on_key_down(move |ev, _, cx| {
+                        let dir: i32 = if ev.keystroke.key == "arrow-up" || ev.keystroke.key == "up"
+                        {
+                            -1
+                        } else if ev.keystroke.key == "arrow-down" || ev.keystroke.key == "down" {
+                            1
+                        } else {
+                            return;
+                        };
+                        if let Some(this) = weak_keys.upgrade() {
+                            this.update(cx, |t, cx| {
+                                let n = t.palette_matches(cx).len() as i32;
+                                let cur = t.palette_selected as i32;
+                                t.palette_selected = (cur + dir).clamp(0, n - 1) as usize;
+                                cx.notify();
+                            });
+                        }
+                    })
                     .child(
                         div()
                             .p(rems(0.75))
@@ -662,7 +703,52 @@ impl Workspace {
                             .border_color(colors.border)
                             .child(Input::new(&self.palette_input).cleanable(true)),
                     )
-                    .child(div().h(px(360.)).flex().overflow_hidden().child(body)),
+                    .child(div().h(px(body_h)).flex().overflow_hidden().child(body))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .justify_between()
+                            .px(rems(0.75))
+                            .py(rems(0.375))
+                            .border_t_1()
+                            .border_color(colors.border)
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .items_center()
+                                    .gap(rems(0.375))
+                                    .child(kbd_chip(colors, "↑↓"))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.muted_foreground)
+                                            .child("选择"),
+                                    )
+                                    .child(kbd_chip(colors, "↵"))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.muted_foreground)
+                                            .child("执行"),
+                                    )
+                                    .child(kbd_chip(colors, "esc"))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.muted_foreground)
+                                            .child("关闭"),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.muted_foreground)
+                                    .child(format!("{count} 条命令")),
+                            ),
+                    ),
             )
     }
 
@@ -766,7 +852,7 @@ impl Workspace {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.4))
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
             .child(
                 div()
                     .w(px(380.))
@@ -779,12 +865,14 @@ impl Workspace {
                     .bg(colors.background)
                     .border_1()
                     .border_color(colors.border)
-                    .child(div().font_semibold().text_sm().child(
+                    .child(dialog_header(
+                        colors,
                         if matches!(self.pending, Some(PendingAction::DeleteProject(_))) {
                             "删除工程"
                         } else {
                             "未保存"
                         },
+                        "",
                     ))
                     .child(
                         div()
@@ -805,4 +893,14 @@ impl Workspace {
                     ),
             )
     }
+}
+
+/// 设置分组小标签（组顶部灰字）。
+fn settings_group_label(colors: &ThemeColor, label: &str) -> Div {
+    div()
+        .pb(px(2.))
+        .text_xs()
+        .font_semibold()
+        .text_color(colors.muted_foreground)
+        .child(label.to_string())
 }

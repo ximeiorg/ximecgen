@@ -17,9 +17,6 @@ pub(super) enum PaletteCmd {
     Redo,
     ToggleLeft,
     ToggleInspector,
-    ModeStatic,
-    ModeSelect,
-    ModeInteractive,
     StageYaml,
     LeftFiles,
     LeftResources,
@@ -59,9 +56,6 @@ pub(super) fn palette_commands() -> Vec<(&'static str, &'static str, PaletteCmd)
         ("编辑", "重做", PaletteCmd::Redo),
         ("视图", "折叠左栏", PaletteCmd::ToggleLeft),
         ("视图", "折叠右栏", PaletteCmd::ToggleInspector),
-        ("视图", "静态预览", PaletteCmd::ModeStatic),
-        ("视图", "选择模式", PaletteCmd::ModeSelect),
-        ("视图", "模拟模式", PaletteCmd::ModeInteractive),
         ("视图", "YAML 视图", PaletteCmd::StageYaml),
         ("视图", "设置…", PaletteCmd::Settings),
         ("视图", "版本矩阵…", PaletteCmd::Matrix),
@@ -70,9 +64,9 @@ pub(super) fn palette_commands() -> Vec<(&'static str, &'static str, PaletteCmd)
         ("视图", "设备：手机竖屏", PaletteCmd::DevicePortrait),
         ("视图", "设备：手机横屏", PaletteCmd::DeviceLandscape),
         ("视图", "设备：平板", PaletteCmd::DeviceTablet),
-        ("视图", "明暗：跟随系统", PaletteCmd::DarkSystem),
-        ("视图", "明暗：浅色", PaletteCmd::DarkLight),
-        ("视图", "明暗：深色", PaletteCmd::DarkDark),
+        ("外观", "外观：跟随系统", PaletteCmd::DarkSystem),
+        ("外观", "外观：浅色", PaletteCmd::DarkLight),
+        ("外观", "外观：深色", PaletteCmd::DarkDark),
         ("视图", "输出区开关", PaletteCmd::OutputToggle),
         ("帮助", "键盘快捷键", PaletteCmd::Shortcuts),
         ("帮助", "关于", PaletteCmd::About),
@@ -132,9 +126,6 @@ impl Workspace {
             PaletteCmd::Redo => self.redo(cx),
             PaletteCmd::ToggleLeft => self.left_collapsed = !self.left_collapsed,
             PaletteCmd::ToggleInspector => self.inspector_collapsed = !self.inspector_collapsed,
-            PaletteCmd::ModeStatic => self.set_mode(PreviewMode::Static, cx),
-            PaletteCmd::ModeSelect => self.set_mode(PreviewMode::Select, cx),
-            PaletteCmd::ModeInteractive => self.set_mode(PreviewMode::Interactive, cx),
             PaletteCmd::StageYaml => self.stage_yaml = !self.stage_yaml,
             PaletteCmd::LeftFiles => self.left_tab = LeftTab::Projects,
             PaletteCmd::LeftResources => self.left_tab = LeftTab::Resources,
@@ -163,9 +154,22 @@ impl Workspace {
             PaletteCmd::DevicePortrait => self.apply_tool_pick(ToolPick::Device(0), cx),
             PaletteCmd::DeviceLandscape => self.apply_tool_pick(ToolPick::Device(1), cx),
             PaletteCmd::DeviceTablet => self.apply_tool_pick(ToolPick::Device(2), cx),
-            PaletteCmd::DarkSystem => self.apply_tool_pick(ToolPick::Dark(0), cx),
-            PaletteCmd::DarkLight => self.apply_tool_pick(ToolPick::Dark(1), cx),
-            PaletteCmd::DarkDark => self.apply_tool_pick(ToolPick::Dark(2), cx),
+            // 明暗 = 应用主题（设置·外观）；舞台预览明暗在检查器「预览」页签
+            PaletteCmd::DarkSystem => {
+                self.settings.appearance = "system".into();
+                self.change_settings(cx);
+                self.status = "外观：跟随系统".into();
+            }
+            PaletteCmd::DarkLight => {
+                self.settings.appearance = "light".into();
+                self.change_settings(cx);
+                self.status = "外观：浅色".into();
+            }
+            PaletteCmd::DarkDark => {
+                self.settings.appearance = "dark".into();
+                self.change_settings(cx);
+                self.status = "外观：深色".into();
+            }
             PaletteCmd::OutputToggle => self.apply_tool_pick(ToolPick::OutputToggle, cx),
         }
         cx.notify();

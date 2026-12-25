@@ -25,6 +25,9 @@ pub(crate) fn build(
     };
     let items: Vec<String> = bar.items.iter().take(20).cloned().collect();
     if items.is_empty() {
+        // 空闲态：品牌 logo（左）+ 工具栏图标占位（右）——
+        // 候选栏开放配置后由用户内容替换，当前为静态占位
+        build_idle(layer, palette, width_dp, CANDIDATE_BAR_HEIGHT);
         return CANDIDATE_BAR_HEIGHT;
     }
     let h = CANDIDATE_BAR_HEIGHT;
@@ -83,4 +86,82 @@ pub(crate) fn build(
         x += item_w + 2.0; // 条目间距（近似）
     }
     h
+}
+
+/// 空闲态候选栏：左侧品牌徽标方块 + X，右侧三个工具栏图标占位。
+fn build_idle(layer: &mut Vec<Node>, palette: &KeyboardPalette, width_dp: f32, h: f32) {
+    // 品牌徽标（28dp 圆角方块，紫底白 X）
+    let logo = 28.0;
+    let ly = (h - logo) / 2.0;
+    layer.push(Node::RoundedRect(RoundedRectNode {
+        rect: Rect {
+            x: CANDIDATE_BAR_PADDING_X,
+            y: ly,
+            w: logo,
+            h: logo,
+        },
+        radii: [7.0; 4],
+        fill: crate::ir::Fill::Color(0x78_28C8),
+        opacity: 1.0,
+        shadow: None,
+        rim: None,
+        blur_radius: None,
+    }));
+    layer.push(Node::Text(TextNode {
+        text: "X".into(),
+        rect: Rect {
+            x: CANDIDATE_BAR_PADDING_X,
+            y: ly,
+            w: logo,
+            h: logo,
+        },
+        font_family: None,
+        font_size: 15.0,
+        bold: true,
+        color: 0xFF_FF_FF,
+        align: TextAlign::Center,
+        vertical: TextVAlign::Center,
+        max_lines: 1,
+        ellipsize: false,
+    }));
+    // 工具栏图标占位（右侧三个 24dp 圆角块 + 字形；开放配置后换成真图标）
+    let iw = 24.0;
+    let gap = 6.0;
+    let glyphs = ["☺", "⚙", "⧉"];
+    let iy = (h - iw) / 2.0;
+    let bg = apply_alpha(palette.accent, 0.18);
+    for (i, g) in glyphs.iter().enumerate() {
+        let x = width_dp - CANDIDATE_BAR_PADDING_X - iw - (2 - i) as f32 * (iw + gap);
+        layer.push(Node::RoundedRect(RoundedRectNode {
+            rect: Rect {
+                x,
+                y: iy,
+                w: iw,
+                h: iw,
+            },
+            radii: [8.0; 4],
+            fill: crate::ir::Fill::Color(bg),
+            opacity: 1.0,
+            shadow: None,
+            rim: None,
+            blur_radius: None,
+        }));
+        layer.push(Node::Text(TextNode {
+            text: (*g).to_string(),
+            rect: Rect {
+                x,
+                y: iy,
+                w: iw,
+                h: iw,
+            },
+            font_family: None,
+            font_size: 12.0,
+            bold: false,
+            color: palette.candidate_text,
+            align: TextAlign::Center,
+            vertical: TextVAlign::Center,
+            max_lines: 1,
+            ellipsize: false,
+        }));
+    }
 }

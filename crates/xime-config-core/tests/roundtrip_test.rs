@@ -435,3 +435,43 @@ fn field_descriptors_full_surface_and_placeholder_lookup() {
     // 段数不同不误配
     assert!(parser::descriptor_for_path(&ds, "/keyboard/qwerty/keys/q").is_none());
 }
+
+#[test]
+fn color_keys_emit_hex() {
+    // 颜色键（含 `_dark` / 嵌套变体）十进制 → 0x 十六进制（基座同风格）+ roundtrip 同值
+    let yaml = "color_schemes:\n  scheme:\n    name: rwst\n    primary_color: 28654\n    special_key_bg_color_dark: 9117250\n    keyboard_background:\n      type: solid\n      color: 14935272\n      color_dark: 2953248\n    dynamic_color: true\n";
+    let v: Value = parser::yaml_to_value(yaml).unwrap();
+    let out = parser::value_to_yaml(&v).unwrap();
+    assert!(out.contains("primary_color: 0x006FEE"), "{out}");
+    assert!(out.contains("special_key_bg_color_dark: 0x8B1E42"), "{out}");
+    assert!(out.contains("color: 0xE3E4E8"), "{out}");
+    assert!(out.contains("color_dark: 0x2D1020"), "{out}");
+    assert!(out.contains("dynamic_color: true"), "{out}");
+    let back: Value = parser::yaml_to_value(&out).unwrap();
+    assert_eq!(
+        back["color_schemes"]["scheme"]["primary_color"].as_u64(),
+        Some(28654)
+    );
+    assert_eq!(
+        back["color_schemes"]["scheme"]["keyboard_background"]["color_dark"].as_u64(),
+        Some(2953248)
+    );
+}
+
+#[test]
+fn rows_fold_to_flow_style() {
+    // 二维 rows → 模板同款 flow；三维 T9 合并键 → [[q, w], [e, r]]；roundtrip 同值
+    let v = serde_json::json!({
+        "keyboard": {
+            "qwerty": {"layout": {"rows": [["a", "b"], ["c", "n"]]}},
+            "t9": {"layout": {"rows": [[["q", "w"], ["e", "r"]]]}}
+        }
+    });
+    let y = parser::value_to_yaml(&v).unwrap();
+    eprintln!("{y}");
+    assert!(y.contains("- [a, b]"), "{y}");
+    assert!(y.contains("- [c, \"n\"]"), "{y}");
+    assert!(y.contains("- [[q, w], [e, r]]"), "{y}");
+    let back: Value = parser::yaml_to_value(&y).unwrap();
+    assert_eq!(back, v);
+}

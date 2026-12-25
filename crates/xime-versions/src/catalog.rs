@@ -326,7 +326,15 @@ impl Catalog {
     }
 
     /// 内嵌目录（crate 自带的 `catalog/*.toml`，离线可用）。
+    ///
+    /// TOML 解析只跑一次（`OnceLock` 进程级缓存）——桌面表单每行都取
+    /// catalog 算特性徽标，逐次解析会把滚动帧吃光。
     pub fn builtin() -> Catalog {
+        static CACHE: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+        CACHE.get_or_init(Catalog::build_builtin).clone()
+    }
+
+    fn build_builtin() -> Catalog {
         let versions_text = include_str!("../catalog/versions.toml");
         let features_text = include_str!("../catalog/features.toml");
         let versions: VersionsFile = toml::from_str(versions_text).expect("内嵌 versions.toml");

@@ -10,17 +10,35 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let weak = cx.entity().downgrade();
+        // Hero 主按钮：白底深字（渐变上不放蓝色 primary，避免撞色）
         let open_btn = {
             let weak = weak.clone();
-            Button::new("start-open")
-                .label("打开工程…")
-                .primary()
-                .small()
-                .on_click(move |_, _, cx| {
+            let ink: Hsla = gpui_kit::rgb(0x1F_2430).into();
+            div()
+                .id("start-open")
+                .cursor_pointer()
+                .rounded_lg()
+                .bg(gpui_kit::white())
+                .px(rems(1.))
+                .py(rems(0.4375))
+                .flex()
+                .items_center()
+                .gap(rems(0.375))
+                .shadow_md()
+                .hover(|s| s.bg(gpui_kit::white().opacity(0.92)))
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                     if let Some(this) = weak.upgrade() {
                         this.update(cx, |t, cx| t.open_project(cx));
                     }
                 })
+                .child(lucide(Lucide::FolderOpen, 14., ink))
+                .child(
+                    div()
+                        .text_sm()
+                        .font_semibold()
+                        .text_color(ink)
+                        .child("打开工程…"),
+                )
         };
         let recents = self.render_recents(colors, cx);
         let recents_empty = self.recents.is_empty();
@@ -38,13 +56,9 @@ impl Workspace {
                         .overflow_hidden()
                         .rounded_xl()
                         .shadow_lg()
-                        .p(rems(1.75))
+                        .p(rems(1.5))
                         .shadow_sm()
-                        .bg(gpui_kit::linear_gradient(
-                            135.,
-                            gpui_kit::linear_color_stop(gpui_kit::rgb(0x7828C8), 0.),
-                            gpui_kit::linear_color_stop(gpui_kit::rgb(0x006FEE), 1.),
-                        ))
+                        .bg(brand_gradient())
                         .child(
                             div()
                                 .absolute()
@@ -62,6 +76,15 @@ impl Workspace {
                                 .size(px(260.))
                                 .rounded_full()
                                 .bg(white.opacity(0.08)),
+                        )
+                        .child(
+                            div()
+                                .absolute()
+                                .left(px(360.))
+                                .top(px(-100.))
+                                .size(px(230.))
+                                .rounded_full()
+                                .bg(white.opacity(0.05)),
                         )
                         .child(
                             div()
@@ -344,21 +367,20 @@ impl Workspace {
                         })
                         .child(template_thumb(colors, t))
                         .child(
-                            // 详情按钮（stop_propagation 挡住卡片套用）
+                            // 详情图标圆钮（悬浮缩略图右上；stop_propagation 挡住卡片套用）
                             div()
                                 .id(("tpl-info", i))
                                 .absolute()
                                 .top(rems(0.5))
                                 .right(rems(0.5))
+                                .size(px(24.))
                                 .cursor_pointer()
                                 .rounded_full()
-                                .bg(colors.background.opacity(0.9))
-                                .border_1()
-                                .border_color(colors.border)
-                                .shadow_xs()
-                                .px(rems(0.5))
-                                .py(rems(0.125))
-                                .text_xs()
+                                .bg(gpui_kit::black().opacity(0.45))
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .hover(|s| s.bg(gpui_kit::black().opacity(0.65)))
                                 .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                                     cx.stop_propagation();
                                     if let Some(this) = info_weak.upgrade() {
@@ -368,7 +390,7 @@ impl Workspace {
                                         });
                                     }
                                 })
-                                .child("详情"),
+                                .child(lucide(Lucide::Info, 13., gpui_kit::white())),
                         )
                         .child(
                             div()
@@ -541,7 +563,7 @@ impl Workspace {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.4))
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
             .child(
                 div()
                     .w(px(560.))
@@ -650,8 +672,8 @@ impl Workspace {
                     .flex()
                     .flex_row()
                     .items_center()
-                    .gap(rems(0.75))
-                    .px(rems(0.75))
+                    .gap(rems(0.625))
+                    .px(rems(0.625))
                     .py(rems(0.5))
                     .rounded_lg()
                     .cursor_pointer()
@@ -662,6 +684,7 @@ impl Workspace {
                             this.update(cx, |this, cx| this.request_open(dir, cx));
                         }
                     })
+                    .child(lucide(Lucide::FolderClock, 16., colors.muted_foreground))
                     .child(
                         div()
                             .flex()

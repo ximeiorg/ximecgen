@@ -373,6 +373,7 @@ impl Workspace {
                         FieldType::Text,
                         root,
                         colors,
+                        false,
                         window,
                         cx,
                     ));
@@ -385,6 +386,7 @@ impl Workspace {
                     Some(vec!["key".into(), "bubble".into(), "both".into()]),
                     root,
                     colors,
+                    false,
                     window,
                     cx,
                 ));
@@ -395,6 +397,7 @@ impl Workspace {
                     FieldType::Boolean,
                     root,
                     colors,
+                    false,
                     window,
                     cx,
                 ));
@@ -417,6 +420,7 @@ impl Workspace {
             FieldType::Number,
             root,
             colors,
+            false,
             window,
             cx,
         );
@@ -519,6 +523,7 @@ impl Workspace {
                     FieldType::Number,
                     &root,
                     colors,
+                    false,
                     window,
                     cx,
                 ));
@@ -530,6 +535,7 @@ impl Workspace {
                     Some(vec!["uniform".into(), "stretch".into()]),
                     &root,
                     colors,
+                    false,
                     window,
                     cx,
                 ));
@@ -547,6 +553,7 @@ impl Workspace {
                     ]),
                     &root,
                     colors,
+                    false,
                     window,
                     cx,
                 ));
@@ -557,6 +564,7 @@ impl Workspace {
                     FieldType::StringList,
                     &root,
                     colors,
+                    false,
                     window,
                     cx,
                 ));
@@ -568,6 +576,7 @@ impl Workspace {
                     Some(vec!["standard".into(), "compact".into()]),
                     &root,
                     colors,
+                    false,
                     window,
                     cx,
                 ));
@@ -578,6 +587,7 @@ impl Workspace {
                     FieldType::StringList,
                     &root,
                     colors,
+                    false,
                     window,
                     cx,
                 ));
@@ -937,6 +947,7 @@ impl Workspace {
                 FieldType::Number,
                 root,
                 colors,
+                false,
                 window,
                 cx,
             ))
@@ -1208,6 +1219,7 @@ impl Workspace {
                     FieldType::Text,
                     root,
                     colors,
+                    false,
                     window,
                     cx,
                 ))
@@ -1219,6 +1231,7 @@ impl Workspace {
                     Some(GESTURE_ACTIONS.iter().map(|s| s.to_string()).collect()),
                     root,
                     colors,
+                    false,
                     window,
                     cx,
                 ))
@@ -1229,6 +1242,7 @@ impl Workspace {
                     FieldType::Text,
                     root,
                     colors,
+                    false,
                     window,
                     cx,
                 ))
@@ -1239,6 +1253,7 @@ impl Workspace {
                     FieldType::Text,
                     root,
                     colors,
+                    false,
                     window,
                     cx,
                 ))
@@ -1250,6 +1265,7 @@ impl Workspace {
                     Some(vec!["key".into(), "bubble".into(), "both".into()]),
                     root,
                     colors,
+                    false,
                     window,
                     cx,
                 ))
@@ -1260,6 +1276,7 @@ impl Workspace {
                     FieldType::Boolean,
                     root,
                     colors,
+                    false,
                     window,
                     cx,
                 ))
@@ -1271,6 +1288,7 @@ impl Workspace {
                     Some(vec!["literal".into()]),
                     root,
                     colors,
+                    false,
                     window,
                     cx,
                 ));

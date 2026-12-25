@@ -33,12 +33,6 @@ pub struct Settings;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
 pub struct AppQuit;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
-pub struct ViewStatic;
-#[derive(Clone, Copy, Debug, PartialEq, Action)]
-pub struct ViewSelect;
-#[derive(Clone, Copy, Debug, PartialEq, Action)]
-pub struct ViewInteractive;
-#[derive(Clone, Copy, Debug, PartialEq, Action)]
 pub struct ViewPalette;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
 pub struct ViewMatrix;
@@ -116,9 +110,6 @@ pub fn install(cx: &mut App) {
             MenuItem::action("版本矩阵…", ViewMatrix),
             MenuItem::action("独立预览窗口", ViewPreviewWindow),
             MenuItem::separator(),
-            MenuItem::action("静态预览", ViewStatic),
-            MenuItem::action("选择模式", ViewSelect),
-            MenuItem::action("模拟模式", ViewInteractive),
         ]),
     ]);
 }

@@ -55,7 +55,149 @@ pub fn value_to_yaml(value: &Value) -> Result<String, ConfigError> {
     if !yaml.ends_with('\n') {
         yaml.push('\n');
     }
-    Ok(yaml)
+    Ok(hex_color_values(&flow_sequences(&yaml)))
+}
+
+/// 序列折叠为 flow 风格（模板同款）：
+/// `- - a\n  - b` → `  - [a, b]`；T9 合并键三维 → `- [[q, w], [e, r]]`。
+/// 仅折**纯标量/可递归折叠**的项；映射项 / 块标量 / 含冒号值安全退出（原样）。
+/// 输出项缩进 +2（对齐模板 `rows:` 下 `- [` 手写风格）。
+fn flow_sequences(yaml: &str) -> String {
+    let lines: Vec<&str> = yaml.split('\n').collect();
+    let mut out = String::with_capacity(yaml.len());
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        if i + 1 == lines.len() && line.is_empty() {
+            break; // split 尾随空元素
+        }
+        if let Some((ind, rest)) = dash_head(line) {
+            // 项跨度：本行 + 后续更深缩进线（直到下一个同级项/更浅线）
+            let mut j = i + 1;
+            while j < lines.len() {
+                let l = lines[j];
+                if l.is_empty() {
+                    break;
+                }
+                let lws = l.len() - l.trim_start().len();
+                if lws > ind.len() {
+                    j += 1;
+                } else {
+                    break;
+                }
+            }
+            if let Some(flow) = fold_item(ind, rest, &lines[i + 1..j]) {
+                out.push_str(&format!("{ind}  - {flow}\n"));
+                i = j;
+                continue;
+            }
+        }
+        out.push_str(line);
+        out.push('\n');
+        i += 1;
+    }
+    out
+}
+
+/// `{I}- …` 头行 → (indent, dash 后内容)。
+fn dash_head(line: &str) -> Option<(&str, &str)> {
+    let ws = line.len() - line.trim_start().len();
+    let ind = &line[..ws];
+    let rest = line[ws..].strip_prefix("- ")?;
+    Some((ind, rest))
+}
+
+/// 折叠单项：`rest`（已剥一层 `- `）+ 更深续行。
+/// `- x` 开头 = 嵌套序列（首成员同行内联）；标量且无续行 = 叶子；其余退出。
+fn fold_item(ind: &str, rest: &str, cont: &[&str]) -> Option<String> {
+    let Some(inline) = rest.strip_prefix("- ") else {
+        return if cont.is_empty() && simple_scalar(rest) {
+            Some(rest.to_string())
+        } else {
+            None
+        };
+    };
+    {
+        let inner = format!("{ind}  ");
+        // 首内联成员的续行 = 开头连续「比 inner 更深」的行
+        let mut k = 0;
+        while k < cont.len() {
+            let lws = cont[k].len() - cont[k].trim_start().len();
+            if lws > inner.len() {
+                k += 1;
+            } else {
+                break;
+            }
+        }
+        let mut items = vec![fold_item(&inner, inline, &cont[..k])?];
+        // 后续成员：恰好 inner 缩进 + "- "（各自可带更深续行）
+        let mut j = k;
+        while j < cont.len() {
+            let Some(r2) = cont[j]
+                .strip_prefix(inner.as_str())
+                .and_then(|r| r.strip_prefix("- "))
+            else {
+                break;
+            };
+            j += 1;
+            let mut m = j;
+            while m < cont.len() {
+                let lws = cont[m].len() - cont[m].trim_start().len();
+                if lws > inner.len() {
+                    m += 1;
+                } else {
+                    break;
+                }
+            }
+            items.push(fold_item(&inner, r2, &cont[j..m])?);
+            j = m;
+        }
+        Some(format!("[{}]", items.join(", ")))
+    }
+}
+
+/// flow 项安全性：非空、非嵌套序列、非映射（无 ": "/":" 结尾）、非块标量。
+fn simple_scalar(s: &str) -> bool {
+    !s.is_empty()
+        && !s.starts_with("- ")
+        && !s.contains(": ")
+        && !s.ends_with(':')
+        && !s.starts_with('|')
+        && !s.starts_with('>')
+}
+
+/// 颜色键（键名含 `color`：`color`/`color_dark`/`*_color`/`*_color_dark`）
+/// 十进制 → `0x` 十六进制——与基座 YAML 同风格（`primary_color: 0x8F73E2`），
+/// 人眼可读；回读同一整数。仅转换 0..=0xFFFFFFFF 的整数（`dynamic_color: true`、
+/// `color_scheme: 名称` 等解析失败原样保留）。
+fn hex_color_values(yaml: &str) -> String {
+    let mut out = String::with_capacity(yaml.len());
+    for line in yaml.split_inclusive('\n') {
+        let Some(idx) = line.find(": ") else {
+            out.push_str(line);
+            continue;
+        };
+        let key = &line[..idx];
+        let val = &line[idx + 2..];
+        if !key.contains("color") {
+            out.push_str(line);
+            continue;
+        }
+        let trimmed = val.trim_end_matches(['\n', '\r', ' ']);
+        let Ok(n) = trimmed.parse::<u64>() else {
+            out.push_str(line);
+            continue;
+        };
+        if n > 0xFFFF_FFFF {
+            out.push_str(line);
+            continue;
+        }
+        out.push_str(&line[..idx + 2]);
+        let hex = format!("0x{n:0width$X}", width = if n <= 0xFF_FFFF { 6 } else { 8 });
+        out.push_str(&hex);
+        out.push_str(&val[trimmed.len()..]);
+    }
+    out
 }
 
 pub fn json_to_yaml(json_str: &str) -> Result<String, ConfigError> {

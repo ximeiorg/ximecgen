@@ -385,7 +385,7 @@ impl Workspace {
             .flex()
             .items_center()
             .justify_center()
-            .bg(gpui_kit::black().opacity(0.4))
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
             .on_mouse_down(MouseButton::Left, {
                 let weak_bg = weak.clone();
                 move |_, _, cx| {
@@ -420,7 +420,11 @@ impl Workspace {
                             .py(rems(0.625))
                             .border_b_1()
                             .border_color(colors.border)
-                            .child(div().font_semibold().text_sm().child("版本矩阵"))
+                            .child(dialog_header(
+                                colors,
+                                "版本矩阵",
+                                "特性引入 / 变更 / 移除 · 点击跳编辑器字段",
+                            ))
                             .child(
                                 div()
                                     .flex()

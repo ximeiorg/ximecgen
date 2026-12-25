@@ -10,6 +10,7 @@ mod app;
 mod form;
 mod menu;
 mod state;
+mod ui;
 
 use app::Workspace;
 

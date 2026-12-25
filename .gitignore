@@ -22,3 +22,4 @@ local.properties
 app/src/main/jniLibs/
 /.kotlin/dist/
 /app/release
+/.opencode

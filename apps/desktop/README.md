@@ -15,12 +15,20 @@ GPUI Kit 1.1.0 桌面应用（macOS / Windows / Linux；统一 GPUI Web 视阶�
   应用接管拖拽）+ `Workspace` 根实体。
 - `src/app.rs`：`h_resizable` 三栏（拖宽/折叠/记忆）+ `TitleBar`（文档标题/未保存 ●、
   版本 Select、左右栏折叠开关）+ 原生菜单栏接线（`register_menu_actions`）+ 左栏模板列表
-  （Segmented 页签 + 卡片套用）+ 预览舞台（模式 Segmented：静态/选择/模拟）+ 检查器
+  （Segmented 页签 + 卡片套用）+ 预览舞台（固定选择模式：点按选键定位配置）+ 检查器
   （Segmented 页签，常规内容）+ 状态栏。
 - `src/menu.rs`：9 个单元动作（`Action` derive）+ 文件/视图菜单 + `bind_keys` 快捷键
   （上下文 "Workspace"）。
 - `src/state.rs`：工程模型（`load_project` / `save_project`）、页签与模板卡片数据、
   `ValidationSummary`。
+- `src/ui.rs`：设计令牌——品牌渐变/徽标（135° 0x7828C8→0x006FEE）、语义色
+  （ok 0x17C964 / warn 0xF5A524 / err 0xE04F4F）、`kbd_chip` 键帽、`dialog_header`、
+  `scrim_opacity`（0.45）、`form_section_title` 强调条分区头；桌面各渲染面共用。
+- `src/app/formui.rs`：表单渲染内核——描述符驱动的字段行（Text/Number/Boolean/
+  Select/Color/Pointer…）、`cfg_display()`（基座 ∪ custom 深合并仅供显示，写回走
+  custom 覆盖语义）、自绘无级调色盘 `color_widget`（色块触发器 + Popover + 饱和/
+  明度 2D 面 + hue 条 + featured 常用色；`ColorPickerState` 只作值容器）、
+  动态配色方案只读渲染。
 
 GPUI Kit API 要点（踩坑记录）：
 
