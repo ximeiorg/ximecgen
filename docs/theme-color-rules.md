@@ -1,6 +1,6 @@
 # 主题与配色规则（theme-color-rules）
 
-> 状态：阶段 0.2 产出，源码逐行核对（Xime `b9e7b678` ≈ v3.7.2）。
+> 状态：阶段 0.2 产出，源码逐行核对（Xime `b9e7b678` ≈ v3.7.2；2026-12-25 跟进 `eca73d57` 工作区：候选栏底色三级回退生效）。
 > 源码定位：`ui/theme/KeyboardTheme.kt`、`KeyboardBackground.kt`、`KeyboardGlass.kt`、`GlassRim.kt`、`DynamicThemes.kt`、`ui/keyboard/KeyStyle.kt`、`KeyButton.kt`、`KeyboardLayout.kt`、`settings/KeysConfigHelper.kt`（`BackgroundConfig` / `ColorSchemeEntry` / `parseKeyboardGlass*`）。
 > 用途：`xime-keyboard-core` 配色解析与共享渲染器的唯一语义依据。
 
@@ -24,7 +24,7 @@
 | `keyboard_bg_color` / `keyboard_bg_color_dark` | hex | 代码兜底 `#FFFFFF`（浅）/`#1C1B1F`（深）→ 实际由 keyboard_background 优先 | 旧字段；深色值经 `darkenColor(0.7)` 生成（见 §3） |
 | `key_bg_color` / `key_bg_color_dark` | hex | 回退 `keyboard.colors`，再代码兜底 `#FFFFFF` / `#4A4A4A` | 按键底色；支持 alpha（如 `0x60FFFFFF`） |
 | `special_key_bg_color` / `special_key_bg_color_dark` | hex | 未配置：浅色 `lighten(primary, 0.8)`、深色 `primary` | 功能键底色 |
-| `candidate_bar_bg_color` | hex | 当前 Android 实际取键盘背景（见 quirks） | 解析但渲染基本未单独使用 |
+| `candidate_bar_bg_color` | hex | 3.7.3-dev.eca73d57 起：scheme → 全局 `keyboard.colors` → 透明三级回退（此前死字段，见 quirks Q-27/Q-33） | scheme 字段已生效；`keyboard.colors` 同名字段全局回退 |
 | `key_text_color` / `key_text_color_dark` | hex | 回退 `keyboard.colors`（默认 `#202124` / `#E8EAED`） | 按键文字色 |
 | `candidate_text_color` / `candidate_text_color_dark` | hex | 回退 `keyboard.colors`（默认 `#1A73E8` / `#8AB4F8`） | 候选文字色 |
 | `candidate_selected_text_color` / `_dark` | hex | 浅色 `primary`；深色 `lighten(primary, 0.45)` | 未配置回退上述（v2.6.0-beta3+；老注释写回退 key_text_color，源码实际回退 primary/lightened） |
@@ -143,7 +143,7 @@
 
 - `keyboard.key.corner_radius`（默认 8）、`spacing_x/y`（见 layout-geometry）、`alpha/alpha_dark/rim`（见 §4）。
 - `keyboard.shadow.enabled`（默认 true）、`elevation`（Int，代码缺省 1；基座写 0.5 但读取为 Int 只解析 "0.5"? `toIntOrNull()` 返回 null → 基座 0.5 被忽略，回退 1？实际 `parseKeyboardShadowYamlText` elevation = value.toIntOrNull()，xime.yaml 写 `0.5` → null；所以基座 0.5 不生效，最终默认 1。Quirk 需记录），`shape_radius`（默认 8）。
-- `keyboard.colors` 仅 8 个字段被 Android 解析（key_bg/special/key_text/candidate_text 及 `_dark`）；`keyboard_bg_color(_dark)` 与 `candidate_bar_bg_color(_dark)` 文档列出但 Android 解析器未读取（背景由 color_schemes.keyboard_background 接管）。见 config-quirks。
+- `keyboard.colors` 仅 8 个字段被 Android 解析（key_bg/special/key_text/candidate_text 及 `_dark`）；`keyboard_bg_color(_dark)` 文档列出但 Android 解析器未读取（背景由 color_schemes.keyboard_background 接管）；`candidate_bar_bg_color(_dark)` 在 3.7.3-dev.eca73d57 起新增并生效（三级回退）。见 config-quirks。
 - 按键级外观（`KeyStyle.kt`）：
   - `KeyStyleOverride(corner_radius, background, textColor)`；`corner_radius < 0` 忽略；背景/前景按 §2.3 解析；应用后同时覆盖 `keyBackgroundColor`/`specialKeyBackgroundColor`/`keyTextColor`/`specialKeyTextColor` 与 `shadowShapeRadius = corner_radius ?: 原`；
   - 作用范围 v3.7.0+：全键盘（含中/英/合并键/自定义全键盘段）、数字/常用符号面板全部支持圆角+背景+文字色；手写支持完整；T9/笔画仅背景+文字色（圆角仍 `keyboard.key`），`side_symbols` 笔画整块面板支持背景/文字色；图标键同样应用文字/图标色。
@@ -152,7 +152,7 @@
 ## 6. 候选栏/气泡/菜单配色
 
 - 候选栏 `CandidateBarVisuals`（`KeyboardView.kt:516`）：
-  - `backgroundColor = Color.Transparent`（实际背景由键盘整体 `keyboardBackground` 提供；`candidate_bar_bg_color`/`candidate_bar_background` 当前未单独绘制）；
+  - `backgroundColor` 默认 Transparent（3.7.3-dev.eca73d57 起 `candidate_bar_bg_color(_dark)` 真正生效：scheme → 全局 → 透明；`candidate_bar_background` 背景类型对象仍未单独绘制）；
   - `textColor = candidate_text_color(_dark)`（主题覆盖 ?: 全局）；
   - `dividerColor = isDark ? #3C4043 : #DADCE0`（固定）；
   - `accentColor = accent(_dark)`（主题 primary/lightened）；

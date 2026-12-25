@@ -84,6 +84,7 @@ pub const STYLE_FIELDS: &[&str] = &[
     "text_color",
     "text_color_dark",
     "sound",
+    "icon",
 ];
 
 /// long_press 单项直写认可的字段。

@@ -1,6 +1,6 @@
 # 手势模型（gesture-model）
 
-> 状态：阶段 0.2 产出，源码逐行核对（Xime `b9e7b678` ≈ v3.7.2）。
+> 状态：阶段 0.2 产出，源码逐行核对（Xime `b9e7b678` ≈ v3.7.2；2026-12-25 跟进 `eca73d57` 工作区：候选栏底色三级回退生效）。
 > 源码定位：`settings/KeyBinding.kt`（数据结构）、`settings/KeysConfigHelper.kt`（解析）、`keyboard/GestureAction.kt` + `keyboard/KeyActionRegistry.kt`（动作，见 `docs/action-registry.md`）。
 > 用途：config-core 手势解析/合并/校验的权威语义；编辑器手势表单与预览交互状态机的依据。
 

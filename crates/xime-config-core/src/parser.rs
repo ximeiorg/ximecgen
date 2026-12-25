@@ -312,6 +312,14 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
             "深色模式下使用的主题 id",
             "slate_gray",
         ),
+        FieldDescriptor::new(
+            "/style/inherit_default_color_schemes",
+            "继承内置默认配色",
+            "style",
+            Boolean,
+            "custom 声明 color_schemes 时主题设置是否同时保留内置默认配色（Xime 主题设置行为）",
+            "false",
+        ),
     ];
 
     // ── 样式（PC-only 字段；Android 解析器忽略但保留可编辑）──
@@ -511,6 +519,27 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
         )
         .with_validation(ValidationRule::RangeFloat(0.0, 1.0)),
     );
+    for (path, label, note) in [
+        (
+            "/keyboard/key/background_image",
+            "键帽背景图",
+            "相对 rime/ 的 .9.png 路径；先铺纯色键帽底再叠图，透明区露出底色",
+        ),
+        (
+            "/keyboard/key/background_image_dark",
+            "键帽背景图（暗色）",
+            "暗色模式键帽背景图；未配置沿用 background_image",
+        ),
+    ] {
+        fields.push(FieldDescriptor::new(
+            path,
+            label,
+            "keyboard_key",
+            Text,
+            note,
+            "",
+        ));
+    }
     for kb in [
         "qwerty",
         "qwerty_en",

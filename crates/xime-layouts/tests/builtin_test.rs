@@ -1,4 +1,4 @@
-//! 内置模板库测试（TODO 3.1）：清单校验、15 模板索引/解析、资源与
+//! 内置模板库测试（TODO 3.1）：清单校验、模板库索引/解析、资源与
 //! 预览图划分、版本兼容性、基座合并解析全通过。
 
 use xime_config_core::{bases, parser, resolved};
@@ -15,9 +15,9 @@ fn manifest_and_index() {
     let lib = lib();
     let errors = lib.verify_manifest();
     assert!(errors.is_empty(), "清单校验失败: {errors:?}");
-    assert_eq!(lib.templates.len(), 15, "模板数");
+    assert_eq!(lib.templates.len(), 18, "模板数");
     assert_eq!(
-        lib.source_commit, "2e7b31cb4297c9acf1fd43ceba28af4d795341c6",
+        lib.source_commit, "fde26dc44f6a3cc52d2c7a9aebaf2cffa808dae5",
         "来源 commit 应与 SOURCE.json 一致"
     );
     assert_eq!(lib.license, "GPL-3.0");
@@ -25,7 +25,7 @@ fn manifest_and_index() {
     let mut ids: Vec<_> = lib.templates.iter().map(|t| t.id.as_str()).collect();
     ids.sort();
     ids.dedup();
-    assert_eq!(ids.len(), 15);
+    assert_eq!(ids.len(), 18);
 }
 
 /// 全部模板 yaml 可解析且含 keyboard 段。
@@ -130,7 +130,7 @@ fn compatibility_matrix() {
     assert!(lg.compatible_with("9.9.9"));
 }
 
-/// 15 模板 × 基座合并解析：merge + resolve 全部出结果且无结构性降级警告。
+/// 模板库 × 基座合并解析：merge + resolve 全部出结果且无结构性降级警告。
 #[test]
 fn all_templates_resolve_with_base() {
     let lib = lib();

@@ -1,0 +1,136 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 元旦 2027（红金新年）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/ 一并放入 rime/，
+#       然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 独立的新年主题：使用 Xime 默认字体与默认工具栏图标，不依赖其他布局资源。
+#   · 键帽背景图：themes/newyear/key.9.png / key_dark.9.png 九宫格资源，
+#     红金双线边框 + 四角梅花，透明中心透出按键底色（奶油键、香槟功能键、金色强调键）。
+#   · 键盘底板：themes/newyear/bg.png / bg_dark.png 红金新年背景图（烟花、祥云、灯笼、梅花）。
+#   · 候选栏 logo：创意「2027」数字标志，0 做成圆灯笼、数字为鎏金渐变；
+#   · 工具栏图标：18 个新年元素单色线性图标（灯笼福娃、春联卷轴、红包、祥云、毛笔、烟花等）。
+#   · 亮色红底金框、暗色绛红底暖金框；只改配色与键帽外观，不改键位与手势。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.5.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-25"
+
+style:
+  color_scheme:
+    light: newyear
+    dark: newyear
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+# ── 候选栏「2027」创意 logo（0 = 红灯笼）──
+candidate_bar_icons:
+  logo: "themes/newyear/logo.svg"
+  logo_dark: "themes/newyear/logo_dark.svg"
+  logo_background: false
+  toolbar_icon_tint: true
+  toolbar_icons:
+    emoji: "themes/newyear/toolbar_icons/emoji.svg"
+    clipboard: "themes/newyear/toolbar_icons/clipboard.svg"
+    schema: "themes/newyear/toolbar_icons/schema.svg"
+    switches: "themes/newyear/toolbar_icons/switches.svg"
+    quick_phrase: "themes/newyear/toolbar_icons/quick_phrase.svg"
+    symbol: "themes/newyear/toolbar_icons/symbol.svg"
+    float: "themes/newyear/toolbar_icons/float.svg"
+    select_all: "themes/newyear/toolbar_icons/select_all.svg"
+    undo: "themes/newyear/toolbar_icons/undo.svg"
+    redo: "themes/newyear/toolbar_icons/redo.svg"
+    copy: "themes/newyear/toolbar_icons/copy.svg"
+    paste: "themes/newyear/toolbar_icons/paste.svg"
+    home: "themes/newyear/toolbar_icons/home.svg"
+    end: "themes/newyear/toolbar_icons/end.svg"
+    handwriting_lookup: "themes/newyear/toolbar_icons/handwriting_lookup.svg"
+    edit: "themes/newyear/toolbar_icons/edit.svg"
+    voice: "themes/newyear/toolbar_icons/voice.svg"
+    hide_keyboard: "themes/newyear/toolbar_icons/hide_keyboard.svg"
+
+color_schemes:
+  newyear:
+    name: "元旦 2027"
+    primary_color: 0xC62828
+
+    keyboard_background:
+      type: image
+      src: themes/newyear/bg.png
+      src_dark: themes/newyear/bg_dark.png
+      fit: cover
+    keyboard_bg_color: 0xB71C1C
+
+    key_bg_color: 0xFFFBF0
+    key_bg_color_dark: 0x2A2024
+    special_key_bg_color: 0xF4E0B5
+    special_key_bg_color_dark: 0x3B2B2F
+
+    key_text_color: 0x4A2716
+    key_text_color_dark: 0xF9EBD2
+    # 候选栏文字/图标在红底上用暖金白
+    candidate_text_color: 0xFFF3DC
+    candidate_text_color_dark: 0xFFF1D6
+
+    candidate_selected_text_color: 0xFFD166
+    candidate_selected_text_color_dark: 0xFFD166
+    candidate_selected_bg_color: 0x3DFFD166
+    candidate_selected_bg_color_dark: 0x3DFFD166
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 20
+
+  key:
+    corner_radius: 4
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4.25
+    background_image: "themes/newyear/key.9.png"
+    background_image_dark: "themes/newyear/key_dark.9.png"
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 4
+
+  # 只强调 ?123 与回车：亮色鎏金键 + 深红字，暗色中国红键 + 暖金字
+  qwerty:
+    keys:
+      mode_change: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+      enter: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+  qwerty_en:
+    keys:
+      mode_change: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+      enter: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+  qwerty_tablet:
+    keys:
+      mode_change: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+      enter: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+  qwerty_en_tablet:
+    keys:
+      mode_change: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+      enter: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+  number:
+    keys:
+      enter: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+  common_symbols:
+    keys:
+      enter: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+  t9:
+    keys:
+      enter: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+  stroke:
+    keys:
+      enter: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }
+  handwriting:
+    keys:
+      enter: { background: 0xE6B347, background_dark: 0xA62126, text_color: 0x6B1416, text_color_dark: 0xFFF1D6 }

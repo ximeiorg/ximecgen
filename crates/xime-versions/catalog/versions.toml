@@ -2,7 +2,7 @@
 #
 # 规格：docs/version-model.md §2；锚点依据：docs/research/03-version-feature-matrix.md。
 # - 收录范围：历史锚点（2.4.0/2.4.2/2.5.0/2.5.2/2.6.0/2.8.0/2.8.2/2.8.6/3.0.0/3.1.0/3.2.x）
-#   + 受支持窗口 v3.3.0–v3.7.2 全部稳定 tag + 非 tag 发布 3.6.1 + 未发版快照 3.7.3-dev.b9e7b678。
+#   + 受支持窗口 v3.3.0–v3.7.2 全部稳定 tag + 非 tag 发布 3.6.1 + 未发版快照 3.7.3-dev.eca73d57。
 # - base_snapshot.path 相对 fixtures/xime/base/（sha256/bytes/lines 与 MANIFEST.json 一致）；
 #   无快照文件的条目由 resolve_base 向下回退到最近不高于目标的带快照条目。
 # - schema_generation：<3.0.0 为 v2（旧 schema），>=3.0.0 为 v3（新 schema，破坏性）。
@@ -303,19 +303,19 @@ lines = 1249
 # ── 未发版快照（默认「跟随最新」） ──
 
 [[versions]]
-version = "3.7.3-dev.b9e7b678"
-commit = "b9e7b678551e7f7e099c04bb00ee63e33bdedfd3"
-commit_date = "2026-12-23 22:32:27 +0800"
+version = "3.7.3-dev.eca73d57"
+commit = "eca73d57a2fb9b4c9a4f06d677e9adca525c587d"
+commit_date = "2026-12-25 20:55:14 +0800"
 schema_generation = "v3"
 channel = "unreleased-snapshot"
 latest = true
-summary = "HEAD 快照（v3.7.2 之后）：新增 keyboard.*.keys.<id>.sound 按键音效解析/注释与音效资源能力；上游发新稳定 tag 后由同步流程迁移 latest"
-source_refs = ["b9e7b678", "KeySoundConfig.kt"]
+summary = "HEAD 快照（v3.7.2 之后）：keys.<id>.sound 按键音效（b9e7b678）+ 候选栏底色 candidate_bar_bg_color(_dark) 生效（afb2dd43）+ 候选栏图标自定义 candidate_bar_icons（eca73d57）；工作区另有 style.inherit_default_color_schemes、keyboard.key.background_image(_dark) 未提交注释；上游发新稳定 tag 后由同步流程迁移 latest"
+source_refs = ["eca73d57", "afb2dd43", "b9e7b678"]
 
 [versions.base_snapshot]
 path = "xime.yaml"
 license = "GPL-3.0-or-later"
-sha256 = "812ef369397a341fa33604ab27fc014add3c618f3aab3467b9ca1d6120cf8059"
-source_commit = "b9e7b678551e7f7e099c04bb00ee63e33bdedfd3"
-bytes = 101192
-lines = 1254
+sha256 = "c7ffe0534d6c9d63d29cdf476f911df7e022e3ed48395640aa3d06bfa5b7a746"
+source_commit = "eca73d57a2fb9b4c9a4f06d677e9adca525c587d"
+bytes = 103906
+lines = 1282

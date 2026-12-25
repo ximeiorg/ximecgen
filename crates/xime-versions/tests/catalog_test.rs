@@ -27,7 +27,7 @@ fn builtin_catalog_integrity() {
 fn latest_is_snapshot() {
     let c = catalog();
     let latest = c.latest_version().unwrap();
-    assert_eq!(latest.version, "3.7.3-dev.b9e7b678");
+    assert_eq!(latest.version, "3.7.3-dev.eca73d57");
     assert!(latest.latest);
     assert_eq!(latest.channel, xime_versions::Channel::UnreleasedSnapshot);
 }
@@ -48,10 +48,10 @@ fn resolve_variants() {
     assert_eq!(r.approximated_from.as_deref(), Some("3.6.1"));
     // 快照伪版本主体
     let r = c.resolve("3.7.3");
-    assert_eq!(r.entry.as_ref().unwrap().version, "3.7.3-dev.b9e7b678");
+    assert_eq!(r.entry.as_ref().unwrap().version, "3.7.3-dev.eca73d57");
     // 未来版本 → 最新快照
     let r = c.resolve("4.0.0");
-    assert_eq!(r.entry.as_ref().unwrap().version, "3.7.3-dev.b9e7b678");
+    assert_eq!(r.entry.as_ref().unwrap().version, "3.7.3-dev.eca73d57");
 }
 
 #[test]
@@ -78,7 +78,7 @@ fn base_snapshot_resolution_and_sha256() {
     assert!(b.is_none());
     // 快照默认（latest）
     let b = c
-        .resolve_base("3.7.3-dev.b9e7b678", Some(root))
+        .resolve_base("3.7.3-dev.eca73d57", Some(root))
         .unwrap()
         .unwrap();
     assert_eq!(b.snapshot_version, "3.7.3");
@@ -152,7 +152,7 @@ fn capability_gating_sound() {
     assert!(!cap_372
         .supported_features
         .contains(&"key.sound".to_string()));
-    let cap_snap = c.capabilities("3.7.3-dev.b9e7b678");
+    let cap_snap = c.capabilities("3.7.3-dev.eca73d57");
     assert!(cap_snap
         .supported_features
         .contains(&"key.sound".to_string()));

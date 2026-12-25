@@ -1,6 +1,6 @@
 # 配置合并规则（config-merge-rules）
 
-> 状态：阶段 0.2 完成（源码核对 Xime `b9e7b678` ≈ v3.7.2）。
+> 状态：阶段 0.2 完成（源码核对 Xime `b9e7b678` ≈ v3.7.2；2026-12-25 跟进 `eca73d57` 工作区）。
 > 源码依据：`settings/KeysConfigHelper.kt`（`merge*` / `parse*`）、`settings/KeyBinding.kt`（`mergeKeyBinding` / `mergeGestureMaps`）。
 > 输入：基座（目标版本 `xime.yaml`）+ 用户覆盖层 `xime.custom.yaml` → Resolved。**不是 Rime patch 语义**（直接写 `keyboard:` / `style:`，不要写 `patch:`）。
 
@@ -97,5 +97,5 @@
 
 ## 10. 回归测试基线
 
-- `fixtures/xime/config_examples/`（14 份）+ `fixtures/xime/base/xime.yaml` + `fixtures/xime-layouts/`（15 模板）。
+- `fixtures/xime/config_examples/`（14 份）+ `fixtures/xime/base/xime.yaml` + `fixtures/xime-layouts/`（18 模板）。
 - 合并单测需覆盖：schemas 追加、actions 预设覆盖/不可嵌套/未知预设、style-only vs 整体替换、rows/columns/align 独立回退、平板变体替换与回退、面板 partial 字段合并、T9/stroke side_symbols/layout 回退、颜色方案字段级合并 + dynamic OR、fonts 空串语义、shadow/glass/key 覆盖与 clamp、顶层 correction/fuzzy 并集。

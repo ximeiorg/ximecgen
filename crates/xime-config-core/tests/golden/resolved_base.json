@@ -9365,7 +9365,7 @@
     "resolved_entry": "3.7.2",
     "approximated_from": null,
     "base_snapshot_version": "3.7.2",
-    "base_sha256": "812ef369397a341fa33604ab27fc014add3c618f3aab3467b9ca1d6120cf8059",
+    "base_sha256": "c7ffe0534d6c9d63d29cdf476f911df7e022e3ed48395640aa3d06bfa5b7a746",
     "schema_generation": "v3"
   },
   "supported_features": [

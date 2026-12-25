@@ -2,7 +2,7 @@
 
 > 状态：阶段 0.3 完成（版本条目 / 特性条目 / 版本规则草案；目录数据落库在阶段 1.2 转入 `crates/xime-versions/catalog/{versions,features}.toml`）。
 > 依据：`docs/research/03-version-feature-matrix.md`、`docs/research/version-diffs.{md,json}`、`fixtures/xime/base/MANIFEST.json`、`docs/config-spec.md`、`docs/config-quirks.md`。
-> 基线：Xime 本地镜像 `~/StudioProjects/Xime`；最新稳定 tag `v3.7.2`（2026-12-22）；fixtures 基座快照 `b9e7b678`（`v3.7.2` 之后未发版提交：仅新增 `keyboard.*.keys.<id>.sound` 解析/注释与音效资源能力）。代码数据模型见 `crates/xime-versions/src/catalog.rs`（本文件字段与之对齐，并列出阶段 1.2 需扩展的字段）。
+> 基线：Xime 本地镜像 `~/StudioProjects/Xime`；最新稳定 tag `v3.7.2`（2026-12-22）；fixtures 基座快照 `eca73d57`（`v3.7.2` 之后未发版提交：`keys.<id>.sound` 音效（b9e7b678）+ 候选栏底色生效（afb2dd43）+ 候选栏图标自定义 `candidate_bar_icons` 与 `keys.<id>.icon`（eca73d57）；工作区另有 `style.inherit_default_color_schemes`、`keyboard.key.background_image(_dark)` 未提交注释）。代码数据模型见 `crates/xime-versions/src/catalog.rs`（本文件字段与之对齐，并列出阶段 1.2 需扩展的字段）。
 
 ## 1. 数据模型
 
@@ -80,14 +80,14 @@
 | v3.7.1 | 2026-12-22 | `f44e9723` | `5b1d642080c3` | 1249 | 基座无变化（revert version bump 保持 3.7.1） |
 | v3.7.2 | 2026-12-22 | `81182021` | `5b1d642080c3` | 1249 | 基座无变化（JNI 可复现构建修复） |
 
-> 完整 commit/sha256/bytes/lines 见 `fixtures/xime/base/MANIFEST.json`；最新基线快照（未发版 HEAD）在 `fixtures/xime/base/xime.yaml`（sha256 `812ef369397a...`，1254 行，较 v3.7.2 仅 +5 行 sound 注释与解析器/音效能力）。
+> 完整 commit/sha256/bytes/lines 见 `fixtures/xime/base/MANIFEST.json`；最新基线快照（未发版 HEAD）在 `fixtures/xime/base/xime.yaml`（sha256 `c7ffe0534d6c...`，1282 行，较 v3.7.2 新增 sound / candidate_bar_icons / keys.<id>.icon 注释、keyboard.colors 候选栏底色、candidate_bar_bg_color 注释与 inherit_default_color_schemes/background_image 工作区注释）。
 
 ### 2.2 非 tag 与未发版条目
 
 | version | 类型 | 说明/处理 |
 | --- | --- | --- |
 | `3.6.1` | 非 tag 发布（release） | 模板 `liquidglass`/`liquidglass-round` 声明 `>=3.6.1`，但仓库无 `v3.6.1` tag、`versionName` 未提交 3.6.1；无独立基座快照。目录策略：记录为非 tag 版本条目，`base_snapshot` 近似取 `3.6.0`，并给「3.6.1 按 3.6.0 基座近似」提示；待确认 release 包/发布日期后补全。 |
-| `3.7.3-dev.b9e7b678` | 未发版快照（`latest=true`） | 当前 fixtures 基线 commit `b9e7b678`（v3.7.2 之后）：新增 `keyboard.*.keys.<id>.sound`（按键音效：内置名 `standard/delete/space/enter`、`none`、相对 `rime/` 路径；单文件 ≤256KB/≤2s/最多 48 个/总计 ≤2MB）+ `FeedbackManager` 预加载/回退；基座 header 注释同步。作为「跟随最新」默认快照；上游发新稳定 tag 后由同步流程迁移。 |
+| `3.7.3-dev.eca73d57` | 未发版快照（`latest=true`） | 当前 fixtures 基线 commit `eca73d57`（v3.7.2 之后，含工作区未提交注释）：`keys.<id>.sound` 按键音效（b9e7b678：内置名 `standard/delete/space/enter`、`none`、相对 `rime/` 路径；单文件 ≤256KB/≤2s/最多 48 个/总计 ≤2MB）+ `candidate_bar_bg_color(_dark)` 三级回退生效（afb2dd43，全局 keyboard.colors 新增两字段）+ `candidate_bar_icons` 候选栏图标自定义与 `keys.<id>.icon` 按键图标覆盖（eca73d57）；工作区未提交注释：`style.inherit_default_color_schemes`、`keyboard.key.background_image(_dark)` 键帽九宫格背景图。作为「跟随最新」默认快照；上游发新稳定 tag 后由同步流程迁移。 |
 
 ### 2.3 未纳入稳定目录的标签
 
@@ -131,6 +131,11 @@
 | `key.text-color-override` | key_style | 按键级文字色 `text_color(_dark)` + 自动对比回退 | 3.7.0 | 显式优先；无显式按背景亮度对比（>0.5→#202124 否则 #E8EAED） | `/keyboard/*/keys/*/{text_color,text_color_dark}` | * | both | unsupported | `KeyStyle.kt`、4283cfb6 |
 | `key.scope-panels-t9-stroke-handwriting` | key_style | 按键级配色作用范围扩展至面板/T9/笔画/手写 | 3.7.0 | T9/笔画仅背景+文字色（圆角不支持）；手写完整 | `/keyboard/{number,common_symbols,t9,stroke,handwriting}/keys/*` | panels/t9/stroke/handwriting | both | unsupported | 4283cfb6、config-spec §6 |
 | `key.sound` | sound | 按键音效 `keys.<id>.sound` | 3.7.3-dev.b9e7b678 | 未发版 HEAD 新增；内置名/none/相对 rime 路径；单文件≤256KB/≤2s/≤48 个/总≤2MB；失败回退 | `/keyboard/*/keys/*/sound` | * | both | unsupported | `KeySoundConfig.kt`、b9e7b678 |
+| `key.icon-override` | key-style | 按键级图标覆盖 `keys.<id>.icon` | 3.7.3-dev.eca73d57 | 相对 rime/ 的单色 SVG/PNG/WebP；仅写 icon 属外观覆盖保留手势；图标键（shift/delete/earth、面板 back/emoji/delete、九键 earth/delete/clear） | `/keyboard/*/keys/*/icon` | * | both | unsupported | `KeyBinding.kt`、`KeyboardLayout.kt`、eca73d57 |
+| `candidate-bar.background-color` | theme | 候选栏底色三级回退（scheme → 全局 keyboard.colors → 透明） | 3.7.3-dev.eca73d57 | 旧版死字段（Q-27/Q-33）起真正生效；`keyboard.colors.candidate_bar_bg_color(_dark)` 新增 | `/color_schemes/*/candidate_bar_bg_color(_dark)`、`/keyboard/colors/candidate_bar_bg_color(_dark)` | * | both | replicated | `KeyboardTheme.getCandidateBarBackgroundColor`、afb2dd43 |
+| `candidate-bar.icons` | other | 候选栏图标自定义 `candidate_bar_icons`（顶层） | 3.7.3-dev.eca73d57 | logo/logo_dark/logo_background/toolbar_icon_tint/toolbar_icons(_dark)；失败回退内置图标；图标映射按 id 合并 | `/candidate_bar_icons/*` | * | both | unsupported | `CandidateBarIconsConfig`、`CandidateBarIcons.kt`、eca73d57 |
+| `glass.key-background-image` | key-style | 键帽九宫格背景图 `keyboard.key.background_image(_dark)` | 3.7.3-dev.eca73d57 | .9.png 相对 rime/ 路径；纯色底先铺再叠图，透明区露底色；按压/高亮叠遮罩；_dark 未配置回退亮色（工作区未提交） | `/keyboard/key/background_image(_dark)` | * | both | unsupported | `KeyBackground.keyFaceBackground` |
+| `style.inherit-default-color-schemes` | other | `style.inherit_default_color_schemes` | 3.7.3-dev.eca73d57 | custom 声明 color_schemes 时主题设置是否保留内置默认配色（工作区未提交；仅影响主题设置列表） | `/style/inherit_default_color_schemes` | * | android-only | unsupported | `KeysConfigHelper.StyleConfig`、`KeyboardTheme.kt` |
 | `panel.number-common-symbols` | panel | 数字/常用符号面板（columns/full、功能键、back 记忆、动作覆盖） | 3.2.0 | number 三列固定比例；common_symbols full/中文形态/半角例外；back 换位 | `/keyboard/{number,common_symbols}/layout/keys` | number/common_symbols | both | unsupported | `PanelKeyboardLayout.kt`、8bcfd014、Q-20 |
 | `t9.config` | t9 | 九键配置：三列 layout/keys/side_symbols/默认键面与长按 | 2.8.0 | 3.0 起支持 T9 keys 手势；多 type:t9 变体；不支持 button_layout/按键圆角 | `/keyboard/t9/*` 及 `type: t9` 自定义段 | t9 | both | unsupported | `T9KeyboardLayout.kt`、`parseKeyboardT9YamlPartial` |
 | `t9.appearance` | t9 | 九键按键级背景/文字色（含 candidates/功能键） | 3.7.0 | 圆角仍沿用 keyboard.key | `/keyboard/t9/keys/*/{background,background_dark,text_color,text_color_dark}` | t9 | both | unsupported | 4283cfb6、`styleFor` |
@@ -149,12 +154,12 @@
 | 旧键盘 schema（`'` 逗号键、`long_press` 数组简写、3 行 rows 自动功能键、`display` 兼职气泡） | v3.0.0 废弃/破坏性变更 | 新 schema 不再兼容；编辑器默认服务新 schema，旧版本目标时给迁移提示 |
 | 旧 `style` PC 字段（`font_size`/`candidate_count`/`show_code_hint`/`horizontal`） | v2.4.0 已从基座移除；Android 不解析 | 文档仍标注 PC-only；编辑保留 + 平台提示（Q-02） |
 | `style.key_font` 等旧字体别名（数据类仍存在但未合并/未读） | 遗留无效 | 用 `keyboard.fonts` 替代（Q-03） |
-| `keyboard.colors.keyboard_bg_color(_dark)` / `candidate_bar_bg_color(_dark)` | 文档列出、Android 解析器忽略 | 背景改用 `color_schemes.keyboard_background`（Q-27） |
+| `keyboard.colors.keyboard_bg_color(_dark)` | 文档列出、Android 解析器忽略 | 背景改用 `color_schemes.keyboard_background`（Q-27）；`candidate_bar_bg_color(_dark)` 在 3.7.3-dev.eca73d57 起生效（Q-27 半修复） |
 | `wubi_radicals` | v2.4.0 移除 | 历史版本快照可见（02-version-anchors） |
 
 ## 4. 版本解析与选择规则（细化）
 
-1. **默认模式**：`跟随最新` → 目录内 `latest=true` 条目（当前 `3.7.3-dev.b9e7b678` 快照；若用户选固定稳定 tag 则按该版本）。更新检查发现上游新 tag 时，同步流程新增条目并移动 latest。
+1. **默认模式**：`跟随最新` → 目录内 `latest=true` 条目（当前 `3.7.3-dev.eca73d57` 快照；若用户选固定稳定 tag 则按该版本）。更新检查发现上游新 tag 时，同步流程新增条目并移动 latest。
 2. **固定版本**：精确匹配（`v` 前缀可省略）；选择 `3.7.2` 时 `sound` 不在 `CapabilitySet`（`introduced_in` 为 `3.7.3-dev...`）。
 3. **未知/中间版本**：取不高于目标的最近目录版本作为基座近似（如 `3.6.1` → 无精确快照时使用 `3.6.1` 非 tag 条目或近似 `3.6.0` 基座，提示「按 3.6.0 近似」；`3.6.5` → `3.6.0`）；低于最旧目录版本时不近似（无基座，提示升级/仅按语法解析）。
 4. **能力判定**：`introduced_in` 与目标版本比较（忽略 `-`/`+` 后缀取主体三段；快照伪版本主体 `3.7.3` 视为高于 `3.7.2`）；`changed_in` 记录语义变化；`removed_in` 字段到期后不再支持。
@@ -169,7 +174,7 @@
 - **时间线**：按版本列出新增/变更/废弃特性（§2 版本摘要 + §3 特性 introduced/changed）。
 - **矩阵**：行=特性（按 category 分组），列=版本；单元格状态：`✓` 支持 / `—` 不支持 / `△` 近似 / `!` 废弃；由 Feature 的 `introduced_in`/`changed_in`/`removed_in` 计算。初稿见 `docs/research/05-feature-matrix-draft.md`。
 - **字段级联动**：每个 Feature `path_patterns` 映射编辑器字段与预览高亮；`source_ref` 可跳转规格文档。
-- **模板兼容**：15 模板 × 版本矩阵由 `metadata.app_version` + 使用路径推导（模板 `app_version` 锚点见 `03-version-feature-matrix.md` §4）。
+- **模板兼容**：全部模板 × 版本矩阵由 `metadata.app_version` + 使用路径推导（模板 `app_version` 锚点见 `03-version-feature-matrix.md` §4）。
 
 ## 6. 维护流程（SOP）
 
@@ -181,10 +186,10 @@
 
 ## 7. 验收
 
-- 任意目标版本（含 `3.7.2`、`3.6.1` 近似、`3.7.3-dev.b9e7b678`、未知 `3.6.5`、未来 `4.0.0`）能解析出确定基座/能力集/近似提示。
-- 25 个基座快照 sha256 与 `MANIFEST.json` 一致；`b9e7b678` 基座与 `fixtures/xime/base/xime.yaml` 一致（sha256 `812ef369...`）。
+- 任意目标版本（含 `3.7.2`、`3.6.1` 近似、`3.7.3-dev.eca73d57`、未知 `3.6.5`、未来 `4.0.0`）能解析出确定基座/能力集/近似提示。
+- 25 个基座快照 sha256 与 `MANIFEST.json` 一致；`eca73d57` 基座与 `fixtures/xime/base/xime.yaml` 一致（sha256 `c7ffe053...`）。
 - 所有基座字段在阶段 1.2 映射到 Feature 或 `always`；特性引用版本均在目录。
-- 15 模板 × 目标版本兼容性可计算（含 `liquidglass` 的 `>=3.6.1` 与 `3.6.1` 非 tag 处理）。
+- 全部模板 × 目标版本兼容性可计算（含 `liquidglass` 的 `>=3.6.1` 与 `3.6.1` 非 tag 处理）。
 - 特性矩阵初稿（`05-feature-matrix-draft.md`）可用于阶段 1.2 直接转 TOML。
 
 ## 8. 版本数据包格式（远程更新预留，阶段 1.2 设计）

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use serde_json::Value;
 use xime_versions::{Catalog, CatalogError};
 
-/// 内嵌最新基线快照（`fixtures/xime/base/xime.yaml`，HEAD b9e7b678）。
+/// 内嵌最新基线快照（`fixtures/xime/base/xime.yaml`，HEAD eca73d57）。
 pub const BUILTIN_BASE_YAML: &str = include_str!("../../../fixtures/xime/base/xime.yaml");
 
 /// 历史基座快照内嵌（发布二进制无 fixtures 目录时仍可按目标版本解析）。
@@ -30,7 +30,7 @@ fn embedded_snapshot(snapshot_version: &str) -> Option<&'static str> {
 
 /// 内嵌基线的 sha256（与 MANIFEST 一致，供校验/显示）。
 pub const BUILTIN_BASE_SHA256: &str =
-    "812ef369397a341fa33604ab27fc014add3c618f3aab3467b9ca1d6120cf8059";
+    "c7ffe0534d6c9d63d29cdf476f911df7e022e3ed48395640aa3d06bfa5b7a746";
 
 /// 已加载的基座。
 #[derive(Debug, Clone)]
@@ -63,9 +63,9 @@ impl LoadedBase {
 pub fn builtin_base() -> LoadedBase {
     LoadedBase {
         requested: "builtin".into(),
-        snapshot_version: "3.7.3-dev.b9e7b678".into(),
+        snapshot_version: "3.7.3-dev.eca73d57".into(),
         sha256: BUILTIN_BASE_SHA256.into(),
-        source_commit: Some("b9e7b678551e7f7e099c04bb00ee63e33bdedfd3".into()),
+        source_commit: Some("eca73d57a2fb9b4c9a4f06d677e9adca525c587d".into()),
         license: xime_versions::DEFAULT_BASE_LICENSE.into(),
         text: BUILTIN_BASE_YAML.into(),
         verified: true,
@@ -126,9 +126,9 @@ pub fn load_base(
     // 目录无快照（低于最旧快照版本）→ 内嵌兜底 + 近似标记
     Ok(LoadedBase {
         requested,
-        snapshot_version: "3.7.3-dev.b9e7b678".into(),
+        snapshot_version: "3.7.3-dev.eca73d57".into(),
         sha256: BUILTIN_BASE_SHA256.into(),
-        source_commit: Some("b9e7b678551e7f7e099c04bb00ee63e33bdedfd3".into()),
+        source_commit: Some("eca73d57a2fb9b4c9a4f06d677e9adca525c587d".into()),
         license: xime_versions::DEFAULT_BASE_LICENSE.into(),
         text: BUILTIN_BASE_YAML.into(),
         verified: true,

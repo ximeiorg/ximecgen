@@ -124,8 +124,11 @@ source_ref = "version-diffs v3.4.0→v3.4.1"
 id = "keyboard.colors"
 name = "全局键盘颜色后备"
 category = "key-style"
-description = "key/special/text/candidate 八字段；keyboard_bg_color/candidate_bar_bg_color 解析器不读（Q-27）"
+description = "key/special/text/candidate 八字段（+ candidate_bar_bg_color(_dark)，v3.7.3-dev 起生效）；keyboard_bg_color(_dark) 解析器不读（Q-27）"
 introduced_in = "2.4.0"
+changed_in = [
+  { version = "3.7.3-dev.eca73d57", note = "candidate_bar_bg_color(_dark) 新增并真正生效（此前死字段）" },
+]
 path_patterns = ["/keyboard/colors", "/keyboard/colors/*"]
 sections = ["*"]
 platforms = "both"
@@ -487,6 +490,53 @@ preview_status = "unsupported"
 anchor_type = "kotlin-commit"
 source_ref = "KeySoundConfig.kt、b9e7b678"
 
+[[features]]
+id = "key.icon-override"
+name = "按键级图标覆盖"
+category = "key-style"
+description = "keys.<id>.icon：键面图标（相对 rime/ 的单色 SVG/PNG/WebP）；仅写 icon 属外观覆盖，保留该键原有手势；适用于 shift/delete/earth、数字面板 back/emoji/delete、常用符号面板 delete、九键 earth/delete/clear 等图标键"
+introduced_in = "3.7.3-dev.eca73d57"
+path_patterns = ["/keyboard/*/keys/*/icon"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "KeyBinding.kt（icon）、KeyboardLayout.kt、eca73d57"
+
+[[features]]
+id = "candidate-bar.background-color"
+name = "候选栏底色（三级回退）"
+category = "theme"
+description = "候选栏底色 color_schemes.<scheme>.candidate_bar_bg_color(_dark) → 全局 keyboard.colors 同名字段 → 透明（透出键盘背景）；旧版为死字段（Q-27/Q-33），v3.7.3-dev 起真正生效；scheme 无字段时回退全局"
+introduced_in = "3.7.3-dev.eca73d57"
+changed_in = [
+  { version = "3.7.3-dev.eca73d57", note = "keyboard.colors.candidate_bar_bg_color(_dark) 新增 + 三级回退生效（此前死字段）" },
+]
+path_patterns = [
+  "/color_schemes/*/candidate_bar_bg_color",
+  "/color_schemes/*/candidate_bar_bg_color_dark",
+  "/keyboard/colors/candidate_bar_bg_color",
+  "/keyboard/colors/candidate_bar_bg_color_dark",
+]
+sections = ["*"]
+platforms = "both"
+preview_status = "replicated"
+anchor_type = "kotlin-commit"
+source_ref = "KeyboardTheme.getCandidateBarBackgroundColor、afb2dd43"
+
+[[features]]
+id = "candidate-bar.icons"
+name = "候选栏图标自定义"
+category = "other"
+description = "xime.custom.yaml 顶层 candidate_bar_icons：logo/logo_dark/logo_background/toolbar_icon_tint/toolbar_icons(_dark)；路径规则同主题图片，失败回退内置图标；字段级合并（图标映射按 id 合并）"
+introduced_in = "3.7.3-dev.eca73d57"
+path_patterns = ["/candidate_bar_icons", "/candidate_bar_icons/*"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "CandidateBarIconsConfig、CandidateBarIcons.kt、eca73d57"
+
 # ── 面板 / T9 / 笔画 / 手写 ──
 
 [[features]]
@@ -589,6 +639,19 @@ anchor_type = "kotlin-commit"
 source_ref = "KeyButton.kt、GlassRim.kt、269433dc"
 
 [[features]]
+id = "glass.key-background-image"
+name = "键帽九宫格背景图"
+category = "key-style"
+description = "keyboard.key.background_image(_dark)：键帽背景图（.9.png，路径规则同主题图片）；先铺纯色键帽底再叠图，透明区露出底色（保留按键级配色），固定角 1:1 最近邻；按压/高亮叠黑色遮罩；未配置沿用纯色；_dark 未配置回退 background_image"
+introduced_in = "3.7.3-dev.eca73d57"
+path_patterns = ["/keyboard/key/background_image", "/keyboard/key/background_image_dark"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "KeyBackground.keyFaceBackground、KeysConfigHelper.kt（工作区未提交）"
+
+[[features]]
 id = "glass.background"
 name = "键盘底板玻璃 keyboard.background"
 category = "background"
@@ -602,6 +665,19 @@ anchor_type = "kotlin-commit"
 source_ref = "parseKeyboardGlassYamlText、KeyboardBackground.kt"
 
 # ── 非视觉 ──
+
+[[features]]
+id = "style.inherit-default-color-schemes"
+name = "继承内置默认配色列表"
+category = "other"
+description = "style.inherit_default_color_schemes：custom 声明 color_schemes 时主题设置是否同时保留内置默认配色（默认只显示布局自带配色；仅影响 Xime 主题设置列表，不影响预览）"
+introduced_in = "3.7.3-dev.eca73d57"
+path_patterns = ["/style/inherit_default_color_schemes"]
+sections = ["*"]
+platforms = "android-only"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "KeysConfigHelper.StyleConfig、KeyboardTheme.kt（工作区未提交）"
 
 [[features]]
 id = "nonvisual.correction-schemas"

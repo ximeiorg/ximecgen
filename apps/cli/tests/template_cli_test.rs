@@ -29,16 +29,16 @@ fn tmp_dir(name: &str) -> std::path::PathBuf {
     dir
 }
 
-/// 列表：15 模板 + 来源。
+/// 列表：模板库 + 来源。
 #[test]
 fn template_list() {
     let out = run(&["--json", "template", "list"]);
     assert!(out.status.success());
     let data = json_of(&out);
-    assert_eq!(data["count"], 15);
+    assert_eq!(data["count"], 18);
     assert_eq!(data["source"]["license"], "GPL-3.0");
     let templates = data["templates"].as_array().unwrap();
-    assert_eq!(templates.len(), 15);
+    assert_eq!(templates.len(), 18);
     let ids: Vec<_> = templates
         .iter()
         .map(|t| t["id"].as_str().unwrap())

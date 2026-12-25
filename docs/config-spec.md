@@ -1,6 +1,6 @@
 # Xime 配置规格（config-spec）
 
-> 状态：阶段 0.2 完成（源码逐行核对 Xime `b9e7b678` ≈ v3.7.2；对照官方 v2/v1 配置文档）。
+> 状态：阶段 0.2 完成（源码逐行核对 Xime `b9e7b678` ≈ v3.7.2；对照官方 v2/v1 配置文档；2026-12-25 跟进 `eca73d57` 工作区：§1.2 候选栏底色、§1.4 键帽背景图、§2.4 `icon`、§3 `candidate_bar_icons`/`style.inherit_default_color_schemes`）。
 > 权威依据：`fixtures/xime/base/xime.yaml`、`KeysConfigHelper.kt`、`KeyBinding.kt`、`GestureAction.kt`、`KeyActionRegistry.kt`、`ui/keyboard/*`、`ui/theme/*`。
 > 配套文档：合并规则 `config-merge-rules.md`；手势 `gesture-model.md`；动作 `action-registry.md`；几何 `layout-geometry.md`；配色 `theme-color-rules.md`；字体 `font-policy.md`；怪癖 `config-quirks.md`；版本 `version-model.md`。
 > 约定：未标默认值 = 无内置默认/仅透传；`平台` 列：A=Android Xime 有效，PC=桌面 Xime 文档标注 PC-only，—=非视觉/保留字段；版本锚点以 `docs/research/03-version-feature-matrix.md` 与 `version-model.md` 为准。
@@ -43,7 +43,7 @@
 | `keyboard.colors.key_text_color` / `key_text_color_dark` | hex | `0x202124` / `0xE8EAED` | 字段级 | 按键文字色 |
 | `keyboard.colors.candidate_text_color` / `candidate_text_color_dark` | hex | `0x1A73E8` / `0x8AB4F8` | 字段级 | 候选文字色 |
 | `keyboard.colors.keyboard_bg_color` / `keyboard_bg_color_dark` | hex | 兜底 `0xE3E4E8` / `0x202020` 常量 | **Android 解析器不读取**（背景由 `color_schemes.keyboard_background` 接管） | `KeyboardColorsConfig` 无字段；常量 `FALLBACK_BG_LIGHT/DARK` |
-| `keyboard.colors.candidate_bar_bg_color` / `_dark` | hex | — | **Android 解析器不读取** | 文档列出但 `parseKeyboardColorsYamlText` 未处理 |
+| `keyboard.colors.candidate_bar_bg_color` / `_dark` | hex? | null（透明） | 字段级 | **3.7.3-dev.eca73d57 起生效**（afb2dd43）：候选栏底色三级回退（scheme → 此处 → 透明）；scheme 无字段回退全局（Q-27/Q-33） |
 
 源码：`KeyboardColorsConfig`、`mergeColorsConfigs`（KeysConfigHelper.kt:1442）、`parseKeyboardColorsYamlText`（:1455）。
 
@@ -66,6 +66,7 @@
 | `key.spacing_x` / `key.spacing_y` | float | null（各布局自身默认：QWERTY 2/4.25、面板 4/2 等） | 键面内衬（视觉间距 = 2×）；平板 QWERTY 固定 4/6 忽略此项 |
 | `key.alpha` / `key.alpha_dark` | int | 100（dark 沿用 alpha） | 键帽不透明度上限%（10–100）；只压低不抬高；暗色半透明键帽按底板 alpha 等比压低 |
 | `key.rim` | float | 0 | 0–1；玻璃态高光边强度；上下两条边亮、左右中段归零 |
+| `key.background_image` / `background_image_dark` | string? | null（纯色键帽） | **3.7.3-dev.eca73d57 起**（工作区未提交）：键帽九宫格背景图（`.9.png`，路径规则同主题图片）；先铺纯色键帽底再叠图，透明区露出底色（保留按键级配色），固定角 1:1 最近邻；按压叠黑 0.18/高亮 0.12；`_dark` 未配置回退 `background_image`（Q-37） |
 | `key.<keyboard>.corner_radius` / `spacing_x` / `spacing_y` | 覆盖对象 | null | `<keyboard>`：`qwerty`/`t9`/`number`/`stroke`/`symbol`（`handwriting` 圆角也被 `keyCornerRadiusFor` 识别）；字段级 custom→base 合并 |
 | `key.<keyboard>_tablet.*` | 覆盖对象 | null | 仅平板加载时生效：`applyTabletKeyOverrides` 用 tablet 条目**整体替换**同名基础条目（实际非字段合并） |
 
@@ -140,10 +141,11 @@
 
 ### 2.4 `keys.<id>`（KeyBinding）
 
-字段全集：`tap` / `double_tap` / `long_press` / `swipe_up` / `swipe_down` / `swipe_left` / `swipe_right` / `width` / `corner_radius` / `background` / `background_dark` / `text_color` / `text_color_dark` / `sound`。
+字段全集：`tap` / `double_tap` / `long_press` / `swipe_up` / `swipe_down` / `swipe_left` / `swipe_right` / `width` / `corner_radius` / `background` / `background_dark` / `text_color` / `text_color_dark` / `sound` / `icon`。
 
 - 手势结构/默认动作/告警见 `docs/gesture-model.md`；`width` 默认/权重见 layout-geometry §2.1；外观语义见 theme-color-rules §5。
 - `sound`：string?；内置名 / `none` / 相对 `rime/` 路径；null = 沿用旧内置兜底；解析 trim 非空；`collectSoundRefs` 收集所有段引用供预加载；仅外观+声音覆盖保留原手势（`isStyleOnlyOverride` 含 sound）。
+- `icon`：string?；**3.7.3-dev.eca73d57 新增**——键面图标（相对 `rime/` 的单色 SVG/PNG/WebP 路径）；null = 沿用内置图标；仅写 icon 属外观覆盖（`hasStyleOverride` 含 icon），保留该键原有手势；适用于 shift/delete/earth、数字面板 back/emoji/delete、常用符号面板 delete、九键 earth/delete/clear 等图标键（Q-35）。
 - 合并：style-only（7 槽位 + width 全 null，且至少一个外观/声音字段非 null）→ 保留 base 手势/宽度，只覆盖外观/声音；否则**整键替换**（未写字段变成 null，渲染回退代码默认，而非 base 值）。源码：`isStyleOnlyOverride` / `mergeKeyBinding`（KeyBinding.kt:87-120）、`parseKeyBinding`（KeysConfigHelper.kt:254）。
 
 ### 2.5 功能键 id 与默认宽度/行为
@@ -164,7 +166,15 @@
 - 基座主题表 + custom 新主题直接加入；
 - 同名主题：自定义字段非 null 覆盖基座对应字段，`name` 为空串回退基座名，`dynamic_color` 取 OR；背景对象整体覆盖（不做对象内字段合并）；
 - 无同名基座的新主题：`buildSchemeFromConfig` 用代码兜底值 + 全局 `keyboard.colors`；
-- `primary_color` 缺失且 `keyboard_background.type == image` 时从图片提取种子色（theme-color-rules §3）。
+- `primary_color` 缺失且 `keyboard_background.type == image` 时从图片提取种子色（theme-color-rules §3）；
+- 方案级 `candidate_bar_bg_color(_dark)`（3.7.3-dev.eca73d57 起生效）：三级回退 scheme → `keyboard.colors` 同名字段 → 透明（Q-33）。
+
+### 3.1 顶层段（`xime.custom.yaml`）
+
+| 段 | 字段 | 说明/源码 |
+| --- | --- | --- |
+| `candidate_bar_icons` | `logo` / `logo_dark` / `logo_background`（bool，默认 false）/ `toolbar_icon_tint`（bool，默认 false=原图）/ `toolbar_icons` / `toolbar_icons_dark`（按按钮 id 的图标映射） | **3.7.3-dev.eca73d57 新增**（`xime.custom.yaml` 顶层，与 style/keyboard 平级）；资源路径规则同主题背景图（相对 `rime/`，支持 `rime/`、`/` 前缀；PNG/WebP/JPG/SVG）；logo 高 22dp 宽按比例最长 2.5 倍高（55dp）；加载失败回退内置图标；字段级合并（标量 custom 覆盖、图标映射按 id 合并）（Q-34）；`CandidateBarIconsConfig`、`mergeCandidateBarIcons`、`CandidateBarIcons.kt` |
+| `style.inherit_default_color_schemes` | bool | 同上（style 段内字段，列此备查）：custom 声明 `color_schemes` 时主题设置是否同时保留内置默认配色（默认 false=只显示布局自带配色）；**工作区未提交**（Q-36）；`KeysConfigHelper.StyleConfig`、`KeyboardTheme.kt` |
 
 ## 4. 面板段（`number` / `common_symbols`）
 

@@ -1,6 +1,6 @@
 # 键盘布局与几何规则（layout-geometry）
 
-> 状态：阶段 0.2 产出，源码逐行核对（Xime `b9e7b678` ≈ v3.7.2；fixtures 基线 v3.7.2）。
+> 状态：阶段 0.2 产出，源码逐行核对（Xime `b9e7b678` ≈ v3.7.2；fixtures 基线 `eca73d57` 工作区）。
 > 源码定位：`ui/keyboard/KeyboardLayout.kt`、`KeyboardLayoutScreen.kt`、`KeyboardView.kt`、`PanelKeyboardLayout.kt`、`T9KeyboardLayout.kt`、`StrokeKeyboardLayout.kt`、`HandwritingKeyboardLayout.kt`、`KeyButton.kt`、`SwipeBubble.kt`、`CandidateBar.kt`、`keyboard/KeyboardDimensions.kt`、`ui/Adaptive.kt`、`settings/SettingsPreferences.kt`、`service/XimeInputMethodService.kt`。
 > 用途：`xime-keyboard-core` 布局计算的唯一依据；与 `docs/scene-ir.md` 配合。
 

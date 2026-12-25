@@ -1,8 +1,8 @@
-//! 15 模板全遍历往返测试（阶段 3 验收）：
+//! 模板库全遍历往返测试（阶段 3 验收）：
 //! 每个模板 use → export yaml（规范化）→ import 再导入 → resolve 语义等价；
 //! 含资源模板另走 `.xly` 往返核对资源清单。
 //!
-//! 单进程串行遍历（15 模板 × 子进程调用），断言逐模板报告。
+//! 单进程串行遍历（模板库 × 子进程调用），断言逐模板报告。
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -64,12 +64,12 @@ fn resolve_value(dir: &Path) -> Value {
     json_of(&out)
 }
 
-/// 全遍历：15 模板 use → yaml export → import → resolve 等价。
+/// 全遍历：模板库 use → yaml export → import → resolve 等价。
 #[test]
 fn all_templates_yaml_roundtrip() {
     let root = tmp_root("yaml");
     let templates = template_ids();
-    assert!(templates.len() >= 15, "{} 模板", templates.len());
+    assert!(templates.len() >= 18, "{} 模板", templates.len());
 
     let mut failures = Vec::new();
     for (id, _assets) in &templates {

@@ -1,6 +1,6 @@
 //! 内置模板库（TODO 3.1；计划 §3.3.1）。
 //!
-//! `fixtures/xime-layouts/` 快照（上游 Xime-layouts commit 2e7b31c，GPL-3.0）随
+//! `fixtures/xime-layouts/` 快照（上游 Xime-layouts commit fde26dc，GPL-3.0）随
 //! crate 编译内嵌（`include_dir!`，桌面/Web 离线可用）；索引元数据（标题/风格标签/
 //! 主色）为静态表，键盘覆盖范围/最低版本从各模板 yaml 推导。
 
@@ -54,6 +54,13 @@ const META: &[Meta] = &[
         primary_color: Some(0x4285F4),
     },
     Meta {
+        id: "christmas",
+        title: "圣诞颂",
+        description: "奶油白键帽 + 圣诞红强调，亮暗双套渐变底板；逗号与句号分离、回车键显示圣诞树",
+        tags: &["配色", "26 键", "九键", "笔画", "手写"],
+        primary_color: Some(0xC40123),
+    },
+    Meta {
         id: "flypy",
         title: "小鹤双拼助记",
         description: "26 键 compact；下滑直接显示小鹤韵母（iu / ei / …）",
@@ -89,6 +96,13 @@ const META: &[Meta] = &[
         primary_color: Some(0x8F73E2),
     },
     Meta {
+        id: "newyear",
+        title: "元旦 2027",
+        description: "红金新年主题：底板背景图 + 键帽九宫格背景图（四角梅花）+「2027」像素灯笼 logo + 18 个新年工具栏图标；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写"],
+        primary_color: Some(0xC62828),
+    },
+    Meta {
         id: "no_bubble",
         title: "无气泡",
         description: "关掉按压缩放气泡与上/下滑内容气泡；长按气泡保留",
@@ -101,6 +115,13 @@ const META: &[Meta] = &[
         description: "5 行布局；最上面一行 1-0 点按上屏、长按出符号",
         tags: &["布局", "26 键"],
         primary_color: None,
+    },
+    Meta {
+        id: "pixel",
+        title: "像素街机",
+        description: "8-bit 复古：单色像素 SVG 候选栏 logo/工具栏图标与功能键图标（随主题色着色），随包附 Fusion Pixel 字体子集（OFL-1.1）；亮暖纸/暗深蓝双套",
+        tags: &["主题", "26 键", "字体", "九键", "笔画", "手写"],
+        primary_color: Some(0xD9480F),
     },
     Meta {
         id: "piano",
@@ -244,7 +265,7 @@ fn build_library() -> BuiltinLibrary {
         }
         assets.sort();
 
-        // 预览图：根级与 images/ 下 jpg/png（只进索引不进布局包）
+        // 预览图：根级与 images/、screenshots/ 下 jpg/png（只进索引不进布局包）
         let is_preview = |name: &str| {
             let ext = name.rsplit('.').next().unwrap_or("").to_ascii_lowercase();
             matches!(ext.as_str(), "jpg" | "jpeg" | "png")
@@ -254,8 +275,10 @@ fn build_library() -> BuiltinLibrary {
             .map(|f| f.path().to_string_lossy().to_string())
             .filter(|name| is_preview(name) && !assets.contains(name))
             .collect();
-        if let Some(images) = sub_dir("images") {
-            collect_files(images, &mut previews);
+        for sub in ["images", "screenshots"] {
+            if let Some(d) = sub_dir(sub) {
+                collect_files(d, &mut previews);
+            }
         }
         previews.sort();
 

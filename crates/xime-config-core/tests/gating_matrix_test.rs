@@ -28,7 +28,7 @@ fn capability_gating_by_version() {
         .contains(&"key.appearance-override".to_string()));
     assert!(!v372.supported_features.contains(&"key.sound".to_string()));
 
-    let snap = catalog.capabilities("3.7.3-dev.b9e7b678");
+    let snap = catalog.capabilities("3.7.3-dev.eca73d57");
     assert!(snap.supported_features.contains(&"key.sound".to_string()));
 }
 
@@ -69,7 +69,7 @@ fn unknown_future_version() {
     // 无精确条目 → 近似（最高不高于 9.9.9 的条目 = latest 快照）
     assert_eq!(
         resolve.entry.map(|e| e.version).unwrap_or_default(),
-        "3.7.3-dev.b9e7b678"
+        "3.7.3-dev.eca73d57"
     );
     let caps = catalog.capabilities("9.9.9");
     assert!(caps.beyond_catalog);
@@ -94,7 +94,7 @@ fn schema_generation_boundary() {
         let entry = resolve.entry.unwrap();
         assert_eq!(entry.schema_generation, SchemaGeneration::V2, "{version}");
     }
-    for version in ["3.0.0", "3.7.2", "3.7.3-dev.b9e7b678"] {
+    for version in ["3.0.0", "3.7.2", "3.7.3-dev.eca73d57"] {
         let resolve = catalog.resolve(version);
         let entry = resolve.entry.unwrap();
         assert_eq!(entry.schema_generation, SchemaGeneration::V3, "{version}");

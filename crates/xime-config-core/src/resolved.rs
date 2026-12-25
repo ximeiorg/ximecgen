@@ -1350,7 +1350,7 @@ keyboard:
         let removed = vec![UnsupportedField {
             path: "/keyboard/qwerty/keys/q/sound".into(),
             feature_id: "key.sound".into(),
-            introduced_in: "3.7.3-dev.b9e7b678".into(),
+            introduced_in: "3.7.3-dev.eca73d57".into(),
         }];
         let out = prune_unsupported(&custom, &removed);
         let q = &out["keyboard"]["qwerty"]["keys"]["q"];

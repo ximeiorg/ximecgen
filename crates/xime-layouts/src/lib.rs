@@ -1,6 +1,6 @@
 //! 模板库与布局包（计划 §3.3，TODO 阶段 3 实现）。
 //!
-//! - 内置 `Xime-layouts` 快照（15 模板，GPL-3.0，来源记录见
+//! - 内置 `Xime-layouts` 快照（GPL-3.0，来源记录见
 //!   `fixtures/xime-layouts/SOURCE.json`）—— [`builtin`] 内嵌索引；
 //! - 模板模型与索引、远端 `index.ximei.me` 兼容、GitHub Release 附件；
 //! - 直接导入 `.yaml` / `.xly`（安全解包）→ 工作副本 → 导出。
@@ -30,7 +30,7 @@ pub use xly::{
 /// 内置快照许可（GPL-3.0，上游 ximeiorg/xime-layouts）。
 pub const BUILTIN_LICENSE: &str = "GPL-3.0";
 /// 内置快照默认来源 commit（SOURCE.json 缺失时兜底）。
-pub const DEFAULT_SOURCE_COMMIT: &str = "2e7b31cb4297c9acf1fd43ceba28af4d795341c6";
+pub const DEFAULT_SOURCE_COMMIT: &str = "fde26dc44f6a3cc52d2c7a9aebaf2cffa808dae5";
 
 /// 模板来源。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

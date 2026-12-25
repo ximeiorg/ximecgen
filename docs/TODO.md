@@ -334,7 +334,7 @@
 > 于 `apps/cli/src/template_cmds.rs`；测试 `tests/builtin_test.rs`（6 项）
 > + `apps/cli/tests/template_cli_test.rs`（6 项）。
 
-- [x] 内置 `Xime-layouts` 快照（15 个模板，记录来源 commit 与 GPL-3.0 归属）—— commit 2e7b31c；MANIFEST 全量 sha256 校验测试
+- [x] 内置 `Xime-layouts` 快照（15 个模板，记录来源 commit 与 GPL-3.0 归属）—— commit 2e7b31c；MANIFEST 全量 sha256 校验测试（2026-12-25 同步至 `fde26dc` 工作区：18 模板，新增 christmas/newyear/pixel）
 - [x] 模板模型（id / 标题描述 / 风格标签 / 主色 / 覆盖范围 / 来源 / 预览图 / 配置 / 资源目录 / 兼容版本 / 所需特性）—— `Template`（覆盖范围从 `keyboard.*` 段推导、纯样式模板 `*`；所需特性经 `doc compat` 能力判定，如 piano sound 键 × 3.7.2 → unsupported 168）
 - [x] 内置模板索引与离线加载—— `include_dir!` 内嵌（桌面/Web 离线可用）+ 静态元数据表（上游 README 表）+ `builtin_library()` 单例
 - [x] 兼容现有 `index.ximei.me/layouts/index.yaml` 远端索引 —— `xime-layouts::remote`（RemoteIndex/RemoteLayout/RemoteVersion/RemoteDownload 模型 + parse；真实索引样本 fixture 21 条，`remote_test.rs` 4 项）+ CLI `template sync --index <url|path>`（报告 + builtin/remoteOnly 标记 + 兼容判定）
@@ -614,6 +614,18 @@
 - [ ] 更新参考截图并跑全量配置 / 场景 / 视觉回归
 - [ ] 补齐引擎支持；未支持字段在 UI/校验/导出中显式标记
 - [ ] 更新特性矩阵与发布说明，发布应用或版本数据包
+
+### 跟进记录
+
+- [x] **2026-12-25 跟进 Xime `eca73d57`（v3.7.2 之后 + 工作区未提交）**：
+  - 差异报告：上游 3 个新提交（b9e7b678 sound / afb2dd43 候选栏底色 / eca73d57 候选栏图标 + keys icon）+ 工作区未提交（`style.inherit_default_color_schemes`、`keyboard.key.background_image(_dark)`、布局市场资源回收）；无新 stable tag
+  - 基座快照：`fixtures/xime/base/xime.yaml` → `eca73d57` 工作区（sha256 `c7ffe053...`，1282 行）；`SOURCE.json`/`base/MANIFEST.json`/`versions.toml` 快照条目 `3.7.3-dev.b9e7b678` → `3.7.3-dev.eca73d57`（latest 迁移）；`bases.rs` 内嵌 sha/commit/版本同步
+  - Feature 条目新增：`key.icon-override`、`candidate-bar.background-color`（replicated，补5 已接渲染）、`candidate-bar.icons`、`glass.key-background-image`、`style.inherit-default-color-schemes`（android-only）；`keyboard.colors` 补 `candidate_bar_bg_color(_dark)` changed_in
+  - 解析/校验：`STYLE_FIELDS` + `icon`；validator `keys.<id>.icon` 类型检查、`keyboard.key.background_image(_dark)`、`style.inherit_default_color_schemes`；parser 字段描述符补 `/style/inherit_default_color_schemes`、`/keyboard/key/background_image(_dark)`
+  - 文档：config-spec §1.2/§1.4/§2.4/§3.1、config-quirks Q-27/Q-33 跟进 + Q-34–Q-37、version-model 基线/快照条目/特性表/验收、config-coverage/theme-color-rules 等基线注记
+  - 模板库同步：`fixtures/xime-layouts` → 上游工作区（快照 commit 记 `fde26dc`，18 模板：新增 christmas/newyear/pixel；预览图迁 `screenshots/`；adcd 手势更新 ecb1709）；`builtin.rs` META +3、预览图扫描补 `screenshots/`；`.xly` 扩展名白名单 + `themes/*.svg`（图标）、`fonts/*.txt`（随包许可）
+  - 验证：workspace 315 passed / fmt / clippy 0 告警 / wasm OK
+  - 遗留：参考截图未重采；引擎未补 `keys.<id>.icon` 渲染、`candidate_bar_icons` 空闲态占位、键帽九宫格背景（均标 unsupported/后续）
 
 ---
 

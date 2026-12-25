@@ -291,7 +291,7 @@ fn run_layouts(
             .map(|(rel, (sha, bytes))| (rel, json!({ "bytes": bytes, "sha256": sha })))
             .collect();
         let manifest = json!({
-            "description": "Xime-layouts 模板快照（15 模板）；上游 README/LICENSE 与 previews/scripts 开发工具不随快照",
+            "description": "Xime-layouts 模板快照；上游 README/LICENSE 与 previews/scripts 开发工具不随快照",
             "generated_at": today(),
             "upstream": "https://github.com/ximeiorg/xime-layouts",
             "templates": src_templates,

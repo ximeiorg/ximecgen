@@ -14,7 +14,7 @@ use std::path::Path;
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct XimeVersion {
     /// 形如 `3.7.0`（不带 `v` 前缀亦可，加载时规范化）；支持预发布后缀与快照伪版本
-    /// （如 `3.7.3-dev.b9e7b678`）。
+    /// （如 `3.7.3-dev.eca73d57`）。
     pub version: String,
     /// 上游 git tag（非 tag 发布为空，如 `3.6.1`）。
     #[serde(default)]
@@ -688,10 +688,10 @@ fn segment_match(pattern: &str, seg: &str) -> bool {
     true
 }
 
-/// 规范化版本号：去 `v` 前缀与预发布/快照后缀（`3.7.3-dev.b9e7b678` → `3.7.3`）。
+/// 规范化版本号：去 `v` 前缀与预发布/快照后缀（`3.7.3-dev.eca73d57` → `3.7.3`）。
 pub fn normalize_version(v: &str) -> String {
     let v = v.trim().trim_start_matches(['v', 'V']);
-    // 去掉预发布后缀（3.5.0-alpha.1 → 3.5.0；3.7.3-dev.b9e7b678 → 3.7.3）
+    // 去掉预发布后缀（3.5.0-alpha.1 → 3.5.0；3.7.3-dev.eca73d57 → 3.7.3）
     v.split(['-', '+']).next().unwrap_or(v).to_string()
 }
 

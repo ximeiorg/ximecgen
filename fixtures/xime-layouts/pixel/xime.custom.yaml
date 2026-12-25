@@ -1,0 +1,187 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 像素街机（8-bit 复古）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/、fonts/
+#       （本目录下的主题资源与像素字体）一并放入 rime/，然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 像素化候选栏：原始 Xime logo 像素化（右侧三角跟随主题色） + 单色像素工具栏图标（SVG，随主题文字色着色），
+#     通过 candidate_bar_icons 配置；旧版本会忽略本段，不影响其他配置。
+#   · 随布局附带像素字体 fonts/pixel.ttf：Fusion Pixel Font 12px 比例简体中文（方点）子集，
+#     作者 TakWolf，SIL OFL 1.1（许可证见 fonts/OFL.txt）；按键字母/数字/符号/键面中文统一像素字形。
+#   · 亮色：暖纸色底板 + 奶油白键帽 + 石墨文字 + 橙红强调键；
+#     暗色：深蓝黑底板 + 深色键帽 + 亮橙强调键。
+#   · 26 键底行为 [?123, 逗号, 空格, 句号, 中/英, 回车]（逗号与句号分离），
+#     其余上滑数字、下滑字根、长按大写/变音等手势全部保留。
+#   · 功能键（shift / 删除 / 地球 / 数字面板返回与表情 / 九键重输）使用 key_icons/ 下的单色像素 SVG。
+#   · ?123 与回车用橙红强调，空格保持中性键帽；同一套配色覆盖数字、常用符号、九键、笔画与手写面板。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.5.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator" # 暂时无用
+  modified_time: "2026-12-25"
+
+style:
+  color_scheme:
+    light: pixel
+    dark: pixel
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+# ── 候选栏单色像素图标（SVG，随布局 themes/ 目录分发；图标色由主题提供）──
+candidate_bar_icons:
+  logo: "themes/pixel/logo.svg"
+  logo_dark: "themes/pixel/logo_dark.svg"
+  logo_background: false
+  toolbar_icon_tint: true
+  toolbar_icons:
+    emoji: "themes/pixel/icons/emoji.svg"
+    clipboard: "themes/pixel/icons/clipboard.svg"
+    schema: "themes/pixel/icons/schema.svg"
+    switches: "themes/pixel/icons/switches.svg"
+    quick_phrase: "themes/pixel/icons/quick_phrase.svg"
+    symbol: "themes/pixel/icons/symbol.svg"
+    float: "themes/pixel/icons/float.svg"
+    select_all: "themes/pixel/icons/select_all.svg"
+    undo: "themes/pixel/icons/undo.svg"
+    redo: "themes/pixel/icons/redo.svg"
+    copy: "themes/pixel/icons/copy.svg"
+    paste: "themes/pixel/icons/paste.svg"
+    home: "themes/pixel/icons/home.svg"
+    end: "themes/pixel/icons/end.svg"
+    handwriting_lookup: "themes/pixel/icons/handwriting_lookup.svg"
+    edit: "themes/pixel/icons/edit.svg"
+    voice: "themes/pixel/icons/voice.svg"
+    hide_keyboard: "themes/pixel/icons/hide_keyboard.svg"
+
+color_schemes:
+  pixel:
+    name: "像素街机"
+    # 街机橙：选中候选文字、?123 与回车键
+    primary_color: 0xD9480F
+
+    keyboard_background:
+      type: solid
+      color: 0xEFE7D8
+      color_dark: 0x0F1720
+    keyboard_bg_color: 0xEFE7D8
+
+    # 奶油白键帽 / 暖灰功能键；暗色为深蓝黑键帽
+    key_bg_color: 0xFFFCF5
+    key_bg_color_dark: 0x1B2634
+    special_key_bg_color: 0xD8D0C0
+    special_key_bg_color_dark: 0x2A3A4A
+
+    # 石墨色文字（与原始 logo 深灰一致）；暗色为暖白
+    key_text_color: 0x2C2F35
+    key_text_color_dark: 0xE6F4EA
+    candidate_text_color: 0x2C2F35
+    candidate_text_color_dark: 0xD8E8DC
+
+    # 候选选中：街机橙，暗色提亮
+    candidate_selected_text_color: 0xD9480F
+    candidate_selected_text_color_dark: 0xFFB86B
+    candidate_selected_bg_color: 0x26D9480F
+    candidate_selected_bg_color_dark: 0x33FFB86B
+
+keyboard:
+  # ── 键盘底板：直角像素屏、不透明 ──
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 0
+
+  # ── 键面：小圆角方块键帽；全键盘/九键/笔画/数字/符号统一使用同一间距；2dp 硬阴影形成键帽下沿 ──
+  key:
+    corner_radius: 2
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 5
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 2
+
+  # ── 像素字体：ASCII 字母/数字/常用标点（随布局 fonts/ 目录分发）──
+  fonts:
+    key_font: "fonts/pixel.ttf"
+    key_label_font: "fonts/pixel.ttf"
+    candidate_font: ""
+    comment_font: ""
+
+  # ── 26 键（中文 / 英文 / 平板）：橙红 ?123 与回车；空格中性；逗号与句号分离 ──
+  qwerty:
+    layout:
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      shift: { icon: "themes/pixel/key_icons/shift.svg" }
+      delete: { icon: "themes/pixel/key_icons/delete.svg" }
+      earth: { icon: "themes/pixel/key_icons/globe.svg" }
+      comma: { width: 0.8, tap: { label: "，", value: "," } }
+      period: { width: 0.8, tap: { label: "。", value: "." } }
+      mode_change: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+      enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+  qwerty_en:
+    layout:
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      shift: { icon: "themes/pixel/key_icons/shift.svg" }
+      delete: { icon: "themes/pixel/key_icons/delete.svg" }
+      earth: { icon: "themes/pixel/key_icons/globe.svg" }
+      comma: { width: 0.8, tap: { label: ",", value: "," } }
+      period: { width: 0.8, tap: { label: ".", value: "." } }
+      mode_change: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+      enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+  qwerty_tablet:
+    keys:
+      shift: { icon: "themes/pixel/key_icons/shift.svg" }
+      delete: { icon: "themes/pixel/key_icons/delete.svg" }
+      earth: { icon: "themes/pixel/key_icons/globe.svg" }
+      mode_change: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+      enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+  qwerty_en_tablet:
+    keys:
+      shift: { icon: "themes/pixel/key_icons/shift.svg" }
+      delete: { icon: "themes/pixel/key_icons/delete.svg" }
+      earth: { icon: "themes/pixel/key_icons/globe.svg" }
+      mode_change: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+      enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+
+  # ── 数字 / 常用符号面板 ──
+  number:
+    keys:
+      back: { icon: "themes/pixel/key_icons/back.svg" }
+      delete: { icon: "themes/pixel/key_icons/delete.svg" }
+      emoji: { icon: "themes/pixel/key_icons/emoji.svg" }
+      enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+  common_symbols:
+    keys:
+      delete: { icon: "themes/pixel/key_icons/delete.svg" }
+      enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+
+  # ── 九键 / 笔画 / 手写 ──
+  t9:
+    keys:
+      earth: { icon: "themes/pixel/key_icons/globe.svg" }
+      delete: { icon: "themes/pixel/key_icons/delete.svg" }
+      clear: { icon: "themes/pixel/key_icons/retype.svg" }
+      enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+  stroke:
+    keys:
+      "enter": { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+  handwriting:
+    keys:
+      "enter": { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }

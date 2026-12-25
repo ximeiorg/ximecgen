@@ -343,6 +343,14 @@ fn validate_style(config: &Value, errors: &mut Vec<ValidationError>, warnings: &
         )),
         None => {}
     }
+
+    match style.get("inherit_default_color_schemes") {
+        Some(Value::Bool(_)) | Some(Value::Null) | None => {}
+        Some(_) => errors.push(err(
+            "style/inherit_default_color_schemes",
+            "inherit_default_color_schemes 必须是布尔值",
+        )),
+    }
 }
 
 fn validate_color_schemes(
@@ -680,6 +688,14 @@ fn validate_keyboard(
                     "spacing_x" | "spacing_y" => check_number_in(&path, v, 0.0, 24.0, errors),
                     "alpha" | "alpha_dark" => check_number_in(&path, v, 10.0, 100.0, errors),
                     "rim" => check_number_in(&path, v, 0.0, 1.0, errors),
+                    "background_image" | "background_image_dark" => {
+                        if !v.is_string() && !v.is_null() {
+                            errors.push(err(
+                                &path,
+                                "键帽背景图必须是字符串（.9.png 相对 rime/ 路径）",
+                            ));
+                        }
+                    }
                     name if is_keyboard_override(name) => {
                         if let Some(over) = v.as_object() {
                             for (k, sv) in over {
@@ -1143,6 +1159,14 @@ fn validate_key_binding(
             errors.push(err(
                 &format!("{}/sound", prefix),
                 "sound 必须是字符串（内置名 / none / 相对路径）",
+            ));
+        }
+    }
+    if let Some(icon) = obj.get("icon") {
+        if icon.as_str().is_none() && !icon.is_null() {
+            errors.push(err(
+                &format!("{}/icon", prefix),
+                "icon 必须是字符串（相对 rime/ 的单色 SVG/PNG/WebP 路径）",
             ));
         }
     }

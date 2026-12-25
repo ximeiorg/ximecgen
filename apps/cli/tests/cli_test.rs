@@ -248,7 +248,7 @@ fn version_subcommands() {
     assert!(v372["features"].as_array().unwrap().is_empty());
     let snap = matrix
         .iter()
-        .find(|r| r["version"] == "3.7.3-dev.b9e7b678")
+        .find(|r| r["version"] == "3.7.3-dev.eca73d57")
         .unwrap();
     assert!(snap["features"]
         .as_array()

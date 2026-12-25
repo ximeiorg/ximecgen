@@ -14,7 +14,10 @@ use zip::{write::FileOptions, CompressionMethod, ZipArchive, ZipWriter};
 pub mod ext {
     pub const SOUNDS: &[&str] = &["ogg", "mp3", "wav", "m4a", "aac", "flac", "opus"];
     pub const FONTS: &[&str] = &["ttf", "otf", "ttc", "woff", "woff2"];
-    pub const THEMES: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "avif"];
+    /// fonts/ 随包许可文本（如 OFL.txt）。
+    pub const FONTS_LICENSE: &[&str] = &["txt", "md"];
+    /// svg = 单色图标（Xime 候选栏 logo/工具栏/键面图标）。
+    pub const THEMES: &[&str] = &["jpg", "jpeg", "png", "webp", "gif", "avif", "svg"];
 }
 
 /// 解包限制（zip 炸弹防护）。
@@ -60,7 +63,21 @@ pub fn asset_ext_allowed(path: &str) -> Result<(), String> {
     let top = parts.next().unwrap_or("");
     let allowed: &[&str] = match top {
         "sounds" => ext::SOUNDS,
-        "fonts" => ext::FONTS,
+        "fonts" => {
+            if ext::FONTS.contains(
+                &path
+                    .rsplit('.')
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase()
+                    .as_str(),
+            ) {
+                ext::FONTS
+            } else {
+                // fonts/ 随包许可文本（如 OFL.txt）
+                ext::FONTS_LICENSE
+            }
+        }
         "themes" => ext::THEMES,
         _ => return Ok(()), // 非资源目录（校验器已挡）
     };

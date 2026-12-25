@@ -30,7 +30,7 @@
 - GPUI Kit 的 **WebAssembly 官方定位为「仅用于演示」**：单 canvas、单顶层窗口、字体库为空、CJK 需自带字体/回退，不作为成熟应用分发路径。
 - GPUI Kit 的 **移动端为实验性、依赖平台**：基于 `gpui-mobile` fork，官方仅验证过 iOS 模拟器示例与有限范围的聊天区域（含 Android 有限验证），明确说明「其他组件与完整应用布局尚未在移动端验证」，Android 宿主路径需单独评估，且示例依赖的 `gpui-pre` 版本与 Kit 当前版本需要对齐。**不能视为可直接用于 Android 的成熟方案**，只能做限时 spike 验证（见 §3.5）。
 - Xime 配置来源（目标基线）：
-  - 基座：`Xime/app/src/main/assets/xime.yaml`（当前 1254 行，含 `keyboard` 各键盘段）。
+  - 基座：`Xime/app/src/main/assets/xime.yaml`（当前 1282 行，含 `keyboard` 各键盘段）。
   - 合并规则：`xime.custom.yaml` 只写差异，未写字段回退基座；**列表整段替换**（`layout.rows` / `schemas` / `base_urls`）；不是 Rime patch 层；按键级「仅外观覆盖」保留原点按/滑动配置。
   - 解析器行为：Kaml / YAML 1.2 core schema（`y`/`n` 保持字符串）、字段顺序与未知字段保留。
   - 模板：`Xime-layouts` 共 15 个目录（adcd、colorful、comma_period、fcitx5、flypy、gboard、liquidglass、liquidglass-round、msdouble、no_bubble、number_rows、piano、sougou、wetype、wubi_compact），GPL-3.0。
@@ -773,7 +773,7 @@ xcg
 - 实现 `xime-layouts`：内置快照（含许可证/来源清单）、模板索引、远端索引兼容、本地导入（含直接导入 `.yaml`/`.xly` 进入编辑）。
 - 实现 `.yaml` / `.xly` 导入导出与安全检查、资源引用校验、版本兼容提示；实现工程资源管理与资源包导入。
 - 实现 CLI：`validate`、`export`、`snapshot`、基座同步差异检查、批量准备 fixtures；并按 §3.11 扩展 `template`/`resource`/`export`/`import`/`bundle` 命令与 `--json` 输出契约。
-- **验收**：15 个模板逐个导入→解析→导出→再导入语义等价；piano 的 `sounds/piano/*.ogg` 在 `.xly` 往返中完整保留且不进 `.yaml`；恶意 zip 用例全部拒绝；CLI 模板/资源/导入导出命令可通过 `--json` 闭环操作。
+- **验收**：模板库全部模板逐个导入→解析→导出→再导入语义等价；piano 的 `sounds/piano/*.ogg` 在 `.xly` 往返中完整保留且不进 `.yaml`；恶意 zip 用例全部拒绝；CLI 模板/资源/导入导出命令可通过 `--json` 闭环操作。
 
 ### 阶段 4：桌面应用 MVP（GPUI Kit）
 
@@ -880,7 +880,7 @@ xcg
 1. 建立 `docs/` 下的 6 份规格文档骨架：`config-spec.md`、`config-quirks.md`、`parity-matrix.md`、`scene-ir.md`、`version-model.md`、`device-push.md`。
 2. 从 Xime 源码（`KeysConfigHelper.kt`、`KeyBinding.kt`、`ui/keyboard/*`、`ui/theme/*`、`settings/LayoutPresets.kt`、`settings/WirelessImportHelper.kt`、`third_party/libximep2p`）整理字段与渲染/交互映射，填首批 P0 条目。
 3. 版本调研：整理 Xime 发布标签与配置字段演进，形成版本/特性矩阵初稿与首批基座快照清单（最新 + 常用历史版本）。
-4. 收集 fixtures：冻结 `xime.yaml` 基座快照；复制/链接 `Xime-layouts` 15 个模板与 `docs/config_examples`；登记来源与许可。
+4. 收集 fixtures：冻结 `xime.yaml` 基座快照；复制/链接 `Xime-layouts` 全部模板与 `docs/config_examples`；登记来源与许可。
 5. 建立参考截图流程：固定 AVD 配置（分辨率 1080×2412 / density、平板、横屏），按模板与页面批量截图。
 6. 按 §6 已确认决策补充文档（版本管理与同步机制、用户资源/文件导入流程、Web WASM 场景协议），随后进入阶段 1。
 
@@ -917,7 +917,7 @@ xcg
 | W0-3 | 版本目录模型与初始矩阵 | `version-model.md`、`catalog` 草案、首批基座快照 | W0-1 |
 | W0-4 | Scene IR 与文本/字体规则 | `scene-ir.md`、`KeyboardScene` schema 草案 | W0-1 |
 | W0-5 | 设备推送调研 | `device-push.md`（HTTP 端点、P2P 现状与扩展点） | — |
-| W0-6 | Fixtures 与参考截图 | 15 模板 + config_examples + 固定 AVD 截图集 | W0-1 |
+| W0-6 | Fixtures 与参考截图 | 模板库全量模板 + config_examples + 固定 AVD 截图集 | W0-1 |
 | W0-7 | Web / Android 统一 GPUI Spike | WASM 原型 + Android 嵌入宿主原型、浏览器/设备验证报告、Web/Android 路线决策 | W0-1 |
 | W1-1 | 文档层兼容性保持 | 现有 config-core API 回归通过 | W0-1 |
 | W1-2 | 版本目录与能力集 | `xime-versions` 数据格式、解析、校验、字段全覆盖 CI | W0-3 |

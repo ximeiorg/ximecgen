@@ -1,6 +1,6 @@
 # 动作 / 命令权威表（action-registry）
 
-> 状态：阶段 0.2 产出，源码逐行核对（Xime `~/StudioProjects/Xime`，commit `b9e7b678`，≈v3.7.2）。
+> 状态：阶段 0.2 产出，源码逐行核对（Xime `~/StudioProjects/Xime`，commit `b9e7b678`，≈v3.7.2；2026-12-25 跟进 `eca73d57` 工作区）。
 > 源码定位：`keyboard/GestureAction.kt`（动作枚举）、`keyboard/KeyActionRegistry.kt`（注册表/域）、`ui/keyboard/KeyboardGestureRouting.kt`（命令闭集）、`service/ImeKeyRouter.kt` + `service/XimeInputMethodService.kt`（命令实现）。
 > 用途：配置核心/编辑器/预览的动作解析与校验权威表；未知动作/命令降级告警依据。
 
