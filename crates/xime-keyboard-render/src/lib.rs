@@ -535,24 +535,21 @@ impl<'e> R<'e> {
         let Some(path) = icons::icon_path(icon) else {
             return;
         };
-        let bounds = path.bounds();
-        let span = bounds.width().max(bounds.height()).max(1.0);
-        let k = rect.w.min(rect.h) / span * self.s * self.scale;
+        // 24×24 设计视口整格缩放（Xime iconSize 同规则：24dp 视口缩到 rect，
+        // 字形内边距保留——按 bounds 撑满会把 ⌃/小箭头拉伸放大）
+        let k = rect.w.min(rect.h) / 24.0 * self.s * self.scale;
         let cx = self.px_x(rect.x + rect.w / 2.0);
         let cy = self.px_y(rect.y + rect.h / 2.0);
-        let tx = cx - (bounds.left() + bounds.width() / 2.0) * k;
-        let ty = cy - (bounds.top() + bounds.height() / 2.0) * k;
+        let tx = cx - 12.0 * k;
+        let ty = cy - 12.0 * k;
         // p' = k·p + t
         let m = SkTransform::from_row(k, 0.0, 0.0, k, tx, ty);
         let (cr, cg, cb, ca) = color_bytes(color);
         let mut paint = Paint::default();
         paint.set_color_rgba8(cr, cg, cb, ca);
-        let rule = if icons::uses_even_odd(icon) {
-            FillRule::EvenOdd
-        } else {
-            FillRule::Winding
-        };
-        self.pixmap.fill_path(&path, &paint, rule, m, None);
+        // nonzero 绕向挖空（Material 数据与浏览器 SVG 同规则）
+        self.pixmap
+            .fill_path(&path, &paint, FillRule::Winding, m, None);
     }
 
     /// 独立图片节点。

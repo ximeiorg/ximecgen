@@ -115,7 +115,9 @@ impl Default for PreviewContext {
     fn default() -> Self {
         Self {
             device: DeviceProfile::default(),
-            // Xime 典型手机竖屏预览档
+            // Xime 典型手机竖屏预览档（真机截图实测反推：360dp 宽机键宽
+            // 31.3dp / 行距 53dp，本档 31.2 / 54 吻合；勿单提屏高——键宽被
+            // 360 定死，行高会随 35% 比例拉长键形）
             width_dp: 360.0,
             height_dp: 640.0,
             scale: 3.0,

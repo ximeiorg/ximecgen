@@ -286,6 +286,7 @@ impl Workspace {
                     .flex_row()
                     .items_center()
                     .gap(rems(0.5))
+                    .child(self.stage_dark_seg(colors, &weak))
                     .child(
                         div()
                             .flex()
@@ -697,6 +698,72 @@ impl Workspace {
     }
 
     /// 舞台工具条选择落点。
+    /// 舞台头明暗快速切换：浅色/深色两态分段（「跟随系统」留在预览工具的明暗段）。
+    fn stage_dark_seg(&self, colors: &ThemeColor, weak: &gpui_kit::WeakEntity<Workspace>) -> Div {
+        let seg = |label: &'static str, icon: Lucide, on: bool, pick: DarkMode| {
+            let w = weak.clone();
+            div()
+                .id(gpui_kit::ElementId::from(format!("stage-dark-{pick:?}")))
+                .cursor_pointer()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(px(4.))
+                .px(rems(0.375))
+                .py(px(2.))
+                .rounded_sm()
+                .bg(if on {
+                    colors.background
+                } else {
+                    colors.background.opacity(0.)
+                })
+                .text_xs()
+                .text_color(if on {
+                    colors.foreground
+                } else {
+                    colors.muted_foreground
+                })
+                .child(lucide(
+                    icon,
+                    12.,
+                    if on {
+                        colors.foreground
+                    } else {
+                        colors.muted_foreground
+                    },
+                ))
+                .child(label)
+                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                    if let Some(t) = w.upgrade() {
+                        t.update(cx, |t, cx| {
+                            t.stage_dark = pick;
+                            t.sync_preview(cx);
+                        });
+                    }
+                })
+        };
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .gap(px(2.))
+            .rounded_md()
+            .bg(colors.muted)
+            .p(px(2.))
+            .child(seg(
+                "浅色",
+                Lucide::Sun,
+                self.stage_dark == DarkMode::Light,
+                DarkMode::Light,
+            ))
+            .child(seg(
+                "深色",
+                Lucide::Moon,
+                self.stage_dark == DarkMode::Dark,
+                DarkMode::Dark,
+            ))
+    }
+
     pub(super) fn apply_tool_pick(&mut self, pick: ToolPick, cx: &mut Context<Self>) {
         match pick {
             ToolPick::Device(i) => {

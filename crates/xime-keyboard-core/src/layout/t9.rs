@@ -8,11 +8,12 @@
 use crate::ir::{IconId, IconNode, KeyboardScene, Node, Rect, TextAlign};
 use xime_config_core::resolved::{ResolvedSection, SectionLayout};
 
+use super::apply_alpha;
 use super::geometry;
 use super::rows::fn_text_default;
 use super::{
-    attach_gestures, distribute, emit_key, estimate_text_width, main_label, text_node,
-    text_node_alpha, truncate, FontRoles, KeyCell, LayoutCtx, T9_FUNCTION_KEY_IDS,
+    attach_gestures, distribute, emit_key, estimate_text_width, main_label, text_node, truncate,
+    FontRoles, KeyCell, LayoutCtx, T9_FUNCTION_KEY_IDS,
 };
 
 pub(crate) fn build(lctx: &LayoutCtx, section: &ResolvedSection, scene: &mut KeyboardScene) {
@@ -289,7 +290,7 @@ pub(super) fn emit_t9_key(
         ));
         let badge = truncate(id, 1);
         let bw = estimate_text_width(&badge, 9.0) + 2.0;
-        content.push(text_node_alpha(
+        content.push(text_node(
             &badge,
             Rect {
                 x: cap.x + cap.w - bw - 4.0,
@@ -298,9 +299,9 @@ pub(super) fn emit_t9_key(
                 h: 12.0,
             },
             9.0,
-            text_color,
-            0.5,
+            apply_alpha(text_color, 0.5),
             fonts.label,
+            false,
             TextAlign::Right,
         ));
         // 上滑数字角标（display: key、bubble: false 内置默认）
@@ -309,7 +310,7 @@ pub(super) fn emit_t9_key(
                 let label = truncate(a.display_text(), 1);
                 if !label.is_empty() && label != badge {
                     let w = estimate_text_width(&label, 9.0) + 2.0;
-                    content.push(text_node_alpha(
+                    content.push(text_node(
                         &label,
                         Rect {
                             x: cap.x + cap.w - w - 4.0,
@@ -318,9 +319,9 @@ pub(super) fn emit_t9_key(
                             h: 12.0,
                         },
                         9.0,
-                        text_color,
-                        0.5,
+                        apply_alpha(text_color, 0.5),
                         fonts.label,
+                        false,
                         TextAlign::Right,
                     ));
                 }

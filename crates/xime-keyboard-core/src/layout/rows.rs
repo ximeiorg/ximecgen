@@ -8,10 +8,11 @@ use crate::ir::{KeyboardScene, Node, Rect, TextAlign};
 use xime_config_core::resolved::{ButtonLayout, ResolvedSection, SectionLayout};
 use xime_config_core::rows::{ResolvedRow, RowAlign, RowKey};
 
+use super::apply_alpha;
 use super::geometry::{self, text_len};
 use super::{
     attach_gestures, button_layout, default_qwerty_rows, distribute, emit_key, estimate_text_width,
-    main_icon, main_label, text_node, text_node_alpha, truncate, FontRoles, KeyCell, LayoutCtx,
+    main_icon, main_label, text_node, truncate, FontRoles, KeyCell, LayoutCtx,
 };
 
 /// 行面板模式（常用符号）判定：段名为 common_symbols（含平板变体）。
@@ -239,7 +240,7 @@ fn build_key(
             false,
             TextAlign::Center,
         ));
-        content.push(text_node_alpha(
+        content.push(text_node(
             "空格",
             Rect {
                 x: cap.x + 6.0,
@@ -248,14 +249,15 @@ fn build_key(
                 h: 12.0,
             },
             10.0,
-            text_color,
-            0.3,
+            apply_alpha(text_color, 0.3),
             fonts.label,
+            false,
             TextAlign::Left,
         ));
     } else if let Some(icon) = main_icon(tap).or_else(|| builtin_icon(lctx, &id)) {
         // 图标键
-        let size = (if compact { 16.0 } else { 20.0 }) * cs;
+        // Xime iconSize 固定 20dp（不随 contentScale 放大）
+        let size = if compact { 16.0 } else { 20.0 };
         content.push(Node::Icon(crate::ir::IconNode {
             icon,
             rect: Rect {
@@ -311,56 +313,86 @@ fn build_key(
         }
     }
 
-    // 滑动手势提示（面板值键无滑动）
+    // 滑动手势提示（面板值键无滑动；参数对齐 Xime KeyButton.kt 提示三件套）
     if !panel {
-        // 上滑：最多 2 字符，中心上方（提示只取显式 label；无 label 不上提示）
-        if let Some(a) = binding.and_then(|b| b.swipe_up.as_ref()) {
-            if a.display != xime_config_core::gesture::DisplayMode::Bubble {
-                let label = truncate(a.hint_text(), 2);
-                if !label.is_empty() {
-                    let w = (estimate_text_width(&label, hint_size) + 4.0).min(cap.w);
-                    content.push(text_node_alpha(
-                        &label,
-                        Rect {
-                            x: cap.x + (cap.w - w) / 2.0,
-                            y: cap.y + cap.h / 2.0 - hint_offset - hint_size,
-                            w,
-                            h: hint_size * 1.4,
-                        },
-                        hint_size,
-                        text_color,
-                        if lctx.is_tablet { 0.72 } else { 0.5 },
-                        fonts.label,
-                        TextAlign::Center,
-                    ));
+        let has_icon = main_icon(tap).or_else(|| builtin_icon(lctx, &id)).is_some();
+        if has_icon {
+            // 图标键（delete 等）：单提示槽 swipeText（Xime SwipeableIconKeyButton
+            // 只画这一个；上/下 label 只进气泡不上键帽）。默认文案「清空」（s_qingkong）。
+            let swipe_text = binding
+                .and_then(|b| b.swipe_right.as_ref())
+                .filter(|a| a.display != xime_config_core::gesture::DisplayMode::Bubble)
+                .and_then(|a| {
+                    let t = a.hint_text();
+                    (!t.is_empty()).then(|| t.to_string())
+                });
+            let label = truncate(swipe_text.as_deref().unwrap_or("清空"), 4);
+            if !label.is_empty() && (swipe_text.is_some() || id == "delete") {
+                let w = (estimate_text_width(&label, hint_size) + 4.0).min(cap.w);
+                content.push(text_node(
+                    &label,
+                    Rect {
+                        x: cap.x + (cap.w - w) / 2.0,
+                        y: cap.y + cap.h / 2.0 - hint_offset - hint_size,
+                        w,
+                        h: hint_size * 1.4,
+                    },
+                    hint_size,
+                    apply_alpha(text_color, if lctx.is_tablet { 0.72 } else { 0.5 }),
+                    fonts.label,
+                    false,
+                    TextAlign::Center,
+                ));
+            }
+        } else {
+            // 上滑：≤4 字符，中心上方，Medium（Xime swipeUpKeyLabel）
+            if let Some(a) = binding.and_then(|b| b.swipe_up.as_ref()) {
+                if a.display != xime_config_core::gesture::DisplayMode::Bubble {
+                    let label = truncate(a.hint_text(), 4);
+                    if !label.is_empty() {
+                        let w = (estimate_text_width(&label, hint_size) + 4.0).min(cap.w);
+                        content.push(text_node(
+                            &label,
+                            Rect {
+                                x: cap.x + (cap.w - w) / 2.0,
+                                y: cap.y + cap.h / 2.0 - hint_offset - hint_size,
+                                w,
+                                h: hint_size * 1.4,
+                            },
+                            hint_size,
+                            apply_alpha(text_color, if lctx.is_tablet { 0.72 } else { 0.6 }),
+                            fonts.label,
+                            true,
+                            TextAlign::Center,
+                        ));
+                    }
+                }
+            }
+            // 下滑：≤4 字符，中心下方，Normal（Xime swipeDownKeyLabel）
+            if let Some(a) = binding.and_then(|b| b.swipe_down.as_ref()) {
+                if a.display != xime_config_core::gesture::DisplayMode::Bubble {
+                    let label = truncate(a.hint_text(), 4);
+                    if !label.is_empty() {
+                        let w = estimate_text_width(&label, hint_size).min(cap.w - 4.0);
+                        content.push(text_node(
+                            &label,
+                            Rect {
+                                x: cap.x + (cap.w - w) / 2.0,
+                                y: cap.y + cap.h / 2.0 + hint_offset,
+                                w,
+                                h: hint_size * 1.4,
+                            },
+                            hint_size,
+                            apply_alpha(text_color, 0.5),
+                            fonts.label,
+                            false,
+                            TextAlign::Center,
+                        ));
+                    }
                 }
             }
         }
-        // 下滑：最多 12 字符，中心下方（中文提示 ×0.85；只取显式 label）
-        if let Some(a) = binding.and_then(|b| b.swipe_down.as_ref()) {
-            if a.display != xime_config_core::gesture::DisplayMode::Bubble {
-                let label = truncate(a.hint_text(), 12);
-                if !label.is_empty() {
-                    let size = hint_size * if has_cjk(&label) { 0.85 } else { 1.0 };
-                    let w = estimate_text_width(&label, size).min(cap.w - 4.0);
-                    content.push(text_node_alpha(
-                        &label,
-                        Rect {
-                            x: cap.x + (cap.w - w) / 2.0,
-                            y: cap.y + cap.h / 2.0 + hint_offset,
-                            w,
-                            h: size * 1.4,
-                        },
-                        size,
-                        text_color,
-                        0.6,
-                        fonts.label,
-                        TextAlign::Center,
-                    ));
-                }
-            }
-        }
-        // 左右滑：键边缘空档
+        // 左右滑：键边缘空档（Xime SwipeSideHint ≤3 字）
         for (action, align) in [
             (binding.and_then(|b| b.swipe_left.as_ref()), TextAlign::Left),
             (
@@ -370,7 +402,7 @@ fn build_key(
         ] {
             if let Some(a) = action {
                 if a.display != xime_config_core::gesture::DisplayMode::Bubble {
-                    let label = truncate(a.hint_text(), 2);
+                    let label = truncate(a.hint_text(), 3);
                     if !label.is_empty() {
                         let w = (estimate_text_width(&label, hint_size) + 4.0).min(cap.w / 2.0);
                         let x = if align == TextAlign::Left {
@@ -378,7 +410,7 @@ fn build_key(
                         } else {
                             cap.x + cap.w - w - 2.0
                         };
-                        content.push(text_node_alpha(
+                        content.push(text_node(
                             &label,
                             Rect {
                                 x,
@@ -387,9 +419,9 @@ fn build_key(
                                 h: cap.h,
                             },
                             hint_size,
-                            text_color,
-                            0.5,
+                            apply_alpha(text_color, 0.5),
                             fonts.label,
+                            false,
                             align,
                         ));
                     }
@@ -432,7 +464,6 @@ pub(super) fn builtin_icon(lctx: &LayoutCtx, id: &str) -> Option<crate::ir::Icon
         }
         "caps" => IconId::ShiftCaps,
         "delete" => IconId::Delete,
-        "enter" => IconId::Enter,
         "earth" => IconId::Earth,
         _ => return None,
     })
@@ -448,10 +479,6 @@ fn panel_special(id: &str) -> bool {
     )
 }
 
-fn has_cjk(s: &str) -> bool {
-    !s.is_ascii()
-}
-
 /// 文本功能键默认文案。
 pub(super) fn fn_text_default(id: &str) -> Option<&'static str> {
     match id {
@@ -459,7 +486,7 @@ pub(super) fn fn_text_default(id: &str) -> Option<&'static str> {
         "space" | "space_bar" | "space_key" => Some("空格"),
         "enter" => Some("确定"),
         "clear" => Some("重输"),
-        "symbol" => Some("符号"),
+        "symbol" | "open_symbols" => Some("符号"),
         _ => None,
     }
 }

@@ -1413,6 +1413,13 @@ impl Workspace {
             }
         }
         self.revalidate();
+        // 舞台默认方案 = 首个 custom 声明（对齐检查器默认选择）。否则
+        // stage_scheme 空 → 按基座 style 引用解析，而引用分模式
+        // （base: light=lavender_purple / dark=slate_gray）——切深色后
+        // primary 被换成基座灰、编辑中的方案色丢失。
+        if self.stage_scheme.is_none() && !self.scheme_options.is_empty() {
+            self.stage_scheme = self.scheme_options.first().cloned();
+        }
         self.sync_preview(cx);
         cx.notify();
     }

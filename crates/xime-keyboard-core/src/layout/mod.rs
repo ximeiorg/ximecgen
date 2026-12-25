@@ -657,30 +657,6 @@ pub(crate) fn text_node(
     })
 }
 
-/// 带 alpha 的文本（提示 0.5/0.6 等）。
-pub(crate) fn text_node_alpha(
-    text: &str,
-    rect: Rect,
-    size: f32,
-    color: u32,
-    alpha: f32,
-    family: Option<&str>,
-    align: TextAlign,
-) -> Node {
-    Node::Text(TextNode {
-        text: text.to_string(),
-        rect,
-        font_family: family.map(str::to_string),
-        font_size: size,
-        bold: false,
-        color: apply_alpha(color, alpha),
-        align,
-        vertical: TextVAlign::Center,
-        max_lines: 1,
-        ellipsize: true,
-    })
-}
-
 /// 估算文本宽度（dp；CJK/全角 ≈ 1em、ASCII ≈ 0.55em）。
 /// core 侧布局用（候选条目/气泡宽度）；渲染器精确 shaping 后仅影响盒子。
 pub(crate) fn estimate_text_width(text: &str, size: f32) -> f32 {

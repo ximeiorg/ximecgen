@@ -31,7 +31,6 @@ fn key_content(
     let icon = match id {
         "back" | "back_right" => Some(IconId::Back),
         "delete" => Some(IconId::Delete),
-        "open_symbols" => Some(IconId::OpenSymbols),
         "emoji" => Some(IconId::Emoji),
         _ => super::rows::builtin_icon_pub(lctx, id),
     };
