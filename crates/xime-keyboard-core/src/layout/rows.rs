@@ -221,6 +221,9 @@ fn build_key(
     };
     let hint_size = 9.0 * geometry::hint_scale(cs) * hint_extra;
     let hint_offset = geometry::hint_offset(cs);
+    // 横屏/矮键（h≈40dp）时 54dp 键的偏移会把提示行顶出键帽——钳进帽内
+    let up_y = (cap.y + cap.h / 2.0 - hint_offset - hint_size).max(cap.y + 1.0);
+    let down_y = (cap.y + cap.h / 2.0 + hint_offset).min(cap.y + cap.h - hint_size * 1.4 - 1.0);
 
     let mut content: Vec<Node> = Vec::new();
 
@@ -273,17 +276,34 @@ fn build_key(
     } else {
         // 文本键
         let tap_label = main_label(tap);
-        let label = tap_label
-            .clone()
-            .or_else(|| {
-                if key.merged || !is_fn || panel {
-                    // 自定义/合并/面板键：键面 = id
-                    Some(id.clone())
-                } else {
-                    fn_text_default(&id).map(str::to_string)
-                }
-            })
-            .unwrap_or_default();
+        // 面板功能键文案（Xime）：值键 PanelTextCell 硬编码内置文本
+        //（123/符号/空格，配置 label 不上键面）；其余 FunctionKeyCell/EnterCell
+        // = tap label 优先、内置文案兜底（enter → 确定）
+        let label = if is_fn && panel {
+            if matches!(
+                id.as_str(),
+                "number" | "open_symbols" | "symbol" | "space_bar" | "space_key"
+            ) {
+                fn_text_default(&id).unwrap_or(id.as_str()).to_string()
+            } else {
+                tap_label
+                    .clone()
+                    .or_else(|| fn_text_default(&id).map(str::to_string))
+                    .unwrap_or_else(|| id.clone())
+            }
+        } else {
+            tap_label
+                .clone()
+                .or_else(|| {
+                    if key.merged || !is_fn || panel {
+                        // 自定义/合并/面板键：键面 = id
+                        Some(id.clone())
+                    } else {
+                        fn_text_default(&id).map(str::to_string)
+                    }
+                })
+                .unwrap_or_default()
+        };
         // 键面大小写（Xime）：
         // 中文态 getKeyDisplayLabel——无 label 回退 id 大写、含字母 label 一律全大写；
         // ascii 态 asciiKeyFaceText——提交值跟随 shift（按下转大写），
@@ -357,7 +377,7 @@ fn build_key(
                     &label,
                     Rect {
                         x: cap.x + (cap.w - w) / 2.0,
-                        y: cap.y + cap.h / 2.0 - hint_offset - hint_size,
+                        y: up_y,
                         w,
                         h: hint_size * 1.4,
                     },
@@ -379,7 +399,7 @@ fn build_key(
                             &label,
                             Rect {
                                 x: cap.x + (cap.w - w) / 2.0,
-                                y: cap.y + cap.h / 2.0 - hint_offset - hint_size,
+                                y: up_y,
                                 w,
                                 h: hint_size * 1.4,
                             },
@@ -402,7 +422,7 @@ fn build_key(
                             &label,
                             Rect {
                                 x: cap.x + (cap.w - w) / 2.0,
-                                y: cap.y + cap.h / 2.0 + hint_offset,
+                                y: down_y,
                                 w,
                                 h: hint_size * 1.4,
                             },
@@ -475,7 +495,8 @@ fn build_key(
     );
 }
 
-/// 功能键内置图标（无配置 label/icon 时）。
+/// 功能键内置图标（无配置 label/icon 时；对齐 Xime KeyboardLayout.kt 的
+/// PanelActionCell/图标映射——漏一项就是一颗空白键帽）。
 pub(super) fn builtin_icon(lctx: &LayoutCtx, id: &str) -> Option<crate::ir::IconId> {
     use crate::ir::IconId;
     Some(match id {
@@ -487,8 +508,15 @@ pub(super) fn builtin_icon(lctx: &LayoutCtx, id: &str) -> Option<crate::ir::Icon
             }
         }
         "caps" => IconId::ShiftCaps,
+        "tab" => IconId::Tab,
         "delete" => IconId::Delete,
         "earth" => IconId::Earth,
+        "symbol" => IconId::Symbol,
+        "emoji" => IconId::Emoji,
+        "voice" => IconId::Voice,
+        "cursor_left" => IconId::CursorLeft,
+        "cursor_right" => IconId::CursorRight,
+        "back" | "back_right" => IconId::Back,
         _ => return None,
     })
 }
@@ -506,7 +534,9 @@ fn panel_special(id: &str) -> bool {
 /// 文本功能键默认文案。
 pub(super) fn fn_text_default(id: &str) -> Option<&'static str> {
     match id {
-        "mode_change" | "number" => Some("?123"),
+        "mode_change" => Some("?123"),
+        // Xime 面板 number 格 text="123"（无 ?）
+        "number" => Some("123"),
         "space" | "space_bar" | "space_key" => Some("空格"),
         "enter" => Some("确定"),
         "clear" => Some("重输"),

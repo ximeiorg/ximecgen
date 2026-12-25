@@ -47,9 +47,17 @@ fn key_content(
             color: text_color,
         })];
     }
-    let label = main_label(tap)
-        .or_else(|| fn_text_default(id).map(str::to_string))
-        .unwrap_or_else(|| id.to_string());
+    let label = if matches!(
+        id,
+        "number" | "open_symbols" | "symbol" | "space_bar" | "space_key"
+    ) {
+        // Xime PanelTextCell：值功能键文本内置，配置 label 不上键面
+        fn_text_default(id).unwrap_or(id).to_string()
+    } else {
+        main_label(tap)
+            .or_else(|| fn_text_default(id).map(str::to_string))
+            .unwrap_or_else(|| id.to_string())
+    };
     vec![text_node(
         &label,
         cap,
@@ -279,8 +287,13 @@ fn emit_value_key(
         KeyCell::inset(cell_rect, sx, sy)
     };
     let style = lctx.key_style(section, id);
-    // 数字面板：文本值键 special=true；空格类普通底色
-    let special = !matches!(id, "space_bar" | "space_key" | "space");
+    // 数字面板（Xime PanelKeyCell/PanelTextCell）：功能键 special 底
+    // （back/delete/emoji/enter/open_symbols/space_bar），值键（数字/运算符）
+    // 走 keyBackgroundColor 普通底
+    let special = matches!(
+        id,
+        "back" | "back_right" | "delete" | "emoji" | "enter" | "open_symbols" | "space_bar"
+    );
     let bg = lctx.keycap_bg(&style, special);
     let text_color = lctx.keycap_text(&style, special);
     let radius = if pillar {

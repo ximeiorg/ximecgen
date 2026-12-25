@@ -166,8 +166,9 @@ fn build_candidates_panel(
     let (sx, sy) = lctx.spacing_for("t9");
     let cap = KeyCell::inset(rect, sx, sy);
     let style = lctx.key_style(section, "candidates");
-    let bg = lctx.keycap_bg(&style, true);
-    let text_color = lctx.keycap_text(&style, true);
+    // Xime CandidatesPanel：panelBackground = keyBackgroundColor 普通底
+    let bg = lctx.keycap_bg(&style, false);
+    let text_color = lctx.keycap_text(&style, false);
     let shadow = lctx.shadow(radius);
 
     let symbols = if section.side_symbols.is_empty() {
@@ -232,7 +233,7 @@ fn build_candidates_panel(
         radii: [radius; 4],
         bg,
         text_color,
-        special: true,
+        special: false,
         shadow,
         rim: if lctx.palette.glass && lctx.palette.rim > 0.0 {
             Some(lctx.palette.rim)
@@ -269,7 +270,10 @@ pub(super) fn emit_t9_key(
     let tap = binding.and_then(|b| b.tap.as_ref());
 
     let is_fn = T9_FUNCTION_KEY_IDS.contains(&id);
-    let special = !matches!(id, "space");
+    // Xime KeyCell 分发：special 底 = delete/clear/enter/symbol 四个功能键；
+    // 数字键（DigitKey）/123（number）/空格（T9SpaceKey）/🌐（IconKeyButton）
+    // 与自定义键全走 keyBackgroundColor 普通底
+    let special = matches!(id, "delete" | "clear" | "enter" | "symbol");
     let bg = lctx.keycap_bg(&style, special);
     let text_color = lctx.keycap_text(&style, special);
 
@@ -348,10 +352,47 @@ pub(super) fn emit_t9_key(
                     color: text_color,
                 }));
             }
+            "space" => {
+                // Xime T9SpaceKey：方案名居中（静态预览兜底「明月拼音」）
+                // + 左下「空格」小标——同 qwerty 空格键帽
+                let label = if lctx.ctx.is_ascii {
+                    "English".to_string()
+                } else {
+                    "明月拼音".to_string()
+                };
+                content.push(text_node(
+                    &label,
+                    cap,
+                    size,
+                    text_color,
+                    fonts.key,
+                    false,
+                    TextAlign::Center,
+                ));
+                content.push(text_node(
+                    "空格",
+                    Rect {
+                        x: cap.x + 6.0,
+                        y: cap.y + cap.h - 16.0,
+                        w: 40.0,
+                        h: 12.0,
+                    },
+                    10.0,
+                    apply_alpha(text_color, 0.3),
+                    fonts.label,
+                    false,
+                    TextAlign::Left,
+                ));
+            }
             _ => {
-                let label = main_label(tap)
-                    .or_else(|| fn_text_default(id).map(str::to_string))
-                    .unwrap_or_else(|| id.to_string());
+                // Xime T9 number 格 text="123"（qwerty 的 mode_change 才是 ?123）
+                let label = if id == "number" {
+                    "123".to_string()
+                } else {
+                    main_label(tap)
+                        .or_else(|| fn_text_default(id).map(str::to_string))
+                        .unwrap_or_else(|| id.to_string())
+                };
                 let ctrl = 13.0;
                 content.push(text_node(
                     &label,

@@ -674,6 +674,7 @@ pub(crate) fn icon_for(name: &str) -> Option<IconId> {
         "delete" | "backspace" => IconId::Delete,
         "shift" => IconId::Shift,
         "shift_caps" | "caps" => IconId::ShiftCaps,
+        "tab" => IconId::Tab,
         "enter" | "newline" | "return" => IconId::Enter,
         "space" => IconId::Space,
         "symbol" | "symbols" => IconId::Symbol,

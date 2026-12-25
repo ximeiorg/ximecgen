@@ -366,7 +366,11 @@ fn sections_of(value: &serde_json::Value) -> Vec<String> {
                         k.as_str(),
                         "colors" | "key" | "shadow" | "background" | "fonts" | "actions"
                     );
+                    // `*_tablet` 是设备变体不是独立页：手机档 resolved 剔除、
+                    // 平板档由 select_section 自动换段——不进布局下拉
+                    // （否则选中 → 落空回退 qwerty，画出别的段）
                     !reserved
+                        && !k.ends_with("_tablet")
                         && v.is_object()
                         && (v.get("keys").is_some()
                             || v.get("layout").is_some()

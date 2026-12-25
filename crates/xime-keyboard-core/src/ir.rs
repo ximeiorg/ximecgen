@@ -225,6 +225,7 @@ pub enum TextAlign {
 pub enum IconId {
     Shift,
     ShiftCaps,
+    Tab,
     Delete,
     Enter,
     Space,

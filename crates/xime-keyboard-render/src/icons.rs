@@ -17,6 +17,7 @@ use xime_keyboard_core::IconId;
 /// Apache-2.0，LICENSE 随目录）→ `d` 属性。
 const SHIFT_SVG: &str = include_str!("icons/keyboard_control_key.svg");
 const SHIFT_CAPS_SVG: &str = include_str!("icons/keyboard_capslock.svg");
+const TAB_SVG: &str = include_str!("icons/keyboard_tab.svg");
 const DELETE_SVG: &str = include_str!("icons/backspace.svg");
 const ENTER_SVG: &str = include_str!("icons/keyboard_return.svg");
 const SPACE_SVG: &str = include_str!("icons/space_bar.svg");
@@ -27,7 +28,6 @@ const VOICE_SVG: &str = include_str!("icons/mic.svg");
 const CURSOR_LEFT_SVG: &str = include_str!("icons/keyboard_arrow_left.svg");
 const CURSOR_RIGHT_SVG: &str = include_str!("icons/keyboard_arrow_right.svg");
 const BACK_SVG: &str = include_str!("icons/arrow_back.svg");
-const OPEN_SYMBOLS_SVG: &str = include_str!("icons/keyboard_tab.svg");
 
 /// 首个 `<path d="…">` 的 d 属性。
 fn svg_d(svg: &str) -> Option<&str> {
@@ -41,6 +41,7 @@ pub fn icon_path(icon: IconId) -> Option<tiny_skia::Path> {
     let svg = match icon {
         IconId::Shift => SHIFT_SVG,
         IconId::ShiftCaps => SHIFT_CAPS_SVG,
+        IconId::Tab => TAB_SVG,
         IconId::Delete => DELETE_SVG,
         IconId::Enter => ENTER_SVG,
         IconId::Space => SPACE_SVG,
@@ -51,7 +52,8 @@ pub fn icon_path(icon: IconId) -> Option<tiny_skia::Path> {
         IconId::CursorLeft => CURSOR_LEFT_SVG,
         IconId::CursorRight => CURSOR_RIGHT_SVG,
         IconId::Back => BACK_SVG,
-        IconId::OpenSymbols => OPEN_SYMBOLS_SVG,
+        // Xime open_symbols = PanelTextCell(icon "symbol") → KeyboardAlt
+        IconId::OpenSymbols => SYMBOL_SVG,
     };
     let d = svg_d(svg)?;
     let mut pb = PathBuilder::new();
@@ -356,6 +358,7 @@ mod tests {
         for icon in [
             IconId::Shift,
             IconId::ShiftCaps,
+            IconId::Tab,
             IconId::Delete,
             IconId::Enter,
             IconId::Space,

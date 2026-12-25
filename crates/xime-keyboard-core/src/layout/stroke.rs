@@ -54,8 +54,9 @@ pub(crate) fn build(lctx: &LayoutCtx, section: &ResolvedSection, scene: &mut Key
     };
     let cap = KeyCell::inset(panel_rect, sx, sy);
     let style = lctx.key_style_binding(section.keys.get("side_symbols"));
-    let bg = lctx.keycap_bg(&style, true);
-    let text_color = lctx.keycap_text(&style, true);
+    // Xime StrokeKeyboardLayout：sidePanelBackground = keyBackgroundColor 普通底
+    let bg = lctx.keycap_bg(&style, false);
+    let text_color = lctx.keycap_text(&style, false);
     let symbols = if section.side_symbols.is_empty() {
         vec![
             "。".to_string(),
@@ -120,7 +121,7 @@ pub(crate) fn build(lctx: &LayoutCtx, section: &ResolvedSection, scene: &mut Key
             radii: [radius; 4],
             bg,
             text_color,
-            special: true,
+            special: false,
             shadow: lctx.shadow(radius),
             rim: if lctx.palette.glass && lctx.palette.rim > 0.0 {
                 Some(lctx.palette.rim)
