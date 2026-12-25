@@ -24,7 +24,6 @@ impl Workspace {
                 InspectorTab::Appearance => (Lucide::Paintbrush, "外观"),
                 InspectorTab::Layout => (Lucide::LayoutGrid, "布局"),
                 InspectorTab::Validate => (Lucide::ShieldCheck, "校验"),
-                InspectorTab::Yaml => (Lucide::Braces, "YAML 源码"),
             };
             tabs = tabs.child(
                 Button::new(gpui_kit::ElementId::from(format!("insp-tab-{i}")))
@@ -84,7 +83,6 @@ impl Workspace {
                 InspectorTab::Appearance => self.render_inspector_appearance(colors, window, cx),
                 InspectorTab::Layout => self.render_inspector_layout(colors, window, cx),
                 InspectorTab::Validate => self.render_inspector_validate(colors, cx),
-                InspectorTab::Yaml => self.render_inspector_yaml(colors, window, cx),
             })
     }
 
@@ -206,10 +204,14 @@ impl Workspace {
                     .child(info_card)
                     .child(self.render_form_sections(
                         colors,
-                        &["metadata", "style", "advanced"],
+                        // 高级段（邻键纠错/模糊拼音）+ 样式 PC 生效字段不进
+                        // 右栏——YAML/CLI 编辑；descriptor 保留
+                        &["metadata", "style"],
                         None,
                         &root,
                         false,
+                        true,
+                        None,
                         window,
                         cx,
                     )),
@@ -220,97 +222,6 @@ impl Workspace {
     // ══════════════════════════════════════════════════════════════════
     // 表单引擎（4.3）：descriptor 渲染 + pointer 读写 + 版本徽标
     // ══════════════════════════════════════════════════════════════════
-
-    pub(super) fn render_inspector_yaml(
-        &mut self,
-        colors: &ThemeColor,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Div {
-        // 格式化消费（on_mouse_down 无 Window）
-        if self.yaml_format_pending {
-            self.yaml_format_pending = false;
-            match self.normalized_yaml() {
-                Ok(y) => {
-                    self.yaml_editor
-                        .update(cx, |e, cx| e.set_value(y.clone(), window, cx));
-                    self.commit_yaml(y, cx);
-                    self.status = "已格式化（不保留注释）".into();
-                }
-                Err(e) => self.status = format!("格式化失败：{e}").into(),
-            }
-        }
-        // 非聚焦时跟随 custom_text（表单/撤销/布局改动同步进编辑器）
-        let cur = self.yaml_editor.read(cx).value().to_string();
-        if cur != self.project.custom_text {
-            let fh = self.yaml_editor.focus_handle(cx);
-            if !fh.is_focused(window) {
-                self.yaml_editor.update(cx, |e, cx| {
-                    e.set_value(self.project.custom_text.clone(), window, cx)
-                });
-            }
-        }
-
-        let issues = self
-            .validation
-            .as_ref()
-            .map(|v| (v.errors, v.warnings))
-            .unwrap_or((0, 0));
-        let weak = cx.entity().downgrade();
-
-        let toolbar = div()
-            .flex()
-            .flex_row()
-            .items_center()
-            .gap(rems(0.5))
-            .px(rems(0.75))
-            .py(rems(0.375))
-            .border_b_1()
-            .border_color(colors.sidebar_border)
-            .child({
-                let w = weak.clone();
-                div()
-                    .id("yaml-format")
-                    .cursor_pointer()
-                    .text_xs()
-                    .px(rems(0.5))
-                    .py(rems(0.125))
-                    .rounded_md()
-                    .bg(colors.sidebar_accent.opacity(0.5))
-                    .hover(|s| s.bg(colors.sidebar_accent.opacity(0.8)))
-                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                        if let Some(this) = w.upgrade() {
-                            this.update(cx, |t, cx| {
-                                t.yaml_format_pending = true;
-                                cx.notify();
-                            });
-                        }
-                    })
-                    .child("格式化")
-            })
-            .child(
-                div()
-                    .text_xs()
-                    .text_color(colors.muted_foreground)
-                    .child(format!("{} 错 / {} 警", issues.0, issues.1)),
-            )
-            .child(
-                div()
-                    .flex_1()
-                    .text_xs()
-                    .text_color(colors.muted_foreground)
-                    .child("与表单双向同步"),
-            );
-
-        div().flex_1().flex().flex_col().child(toolbar).child(
-            div()
-                .flex_1()
-                .overflow_hidden()
-                .child(Editor::new(&self.yaml_editor).h(gpui_kit::DefiniteLength::Fraction(1.0))),
-        )
-    }
-
-    // ―― 校验页签（4.3）：错误/警告/版本兼容分组 + 点击定位 ――
 
     pub(super) fn render_inspector_validate(
         &mut self,
@@ -678,12 +589,24 @@ impl Workspace {
         let scheme_form = match &sel {
             Some(id) => {
                 let mut col = div().flex().flex_col();
+                // 分层：方案级（color_schemes.<id>）→ 全局后备（keyboard.colors）；
+                // 解析顺序 方案级 → 全局后备 → 内置默认，同名键行内出来源徽标
+                col = col.child(
+                    div()
+                        .px(rems(0.75))
+                        .pb(rems(0.25))
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child("解析顺序：方案级 → 全局后备 → 内置默认"),
+                );
                 col = col.child(self.render_form_sections(
                     colors,
                     &["color_scheme"],
                     Some(id),
                     &root,
                     dynamic,
+                    true,
+                    Some(&[format!("方案级 · color_schemes.{id}")]),
                     window,
                     cx,
                 ));
@@ -705,6 +628,17 @@ impl Workspace {
                         cx,
                     ));
                 }
+                col = col.child(self.render_form_sections(
+                    colors,
+                    &["keyboard_colors"],
+                    None,
+                    &root,
+                    dynamic,
+                    false,
+                    Some(&["全局后备 · keyboard.colors".to_string()]),
+                    window,
+                    cx,
+                ));
                 col
             }
             None => div()
@@ -998,14 +932,20 @@ impl Workspace {
             None,
             &root,
             false,
+            true,
+            None,
             window,
             cx,
         );
-        div()
-            .flex_1()
-            .flex()
-            .flex_col()
-            .child(div().flex().flex_col().overflow_y_scrollbar().child(desc))
+        div().flex_1().min_h_0().flex().flex_col().child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .flex()
+                .flex_col()
+                .overflow_y_scrollbar()
+                .child(desc),
+        )
     }
 
     // ══════════════════════════════════════════════════════════════════

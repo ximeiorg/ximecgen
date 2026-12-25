@@ -372,3 +372,72 @@ fn backdrop_adds_underlay_only_when_selected() {
     }
     assert!(with_bg.layers.background.len() > plain.layers.background.len());
 }
+
+/// 候选栏底色：scheme > 全局 keyboard.colors > 透明（Xime getCandidateBarBackgroundColor 同构）。
+#[test]
+fn candidate_bar_bg_two_tier() {
+    let resolve = |custom_yaml: &str| -> resolved::ResolvedConfig {
+        let base = parser::yaml_to_value(bases::BUILTIN_BASE_YAML).expect("基座解析");
+        let custom = if custom_yaml.trim().is_empty() {
+            Value::Object(Map::new())
+        } else {
+            parser::yaml_to_value(custom_yaml).expect("custom 解析")
+        };
+        resolved::resolve(
+            &base,
+            &custom,
+            &Catalog::builtin(),
+            &resolved::ResolveOptions {
+                target_version: Some("3.7.2".into()),
+                is_tablet: false,
+            },
+        )
+    };
+
+    // 栏底节点（首个候选节点 = 全宽 rect）
+    let bar_bg = |scene: &xime_keyboard_core::KeyboardScene| -> Option<u32> {
+        match scene.layers.candidate_bar.first() {
+            Some(Node::RoundedRect(rr))
+                if rr.rect.x == 0.0 && rr.rect.y == 0.0 && rr.rect.w == 360.0 =>
+            {
+                match rr.fill {
+                    xime_keyboard_core::Fill::Color(c) => Some(c),
+                    _ => None,
+                }
+            }
+            _ => None,
+        }
+    };
+
+    // 未配置 → 无栏底节点（透出键盘背景）
+    let plain = build_scene(&resolve(""), &ctx("qwerty"));
+    assert_eq!(bar_bg(&plain), None, "未配置不应画栏底");
+
+    // 仅全局 keyboard.colors
+    let global_only = resolve(
+        "keyboard:\n  colors:\n    candidate_bar_bg_color: 0xDB9A9A\n    candidate_bar_bg_color_dark: 0x3A2222\n",
+    );
+    let s = build_scene(&global_only, &ctx("qwerty"));
+    assert_eq!(bar_bg(&s), Some(0xFF_DB9A9A));
+    let mut c = ctx("qwerty");
+    c.dark = DarkMode::Dark;
+    let s = build_scene(&global_only, &c);
+    assert_eq!(bar_bg(&s), Some(0xFF_3A2222));
+
+    // scheme 级覆盖全局（同 id 方案；scheme 显式选定——暗态 base style 引用
+    // slate_gray 无候选字段，应正确回退全局）
+    let both = resolve(
+        "keyboard:\n  colors:\n    candidate_bar_bg_color: 0xDB9A9A\n    candidate_bar_bg_color_dark: 0x3A2222\ncolor_schemes:\n  lavender_purple:\n    candidate_bar_bg_color: 0x123456\n    candidate_bar_bg_color_dark: 0x654321\n",
+    );
+    let mut c = ctx("qwerty");
+    c.scheme = Some("lavender_purple".into());
+    let s = build_scene(&both, &c);
+    assert_eq!(bar_bg(&s), Some(0xFF_123456), "scheme 应压过全局");
+    c.dark = DarkMode::Dark;
+    let s = build_scene(&both, &c);
+    assert_eq!(bar_bg(&s), Some(0xFF_654321));
+    // 暗态 scheme 切到无候选字段的 slate_gray → 回退全局暗色
+    c.scheme = Some("slate_gray".into());
+    let s = build_scene(&both, &c);
+    assert_eq!(bar_bg(&s), Some(0xFF_3A2222), "scheme 无字段应回退全局");
+}

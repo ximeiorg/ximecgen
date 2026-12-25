@@ -377,8 +377,8 @@ impl Workspace {
                                 } else {
                                     this.tree_selected = Some(rel2.clone());
                                     if rel2 == custom_owned {
-                                        // custom → 检查器「原始 YAML」
-                                        this.inspector_tab = InspectorTab::Yaml;
+                                        // custom → 中栏 YAML 源码编辑器
+                                        this.stage_yaml = true;
                                     }
                                     this.status = format!("已选 {rel2}").into();
                                 }

@@ -108,6 +108,8 @@ pub struct KeyboardPalette {
     pub candidate_selected_text: u32,
     /// null → 选中背景 accent 20%。
     pub candidate_selected_bg: Option<u32>,
+    /// 候选栏底色（scheme > 全局；null = 透明透出键盘背景）。
+    pub candidate_bar_bg: Option<u32>,
     /// 气泡背景（special 原色未 tint）。
     pub bubble_bg: u32,
     pub divider: u32,
@@ -431,6 +433,11 @@ pub fn resolve_palette(
     } else {
         "candidate_selected_bg_color"
     });
+    let candidate_bar_bg = pick(if is_dark {
+        "candidate_bar_bg_color_dark"
+    } else {
+        "candidate_bar_bg_color"
+    });
 
     // 玻璃/alpha（clamp 10..100；alpha_dark 缺省沿用 alpha）
     let clamp01 = |v: f64| (v.clamp(10.0, 100.0) / 100.0) as f32;
@@ -470,6 +477,7 @@ pub fn resolve_palette(
         candidate_text,
         candidate_selected_text,
         candidate_selected_bg,
+        candidate_bar_bg,
         bubble_bg: special_bg,
         divider: if is_dark { DIVIDER_DARK } else { DIVIDER_LIGHT },
         board_alpha,

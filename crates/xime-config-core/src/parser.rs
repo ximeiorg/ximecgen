@@ -16,6 +16,20 @@ pub enum ConfigError {
     Validation(String),
 }
 
+impl ConfigError {
+    /// 单行摘要：首个非空行。saphyr 解析错误带多行代码框（错误行 + `-->`
+    /// 定位 + 上下行摘录）；UI 错误条/状态栏/校验行只显一行，完整版走
+    /// 校验页签与 CLI `--json`。
+    pub fn summary(&self) -> String {
+        self.to_string()
+            .lines()
+            .find(|l| !l.trim().is_empty())
+            .unwrap_or("")
+            .trim()
+            .to_string()
+    }
+}
+
 /// 与 Xime 输入法的 kaml（snakeyaml-engine，YAML 1.2 core schema）对齐的解析选项：
 /// 只有 true/false 是布尔，`y`/`n`/`yes`/`no`/`on`/`off` 保持字符串——
 /// 布局行里的键位 id `y`、`n` 才不会被误判成布尔值。
@@ -235,10 +249,10 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
             "平台",
             "metadata",
             Select,
-            "目标平台",
+            "目标平台（可多选；多选落盘为数组）",
             "android",
         )
-        .with_options(vec!["android".into()]),
+        .with_options(vec!["android".into(), "harmonyos".into()]),
         FieldDescriptor::new(
             "/metadata/config_version",
             "配置版本",
@@ -278,7 +292,7 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
             "显示模式",
             "style",
             Select,
-            "0=浅色, 1=深色, 2=跟随系统",
+            "数字 0/1/2 落盘（浅色 / 深色 / 跟随系统）",
             "2",
         )
         .with_options(vec!["0".into(), "1".into(), "2".into()]),

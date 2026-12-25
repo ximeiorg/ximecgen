@@ -103,13 +103,14 @@ pub fn build_render(
     };
     let base_value = match loaded.to_value() {
         Ok(v) => v,
-        Err(e) => return fail(env, cache, format!("基座解析：{e}")),
+        Err(e) => return fail(env, cache, format!("基座解析：{}", e.summary())),
     };
 
     // custom 解析
     let custom = match parser::yaml_to_value(&props.custom) {
         Ok(v) => v,
-        Err(e) => return fail(env, cache, format!("custom 解析：{e}")),
+        // summary()：saphyr 错误带多行代码框，错误条只显首行
+        Err(e) => return fail(env, cache, format!("custom 解析：{}", e.summary())),
     };
 
     // resolve

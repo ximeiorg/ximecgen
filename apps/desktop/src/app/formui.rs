@@ -2,6 +2,15 @@
 
 use super::*;
 
+/// PC 生效的样式字段：右栏表单不渲染（文档标注仅 PC 生效；要编辑走
+/// YAML/CLI——descriptor 保留，别处照用）。
+const PC_ONLY_FORM_PATHS: &[&str] = &[
+    "/style/font_size",
+    "/style/candidate_count",
+    "/style/show_code_hint",
+    "/style/horizontal",
+];
+
 /// 深合并：`src` 的键逐字段覆盖 `dst`（双方皆对象递归，否则整体替换）。
 fn deep_merge(dst: &mut serde_json::Map<String, Value>, src: &serde_json::Map<String, Value>) {
     for (k, sv) in src {
@@ -441,8 +450,20 @@ impl Workspace {
             form::remove_at(&mut root, path);
         } else {
             let mut v = form::text_value(&text, &ft);
-            // 数值型 Select（如 style.dark_mode "0"/"1"/"2"）保持整数类型
-            if matches!(ft, FieldType::Select) && matches!(cur, Some(Value::Number(_))) {
+            // 数值型 Select 保持整数：cur 已是 Number（原形态），或选项
+            // 全为数字（如 style.dark_mode 0/1/2——Xime 原生整数，缺省
+            // 写入也不该落成字符串）
+            if matches!(ft, FieldType::Select)
+                && (matches!(cur, Some(Value::Number(_)))
+                    || self
+                        .descriptors
+                        .iter()
+                        .find(|d| d.path == path)
+                        .and_then(|d| d.options.as_ref())
+                        .is_some_and(|o| {
+                            !o.is_empty() && o.iter().all(|s| s.parse::<i64>().is_ok())
+                        }))
+            {
                 if let Ok(n) = text.parse::<i64>() {
                     v = Value::Number(n.into());
                 }
@@ -451,6 +472,113 @@ impl Workspace {
                 return;
             }
             form::apply_set(&mut root, path, v);
+        }
+        match parser::value_to_yaml(&root) {
+            Ok(y) => self.mutate_custom(y, cx),
+            Err(e) => {
+                self.status = format!("表单写入失败：{e}").into();
+                cx.notify();
+            }
+        }
+    }
+
+    /// 常规页签「浅色/深色主题」下拉：选项 = **用户添加的方案**
+    /// （custom `color_schemes` 键，即 `scheme_options`——基座池是框架调色板，
+    /// 不进列表；没添加过就是空列表、空选中）。回显值不在列表 → 无选中
+    /// （引用可指向基座主题，下拉只负责挑自己加的）。
+    /// 选中 → [`Workspace::apply_style_theme`] 提交。
+    pub(super) fn style_theme_select(
+        &mut self,
+        path: &str,
+        root: &Value,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let cur = ops::get_by_pointer(root, path)
+            .and_then(Value::as_str)
+            .map(|s| s.to_string());
+        let opts: Vec<String> = self.scheme_options.clone();
+        let (items, synced, select) = if path.ends_with("/light") {
+            (
+                &mut self.light_theme_items,
+                &mut self.light_theme_synced,
+                &self.light_theme_select,
+            )
+        } else {
+            (
+                &mut self.dark_theme_items,
+                &mut self.dark_theme_synced,
+                &self.dark_theme_select,
+            )
+        };
+        if *items != opts {
+            *items = opts.clone();
+            select.update(cx, |s, cx| s.set_items(opts.clone(), window, cx));
+        }
+        // 只在回显值变化时同步选中项（无守卫会每帧 set+notify 成空闲渲染循环）
+        if synced.as_deref() != cur.as_deref() {
+            *synced = cur.clone();
+            let idx = cur.as_ref().and_then(|c| opts.iter().position(|o| o == c));
+            select.update(cx, |s, cx| {
+                s.set_selected_index(idx.map(IndexPath::new), window, cx)
+            });
+            cx.notify();
+        }
+        div().child(Select::new(select).small().w_full())
+    }
+
+    /// 主题下拉提交：写 `style.color_scheme.{light|dark}`；当前明暗与所编辑
+    /// 模式一致时同步舞台方案（预览即时可见；不一致 = 另一模式的引用，
+    /// 等切换明暗再生效）。
+    pub(super) fn apply_style_theme(&mut self, path: &str, id: String, cx: &mut Context<Self>) {
+        self.commit_form_field(path, id.clone(), cx);
+        let follows = (path.ends_with("/light") && self.stage_dark == DarkMode::Light)
+            || (path.ends_with("/dark") && self.stage_dark == DarkMode::Dark);
+        if follows {
+            self.stage_scheme = Some(id);
+            self.status = "主题下拉已切换".into();
+            self.sync_preview(cx);
+        }
+        cx.notify();
+    }
+
+    /// 平台多选提交（`metadata.platform`）：0 = 清除（回退默认）、
+    /// 1 = 标量回写（Xime 原生形态）、≥2 = 数组。同值短路。
+    pub(super) fn commit_platform(&mut self, path: &str, sel: Vec<String>, cx: &mut Context<Self>) {
+        if !self.project.custom_text.trim().is_empty()
+            && parser::yaml_to_value(&self.project.custom_text).is_err()
+        {
+            self.status = "当前 YAML 有语法错误：先修复语法后再编辑表单（避免覆盖配置）".into();
+            cx.notify();
+            return;
+        }
+        let mut root = self.cfg_value();
+        let cur = ops::get_by_pointer(&root, path);
+        let value = match sel.len() {
+            0 => {
+                if !form::is_set(cur) {
+                    return;
+                }
+                None
+            }
+            1 => {
+                let v = Value::String(sel.into_iter().next().unwrap_or_default());
+                if cur == Some(&v) {
+                    return;
+                }
+                Some(v)
+            }
+            _ => {
+                let v = Value::Array(sel.into_iter().map(Value::String).collect::<Vec<Value>>());
+                if cur == Some(&v) {
+                    return;
+                }
+                Some(v)
+            }
+        };
+        match value {
+            Some(v) => form::apply_set(&mut root, path, v),
+            None => form::remove_at(&mut root, path),
         }
         match parser::value_to_yaml(&root) {
             Ok(y) => self.mutate_custom(y, cx),
@@ -555,6 +683,9 @@ impl Workspace {
 
     /// 分区表单：descriptor 过滤（section ∈ titles；{id} 占位换 scheme）
     /// + 分组标题 + 单字段行。readonly：只读展示值（动态配色方案）。
+    ///
+    /// `header`：顶部工具条（版本过滤等；同页多段调用只出一次）。
+    /// `headings`：逐段标题覆盖（如「方案级 / 全局后备」分层语义）。
     #[allow(clippy::too_many_arguments)]
     pub(super) fn render_form_sections(
         &mut self,
@@ -563,6 +694,8 @@ impl Workspace {
         scheme: Option<&str>,
         root: &Value,
         readonly: bool,
+        header: bool,
+        headings: Option<&[String]>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
@@ -570,8 +703,10 @@ impl Workspace {
         let unsupported = form::unsupported_paths(&catalog, &self.target);
         let descriptors = self.descriptors.clone();
         let mut out = div().flex().flex_col();
-        out = out.child(self.form_header(colors, cx));
-        for title in titles {
+        if header {
+            out = out.child(self.form_header(colors, cx));
+        }
+        for (ti, title) in titles.iter().enumerate() {
             let mut rows = div().flex().flex_col();
             let mut any = false;
             for d in descriptors.iter() {
@@ -597,6 +732,10 @@ impl Workspace {
                 if d.path.ends_with("/dynamic_color") {
                     continue;
                 }
+                // PC 生效字段不进右栏表单
+                if PC_ONLY_FORM_PATHS.contains(&d.path.as_str()) {
+                    continue;
+                }
                 let unsup = unsupported.iter().any(|p| pattern_matches(p, &path))
                     || form::feature_badge(&catalog, &path, &self.target).is_some();
                 if self.version_filter && unsup {
@@ -606,6 +745,10 @@ impl Workspace {
                 any = true;
             }
             if any {
+                let heading = headings
+                    .and_then(|h| h.get(ti))
+                    .map(String::as_str)
+                    .unwrap_or_else(|| Self::section_title(title));
                 out = out.child(
                     div()
                         .flex()
@@ -617,7 +760,7 @@ impl Workspace {
                                 .px(rems(0.75))
                                 .pt(rems(0.75))
                                 .pb(rems(0.25))
-                                .child(form_section_title(colors, Self::section_title(title))),
+                                .child(form_section_title(colors, heading)),
                         )
                         .child(div().px(rems(0.75)).pb(rems(0.375)).child(rows)),
                 );
@@ -645,14 +788,31 @@ impl Workspace {
         let cur_text = form::value_text(cur, &ft);
         let badge = form::feature_badge(&Catalog::builtin(), path, &self.target);
         let highlight = self.inspector_highlight.as_deref() == Some(path);
-        let description = d.description.clone();
+        // 描述次级文本：单行行不再渲染（标签列只留 label + 徽标）
+        // 层级徽标：方案级字段在全局 keyboard.colors 有同名键时标注生效来源
+        // （两层都有 = 「方案」压过「全局」；只有全局配了 = 「全局」兜底中）
+        let level_badge = if path.starts_with("/color_schemes/") {
+            let leaf = path.rsplit('/').next().unwrap_or("");
+            let in_global =
+                ops::get_by_pointer(root, &format!("/keyboard/colors/{leaf}")).is_some();
+            if in_global {
+                Some(if ops::get_by_pointer(root, path).is_some() {
+                    "方案"
+                } else {
+                    "全局"
+                })
+            } else {
+                None
+            }
+        } else {
+            None
+        };
 
         let widget: Div = if readonly {
             div()
                 .flex()
                 .flex_row()
                 .items_center()
-                .justify_end()
                 .gap(px(4.))
                 .when(parse_color_hex(&cur_text).is_some(), |d| {
                     d.child(
@@ -764,6 +924,112 @@ impl Workspace {
                     }
                     row
                 }
+                // 显示模式：单选 radio（文本显示；0/1/2 数字落盘）
+                FieldType::Select if path == "/style/dark_mode" => {
+                    let idx = match cur_text.as_str() {
+                        "0" => 0,
+                        "1" => 1,
+                        _ => 2,
+                    };
+                    let weak = cx.entity().downgrade();
+                    let group =
+                        RadioGroup::horizontal(gpui_kit::ElementId::from("fm-dark-mode"))
+                            .selected_index(Some(idx))
+                            .justify_end()
+                            .on_click(move |i, _window, app| {
+                                if let Some(this) = weak.upgrade() {
+                                    let v = ["0", "1", "2"].get(*i).copied().unwrap_or("2");
+                                    this.update(app, |t, cx| {
+                                        t.commit_form_field("/style/dark_mode", v.to_string(), cx);
+                                    });
+                                }
+                            })
+                            // 「跟随」短标签 + small 尺寸：三项单行放得下
+                            // （默认尺寸项宽超控件列 → 折行）
+                            .children(["浅色", "深色", "跟随"].iter().enumerate().map(
+                                |(i, label)| {
+                                    Radio::new(gpui_kit::ElementId::from(format!("fm-dark-{i}")))
+                                        .small()
+                                        .label(*label)
+                                        .checked(idx == i)
+                                },
+                            ));
+                    div().flex().justify_end().child(group)
+                }
+                // 平台多选：pill 点按切换成员（单值回写标量 / 多值数组 / 全清删除）
+                FieldType::Select if path == "/metadata/platform" => {
+                    let cur_list: Vec<String> = match cur {
+                        Some(Value::Array(a)) => a
+                            .iter()
+                            .filter_map(|v| v.as_str().map(String::from))
+                            .collect(),
+                        _ => cur
+                            .and_then(Value::as_str)
+                            .map(|s| vec![s.to_string()])
+                            .unwrap_or_default(),
+                    };
+                    let opts: Vec<String> = d.options.clone().unwrap_or_default();
+                    let p = path.to_string();
+                    let weak = cx.entity().downgrade();
+                    div()
+                        .flex()
+                        .flex_row()
+                        .flex_wrap()
+                        .justify_end()
+                        .gap(px(3.))
+                        .children(opts.iter().map(|o| {
+                            let weak = weak.clone();
+                            let p = p.clone();
+                            let active = cur_list.contains(o);
+                            // 点击后新选集：active = 移出，否则加入
+                            let sel: Vec<String> = if active {
+                                cur_list
+                                    .iter()
+                                    .filter(|s| s.as_str() != o.as_str())
+                                    .cloned()
+                                    .collect()
+                            } else {
+                                let mut v = cur_list.clone();
+                                v.push(o.clone());
+                                v
+                            };
+                            div()
+                                .id(gpui_kit::ElementId::from(format!("fmplat-{p}-{o}")))
+                                .cursor_pointer()
+                                .h(px(24.))
+                                .px(rems(0.375))
+                                .flex()
+                                .items_center()
+                                .rounded_md()
+                                .text_xs()
+                                .font_medium()
+                                .border_1()
+                                .border_color(if active {
+                                    colors.primary.opacity(0.5)
+                                } else {
+                                    colors.border
+                                })
+                                .bg(if active {
+                                    colors.accent
+                                } else {
+                                    colors.background
+                                })
+                                .text_color(if active {
+                                    colors.accent_foreground
+                                } else {
+                                    colors.muted_foreground
+                                })
+                                .hover(|s| s.border_color(colors.primary.opacity(0.5)))
+                                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                    if let Some(this) = weak.upgrade() {
+                                        this.update(cx, |t, cx| {
+                                            t.commit_platform(&p, sel.clone(), cx);
+                                        });
+                                    }
+                                })
+                                .child(o.clone())
+                        }))
+                }
                 FieldType::Select => {
                     let opts: Vec<String> = d.options.clone().unwrap_or_default();
                     if opts.is_empty() {
@@ -831,6 +1097,16 @@ impl Workspace {
                             }))
                     }
                 }
+                // 浅色/深色主题 → 方案池下拉（基座 ∪ custom ∪ 回显值；
+                // 代替手输 id——主题从下拉选，不再靠记忆）
+                FieldType::Text
+                    if matches!(
+                        path,
+                        "/style/color_scheme/light" | "/style/color_scheme/dark"
+                    ) =>
+                {
+                    self.style_theme_select(path, root, window, cx)
+                }
                 FieldType::Number | FieldType::StringList | FieldType::Text => {
                     let e = self.form_input(path, window, cx);
                     self.sync_input(&e, path, &cur_text, window, cx);
@@ -839,11 +1115,13 @@ impl Workspace {
             }
         };
 
+        // 单行行（左标签定列 + 右控件自适应）：短标签单行对齐，长标签
+        // （配色页签 10 字）自然换行不截断；描述次级文本不再占行
         div()
             .flex()
             .flex_row()
-            .items_start()
-            .gap(rems(0.5))
+            .items_center()
+            .gap(px(6.))
             .py(px(5.))
             .px(rems(0.25))
             .rounded_md()
@@ -855,49 +1133,51 @@ impl Workspace {
             })
             .child(
                 div()
-                    .flex_1()
-                    .min_w_0()
                     .flex()
-                    .flex_col()
-                    .gap(px(1.))
+                    .flex_row()
+                    .items_center()
+                    .gap(px(3.))
+                    .w(px(112.))
+                    .flex_shrink_0()
                     .child(
                         div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(rems(0.25))
-                            .child(
-                                div()
-                                    .text_xs()
-                                    .font_medium()
-                                    .text_color(colors.foreground)
-                                    .child(d.label.clone()),
-                            )
-                            .when_some(badge, |d, b| {
-                                d.child(
-                                    div()
-                                        .rounded_md()
-                                        .bg(colors.accent)
-                                        .px(px(4.))
-                                        .text_xs()
-                                        .text_color(colors.accent_foreground)
-                                        .child(b),
-                                )
-                            }),
+                            .text_xs()
+                            .font_medium()
+                            .text_color(colors.foreground)
+                            .child(d.label.clone()),
                     )
-                    .when(!description.is_empty(), |d| {
+                    .when_some(badge, |d, b| {
                         d.child(
                             div()
+                                .rounded_md()
+                                .bg(colors.accent)
+                                .px(px(4.))
                                 .text_xs()
-                                .text_color(colors.muted_foreground)
-                                .overflow_hidden()
-                                .whitespace_nowrap()
-                                .text_ellipsis()
-                                .child(description),
+                                .text_color(colors.accent_foreground)
+                                .child(b),
+                        )
+                    })
+                    .when_some(level_badge, |d, lv| {
+                        d.child(
+                            div()
+                                .rounded_sm()
+                                .px(px(4.))
+                                .text_xs()
+                                .bg(if lv == "方案" {
+                                    colors.accent.opacity(0.35)
+                                } else {
+                                    colors.muted
+                                })
+                                .text_color(if lv == "方案" {
+                                    colors.foreground
+                                } else {
+                                    colors.muted_foreground
+                                })
+                                .child(lv),
                         )
                     }),
             )
-            .child(div().w(px(172.)).flex_shrink_0().child(widget))
+            .child(div().flex_1().min_w_0().child(widget))
     }
 
     /// 输入框显示同步：**来源文本变化才回写**（且非聚焦时）。

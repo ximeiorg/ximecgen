@@ -28,6 +28,7 @@ use gpui_kit::component::input::{
 };
 use gpui_kit::component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 use gpui_kit::component::popover::Popover;
+use gpui_kit::component::radio::{Radio, RadioGroup};
 use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::select::{Select, SelectEvent, SelectState};
 use gpui_kit::component::switch::Switch;
@@ -493,8 +494,20 @@ pub struct Workspace {
     theme_scheme_select: Entity<SelectState<Vec<String>>>,
     /// 主题页签配色方案下拉当前 items
     theme_scheme_items: Vec<String>,
+    /// 常规页签浅色主题下拉（style.color_scheme.light）
+    light_theme_select: Entity<SelectState<Vec<String>>>,
+    /// 常规页签深色主题下拉（style.color_scheme.dark）
+    dark_theme_select: Entity<SelectState<Vec<String>>>,
+    light_theme_items: Vec<String>,
+    dark_theme_items: Vec<String>,
+    /// 下拉选中项回显守卫（渲染期同步，防空闲循环）
+    light_theme_synced: Option<String>,
+    dark_theme_synced: Option<String>,
     /// 布局页签键盘段下拉
     layout_section_select: Entity<SelectState<Vec<String>>>,
+    /// 布局类型下拉（段 type：full/t9/…/自定义）
+    sec_type_select: Entity<SelectState<Vec<String>>>,
+    sec_type_items: Vec<String>,
     /// 布局页签键盘段下拉当前 items
     layout_section_items: Vec<String>,
     /// 舞台缩放
@@ -624,6 +637,10 @@ pub struct Workspace {
     layout_slot_open: Option<String>,
     /// 布局插入新键 id 输入
     layout_new_key: Entity<InputState>,
+    /// 自定义段类型输入（Enter 提交）
+    layout_sec_type_new: Entity<InputState>,
+    /// 行内添加键输入激活的行（None = 各行显示 ＋ chip）
+    layout_row_add: Option<usize>,
     /// YAML 编辑器（代码编辑器模式，YAML 高亮）
     yaml_editor: Entity<EditorState>,
     /// YAML 编辑会话起点（1.5s 内合并撤销项）
@@ -702,14 +719,23 @@ impl Workspace {
         });
         let theme_scheme_select =
             cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
+
+        // 常规页签浅色/深色主题下拉（选项 = 基座 ∪ custom 方案池 + 回显值）
+        let light_theme_select =
+            cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
+        let dark_theme_select =
+            cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
         let layout_section_select =
             cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
+        let sec_type_select = cx.new(|cx| SelectState::new(Vec::<String>::new(), None, window, cx));
 
         // 启动屏模板搜索框
         let tpl_search = cx.new(|cx| InputState::new(window, cx).placeholder("搜索模板…"));
         // 命令面板输入（构造期建好；on_action 无 Window）
         let palette_input = cx.new(|cx| InputState::new(window, cx).placeholder("输入命令…"));
         let layout_new_key = cx.new(|cx| InputState::new(window, cx).placeholder("新键 id…"));
+        let layout_sec_type_new =
+            cx.new(|cx| InputState::new(window, cx).placeholder("＋ 自定义类型… Enter 提交"));
         let yaml_editor = cx.new(|cx| EditorState::new(window, cx).language("yaml"));
         let matrix_query = cx.new(|cx| InputState::new(window, cx).placeholder("搜索特性…"));
         // 设置对话框 UI 字选择
@@ -769,6 +795,28 @@ impl Workspace {
                     .to_string();
                 if !kid.is_empty() {
                     this.layout_chip_add(&kid, cx);
+                }
+            }
+        })
+        .detach();
+        cx.subscribe(&sec_type_select, |this: &mut Self, _, ev, cx| {
+            if let SelectEvent::Confirm(Some(t)) = ev {
+                this.commit_sec_type(t, cx);
+            }
+        })
+        .detach();
+        // 自定义类型 Enter 提交（不清空输入，与 layout_new_key 同惯例）
+        cx.subscribe(&layout_sec_type_new, |this: &mut Self, _e, ev, cx| {
+            if matches!(ev, InputEvent::PressEnter { .. }) {
+                let t = this
+                    .layout_sec_type_new
+                    .read(cx)
+                    .value()
+                    .to_string()
+                    .trim()
+                    .to_string();
+                if !t.is_empty() {
+                    this.commit_sec_type(&t, cx);
                 }
             }
         })
@@ -879,6 +927,19 @@ impl Workspace {
             }
         })
         .detach();
+        // 常规页签浅色/深色主题下拉：选方案 id → 写配置 + 预览跟随
+        cx.subscribe(&light_theme_select, |this: &mut Self, _, ev, cx| {
+            if let SelectEvent::Confirm(Some(id)) = ev {
+                this.apply_style_theme("/style/color_scheme/light", id.clone(), cx);
+            }
+        })
+        .detach();
+        cx.subscribe(&dark_theme_select, |this: &mut Self, _, ev, cx| {
+            if let SelectEvent::Confirm(Some(id)) = ev {
+                this.apply_style_theme("/style/color_scheme/dark", id.clone(), cx);
+            }
+        })
+        .detach();
         cx.subscribe(&layout_section_select, |this: &mut Self, _, ev, cx| {
             if let SelectEvent::Confirm(Some(label)) = ev {
                 this.layout_section = Some(label.clone());
@@ -919,7 +980,15 @@ impl Workspace {
             scheme_select_items: vec!["默认".into()],
             theme_scheme_select,
             theme_scheme_items: Vec::new(),
+            light_theme_select,
+            dark_theme_select,
+            light_theme_items: Vec::new(),
+            dark_theme_items: Vec::new(),
+            light_theme_synced: None,
+            dark_theme_synced: None,
             layout_section_select,
+            sec_type_select,
+            sec_type_items: Vec::new(),
             layout_section_items: Vec::new(),
             stage_zoom: PreviewZoom::Fit,
             stage_backdrop: PreviewBackdrop::None,
@@ -967,6 +1036,8 @@ impl Workspace {
             actions_sel: None,
             layout_slot_open: None,
             layout_new_key,
+            layout_sec_type_new,
+            layout_row_add: None,
             yaml_editor,
             yaml_last_edit: None,
             save_gen: 0,
@@ -1290,7 +1361,8 @@ impl Workspace {
                     warnings: 0,
                     issues: vec![ConfigIssue {
                         path: String::new(),
-                        message: format!("YAML 解析失败：{e}"),
+                        // summary()：saphyr 错误带多行代码框，校验行/错误条只显一行
+                        message: format!("YAML 解析失败：{}", e.summary()),
                         severity: "error".into(),
                     }],
                     notes: Vec::new(),
@@ -1995,9 +2067,9 @@ impl Workspace {
             .child(self.render_stage(colors, window, cx));
         let right = resizable_panel()
             .visible(!self.inspector_collapsed)
-            .size(px(320.))
+            .size(px(360.))
             .fixed()
-            .size_range(px(260.)..px(560.))
+            .size_range(px(280.)..px(560.))
             .child(self.render_inspector(colors, window, cx));
 
         container_query(move |size, _, _| {

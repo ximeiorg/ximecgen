@@ -34,6 +34,10 @@ pub(crate) fn build(
     let fonts = FontRoles::from_config(cfg, ctx);
     let size = super::geometry::CANDIDATE_TEXT_SIZE;
 
+    // 栏底色（Xime getCandidateBarBackgroundColor：scheme > 全局 > 透明；
+    // pick 已含两级回退，null = 不画、透出键盘背景）
+    push_bar_bg(layer, palette, width_dp, h);
+
     let mut x = CANDIDATE_BAR_PADDING_X;
     for (i, item) in items.iter().enumerate() {
         let selected = bar.selected == Some(i);
@@ -88,8 +92,30 @@ pub(crate) fn build(
     h
 }
 
+/// 候选栏底色节点（有配置才画；压层底）。
+fn push_bar_bg(layer: &mut Vec<Node>, palette: &KeyboardPalette, width_dp: f32, h: f32) {
+    let Some(bg) = palette.candidate_bar_bg else {
+        return;
+    };
+    layer.push(Node::RoundedRect(RoundedRectNode {
+        rect: Rect {
+            x: 0.0,
+            y: 0.0,
+            w: width_dp,
+            h,
+        },
+        radii: [0.0; 4],
+        fill: crate::ir::Fill::Color(bg),
+        opacity: 1.0,
+        shadow: None,
+        rim: None,
+        blur_radius: None,
+    }));
+}
+
 /// 空闲态候选栏：左侧品牌徽标方块 + X，右侧三个工具栏图标占位。
 fn build_idle(layer: &mut Vec<Node>, palette: &KeyboardPalette, width_dp: f32, h: f32) {
+    push_bar_bg(layer, palette, width_dp, h);
     // 品牌徽标（28dp 圆角方块，紫底白 X）
     let logo = 28.0;
     let ly = (h - logo) / 2.0;

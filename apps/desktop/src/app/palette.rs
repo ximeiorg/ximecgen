@@ -77,7 +77,7 @@ pub(super) fn palette_commands() -> Vec<(&'static str, &'static str, PaletteCmd)
         ("检查器", "键盘外观", PaletteCmd::InspAppearance),
         ("检查器", "布局与手势", PaletteCmd::InspLayout),
         ("检查器", "版本校验", PaletteCmd::InspValidate),
-        ("检查器", "原始 YAML", PaletteCmd::InspYaml),
+        ("检查器", "原始 YAML（中栏）", PaletteCmd::InspYaml),
     ]
 }
 
@@ -134,7 +134,7 @@ impl Workspace {
             PaletteCmd::InspAppearance => self.inspector_tab = InspectorTab::Appearance,
             PaletteCmd::InspLayout => self.inspector_tab = InspectorTab::Layout,
             PaletteCmd::InspValidate => self.inspector_tab = InspectorTab::Validate,
-            PaletteCmd::InspYaml => self.inspector_tab = InspectorTab::Yaml,
+            PaletteCmd::InspYaml => self.stage_yaml = true,
             PaletteCmd::Settings => {
                 self.font_sync_pending = true;
                 self.open_overlay(Overlay::Settings);

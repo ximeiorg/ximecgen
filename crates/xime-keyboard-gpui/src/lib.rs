@@ -999,6 +999,10 @@ impl Render for KeyboardPreview {
                     .bg(colors.accent.opacity(0.15))
                     .text_xs()
                     .text_color(colors.foreground)
+                    // 错误条恒单行：过长省略（完整信息在校验页签/CLI）
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .text_ellipsis()
                     .child(err.clone()),
             );
         }

@@ -72,18 +72,16 @@ pub enum InspectorTab {
     Appearance,
     Layout,
     Validate,
-    Yaml,
 }
 
 impl InspectorTab {
-    pub const ALL: [InspectorTab; 7] = [
+    pub const ALL: [InspectorTab; 6] = [
         InspectorTab::Preview,
         InspectorTab::General,
         InspectorTab::Theme,
         InspectorTab::Appearance,
         InspectorTab::Layout,
         InspectorTab::Validate,
-        InspectorTab::Yaml,
     ];
 
     pub fn label(&self) -> &'static str {
@@ -94,7 +92,6 @@ impl InspectorTab {
             InspectorTab::Appearance => "外观",
             InspectorTab::Layout => "布局",
             InspectorTab::Validate => "校验",
-            InspectorTab::Yaml => "YAML",
         }
     }
 }

@@ -2,7 +2,106 @@
 
 use super::*;
 
+/// 键 chip 拖拽载荷（行内换位 / 跨行移动）。
+#[derive(Clone, Debug)]
+pub(super) struct ChipDrag {
+    pub ri: usize,
+    pub ei: usize,
+    pub id: String,
+}
+
+/// 拖拽跟手虚影（中性灰药丸；Render 无主题上下文，取固定色）。
+struct ChipGhost(String);
+
+impl Render for ChipGhost {
+    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .px(rems(0.5))
+            .py(px(2.))
+            .rounded_md()
+            .text_xs()
+            .bg(gpui_kit::rgb(0x4A4A4A))
+            .text_color(gpui_kit::rgb(0xF0F0F0))
+            .child(self.0.clone())
+    }
+}
+
 impl Workspace {
+    /// 拖放落点：同行 = 换位；跨行 = 源摘除 + 目标行插入（行独立，下标不受摘除影响）。
+    pub(super) fn chip_drop(
+        &mut self,
+        src: &ChipDrag,
+        dst_ri: usize,
+        dst_ei: usize,
+        cx: &mut Context<Self>,
+    ) {
+        let sec = self.layout_sec().unwrap_or_default();
+        if src.ri == dst_ri {
+            let (a, b) = (src.ei.min(dst_ei), src.ei.max(dst_ei));
+            self.commit_rows(
+                &sec,
+                |rows| {
+                    if let Some(items) = rows.get_mut(src.ri).and_then(Self::row_keys_mut) {
+                        if a < items.len() && b < items.len() {
+                            items.swap(a, b);
+                        }
+                    }
+                },
+                cx,
+            );
+            return;
+        }
+        let kid = src.id.clone();
+        self.commit_rows(
+            &sec,
+            |rows| {
+                if let Some(items) = rows.get_mut(src.ri).and_then(Self::row_keys_mut) {
+                    if src.ei < items.len() {
+                        items.remove(src.ei);
+                    }
+                }
+                if let Some(items) = rows.get_mut(dst_ri).and_then(Self::row_keys_mut) {
+                    items.insert(dst_ei.min(items.len()), Value::String(kid));
+                }
+            },
+            cx,
+        );
+        self.layout_sel = None;
+    }
+
+    /// 选中 chip 左移/右移（行内 swap）。
+    pub(super) fn chip_shift(&mut self, ri: usize, ei: usize, dir: isize, cx: &mut Context<Self>) {
+        let sec = self.layout_sec().unwrap_or_default();
+        self.commit_rows(
+            &sec,
+            |rows| {
+                if let Some(items) = rows.get_mut(ri).and_then(Self::row_keys_mut) {
+                    match dir {
+                        -1 if ei > 0 => items.swap(ei - 1, ei),
+                        1 if ei + 1 < items.len() => items.swap(ei, ei + 1),
+                        _ => {}
+                    }
+                }
+            },
+            cx,
+        );
+    }
+
+    /// 选中 chip 删除。
+    pub(super) fn chip_del(&mut self, ri: usize, ei: usize, cx: &mut Context<Self>) {
+        let sec = self.layout_sec().unwrap_or_default();
+        self.commit_rows(
+            &sec,
+            |rows| {
+                if let Some(items) = rows.get_mut(ri).and_then(Self::row_keys_mut) {
+                    items.remove(ei.min(items.len().saturating_sub(1)));
+                }
+            },
+            cx,
+        );
+        self.layout_sel = None;
+    }
+
     /// 段级 rows 数组读写（缺段时创建）。`f` 就地改克隆出的 rows。
     pub(super) fn commit_rows(
         &mut self,
@@ -118,8 +217,45 @@ impl Workspace {
     }
 
     /// 插入 chip（新键输入 Enter）。
+    /// 提交段布局类型（/keyboard/{sec}/type；下拉或自定义输入共用）。
+    pub(super) fn commit_sec_type(&mut self, t: &str, cx: &mut Context<Self>) {
+        let Some(sec) = self.layout_sec() else {
+            return;
+        };
+        let mut r = self.cfg_value();
+        if let Some(m) = r
+            .pointer_mut(&format!("/keyboard/{sec}"))
+            .and_then(Value::as_object_mut)
+        {
+            m.insert("type".into(), Value::String(t.to_string()));
+        }
+        if let Ok(y) = parser::value_to_yaml(&r) {
+            self.mutate_custom(y, cx);
+        }
+        self.layout_sel = None;
+        self.layout_key = None;
+    }
+
     pub(super) fn layout_chip_add(&mut self, kid: &str, cx: &mut Context<Self>) {
-        // 侧列（layout.left / right）追加目标优先
+        // 行内添加（行尾 ＋ 激活）优先：追加到该行
+        if let Some(ri) = self.layout_row_add.take() {
+            let sec = self.layout_sec().unwrap_or_default();
+            self.commit_rows(
+                &sec,
+                |rows| {
+                    while rows.len() <= ri {
+                        rows.push(Value::Array(vec![]));
+                    }
+                    if let Some(items) = rows.get_mut(ri).and_then(Self::row_keys_mut) {
+                        items.push(Value::String(kid.into()));
+                    }
+                },
+                cx,
+            );
+            cx.notify();
+            return;
+        }
+        // 侧列（layout.left / right）追加目标次之
         if let Some(target) = self.layout_list_target.take() {
             let mut root = self.cfg_value();
             let arr = root.pointer_mut(&target).and_then(Value::as_array_mut);
@@ -181,7 +317,8 @@ impl Workspace {
             .flex_row()
             .flex_wrap()
             .gap(rems(0.25))
-            .p(rems(0.75))
+            .px(rems(0.5))
+            .py(rems(0.5))
             .child(
                 div()
                     .text_xs()
@@ -437,7 +574,8 @@ impl Workspace {
                     .flex()
                     .flex_col()
                     .gap(rems(0.25))
-                    .p(rems(0.75))
+                    .px(rems(0.5))
+                    .py(rems(0.5))
                     .child(header)
                     .child(width)
                     .child(slots)
@@ -484,7 +622,8 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap(px(4.))
-            .px(rems(0.75))
+            // 基线 0.5rem（与正文 fields/行卡片同一条线）
+            .px(rems(0.5))
             .pt(rems(0.625))
             .pb(rems(0.5))
             .border_b_1()
@@ -515,82 +654,175 @@ impl Workspace {
                 .child("配置里没有带 keys 的键盘段"),
             Some(sec) => {
                 let mut col = div().flex().flex_col();
-                // 段级 layout
-                col = col.child(self.form_pointer_row(
-                    &format!("/keyboard/{sec}/layout/columns"),
-                    "参考列数",
-                    "uniform 行宽 = 键数/列数；≤0 忽略",
-                    FieldType::Number,
-                    &root,
-                    colors,
-                    false,
-                    window,
-                    cx,
-                ));
-                col = col.child(self.form_pointer_row_opts(
-                    &format!("/keyboard/{sec}/layout/row_align"),
-                    "行对齐",
-                    "uniform=按列宽 / stretch=铺满",
-                    FieldType::Select,
-                    Some(vec!["uniform".into(), "stretch".into()]),
-                    &root,
-                    colors,
-                    false,
-                    window,
-                    cx,
-                ));
-                col = col.child(self.form_pointer_row_opts(
-                    &format!("/keyboard/{sec}/type"),
-                    "段类型",
-                    "full/t9/stroke/handwriting/columns；缺省按段名推断",
-                    FieldType::Select,
-                    Some(vec![
-                        "full".into(),
-                        "t9".into(),
-                        "stroke".into(),
-                        "handwriting".into(),
-                        "columns".into(),
-                    ]),
-                    &root,
-                    colors,
-                    false,
-                    window,
-                    cx,
-                ));
-                col = col.child(self.form_pointer_row(
-                    &format!("/keyboard/{sec}/schemas"),
-                    "绑定输入方案（schemas）",
-                    "schema id 列表（逗号分隔）；并集追加",
-                    FieldType::StringList,
-                    &root,
-                    colors,
-                    false,
-                    window,
-                    cx,
-                ));
-                col = col.child(self.form_pointer_row_opts(
-                    &format!("/keyboard/{sec}/button_layout"),
-                    "键面布局模式",
-                    "仅 full 段：standard=居中 / compact=左上",
-                    FieldType::Select,
-                    Some(vec!["standard".into(), "compact".into()]),
-                    &root,
-                    colors,
-                    false,
-                    window,
-                    cx,
-                ));
-                col = col.child(self.form_pointer_row(
-                    &format!("/keyboard/{sec}/side_symbols"),
-                    "左侧快捷符号（T9/笔画）",
-                    "字符串列表（逗号分隔）；≤4 等分，>4 滚动",
-                    FieldType::StringList,
-                    &root,
-                    colors,
-                    false,
-                    window,
-                    cx,
-                ));
+                // 段级 layout 字段（统一 0.5rem 缩进：fields 0.25 + form_row 0.25，
+                // 与侧列/行卡片/添加行/新键输入同一条基线）
+                let mut fields = div().flex().flex_col();
+                fields = fields
+                    .child(self.form_pointer_row(
+                        &format!("/keyboard/{sec}/layout/columns"),
+                        "uniform 列数",
+                        "uniform 行宽 = 键数 ÷ 此列数；未设/≤0 忽略",
+                        FieldType::Number,
+                        &root,
+                        colors,
+                        false,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row_opts(
+                        &format!("/keyboard/{sec}/layout/row_align"),
+                        "行对齐",
+                        "uniform=按列宽 / stretch=铺满",
+                        FieldType::Select,
+                        Some(vec!["uniform".into(), "stretch".into()]),
+                        &root,
+                        colors,
+                        false,
+                        window,
+                        cx,
+                    ))
+                    .child({
+                        // 布局类型：下拉（已知 ∪ 配置出现 ∪ 当前值）+ 自定义输入。
+                        // type = 段的渲染形态（full 全键盘/t9/笔画/手写/面板三列）；
+                        // 行键排列是 layout.rows（键面布局），两者不同层。
+                        let cur_type = ops::get_by_pointer(&root, &format!("/keyboard/{sec}/type"))
+                            .and_then(Value::as_str)
+                            .unwrap_or("")
+                            .to_string();
+                        let mut type_opts: Vec<String> = [
+                            "full",
+                            "t9",
+                            "stroke",
+                            "handwriting",
+                            "columns",
+                        ]
+                        .iter()
+                        .map(|s| s.to_string())
+                        .collect();
+                        if let Some(kb) = root.pointer("/keyboard").and_then(Value::as_object) {
+                            for sv in kb.values() {
+                                if let Some(t) = sv.get("type").and_then(Value::as_str) {
+                                    if !type_opts.contains(&t.to_string()) {
+                                        type_opts.push(t.to_string());
+                                    }
+                                }
+                            }
+                        }
+                        if !cur_type.is_empty() && !type_opts.contains(&cur_type) {
+                            type_opts.push(cur_type.clone());
+                        }
+                        // 未声明 type：下拉回显 Xime sectionKindOf 推断值
+                        // （t9/stroke/handwriting 段名即类型，其余 full）——
+                        // 只作显示，用户改动才落盘
+                        let shown = if cur_type.is_empty() {
+                            if matches!(sec.as_str(), "t9" | "stroke" | "handwriting") {
+                                sec.clone()
+                            } else {
+                                "full".to_string()
+                            }
+                        } else {
+                            cur_type.clone()
+                        };
+                        if self.sec_type_items != type_opts {
+                            self.sec_type_items = type_opts.clone();
+                            self.sec_type_select.update(cx, |s, cx| {
+                                s.set_items(type_opts.clone(), window, cx)
+                            });
+                        }
+                        let sel_idx = type_opts.iter().position(|o| *o == shown);
+                        let cur_idx = self
+                            .sec_type_select
+                            .read(cx)
+                            .selected_index(cx)
+                            .map(|p| p.row);
+                        if cur_idx != sel_idx {
+                            self.sec_type_select.update(cx, |s, cx| {
+                                s.set_selected_index(sel_idx.map(IndexPath::new), window, cx)
+                            });
+                        }
+                        // 纵排行（与 form_row 同构：标签 → 描述 → 全宽控件）
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(2.))
+                            .py(px(5.))
+                            .px(rems(0.25))
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_col()
+                                    .gap(px(1.))
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .font_medium()
+                                            .text_color(colors.foreground)
+                                            .child("布局类型"),
+                                    )
+                                    .child(
+                                        div()
+                                            .text_xs()
+                                            .text_color(colors.muted_foreground)
+                                            .overflow_hidden()
+                                            .whitespace_nowrap()
+                                            .text_ellipsis()
+                                            .child("段的渲染形态：全键盘/九键/笔画/手写/面板三列；缺省按段名推断"),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .child(
+                                        Select::new(&self.sec_type_select)
+                                            .id("layout-sec-type")
+                                            .small()
+                                            .w_full(),
+                                    ),
+                            )
+                            .child(
+                                div()
+                                    .flex()
+                                    .flex_row()
+                                    .pl(px(2.))
+                                    .child(div().flex_1().child(
+                                        Input::new(&self.layout_sec_type_new).cleanable(true),
+                                    )),
+                            )
+                    })
+                    .child(self.form_pointer_row(
+                        &format!("/keyboard/{sec}/schemas"),
+                        "绑定输入方案（schemas）",
+                        "schema id 列表（逗号分隔）；并集追加",
+                        FieldType::StringList,
+                        &root,
+                        colors,
+                        false,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row_opts(
+                        &format!("/keyboard/{sec}/button_layout"),
+                        "键面布局模式",
+                        "仅 full 段：standard=居中 / compact=左上",
+                        FieldType::Select,
+                        Some(vec!["standard".into(), "compact".into()]),
+                        &root,
+                        colors,
+                        false,
+                        window,
+                        cx,
+                    ))
+                    .child(self.form_pointer_row(
+                        &format!("/keyboard/{sec}/side_symbols"),
+                        "左侧快捷符号（T9/笔画）",
+                        "字符串列表（逗号分隔）；≤4 等分，>4 滚动",
+                        FieldType::StringList,
+                        &root,
+                        colors,
+                        false,
+                        window,
+                        cx,
+                    ));
+                col = col.child(div().px(rems(0.25)).child(fields));
                 // 面板/T9 侧列（left / right）
                 for (side, label) in [
                     ("left", "左列（键柱/单键）"),
@@ -619,8 +851,11 @@ impl Workspace {
                     );
                 }
                 for (ri, row) in rows.iter().enumerate() {
+                    // 卡片缩进 0.25：边框与 fields/侧列/添加行的 0.5rem 基线对齐
                     col =
-                        col.child(self.render_layout_row(colors, &sec, ri, row, &root, window, cx));
+                        col.child(div().px(rems(0.25)).pb(rems(0.25)).child(
+                            self.render_layout_row(colors, &sec, ri, row, &root, window, cx),
+                        ));
                 }
                 // 添加行
                 let weak_a = weak.clone();
@@ -673,6 +908,8 @@ impl Workspace {
 
         div().flex_1().flex().flex_col().child(
             div()
+                .flex_1()
+                .min_h_0()
                 .flex()
                 .flex_col()
                 .overflow_y_scrollbar()
@@ -841,21 +1078,33 @@ impl Workspace {
             });
         }
 
-        // chips
+        // chips：裸药丸（点击选中 → 键检查器；拖拽换位/跨行移动）
+        // + 行尾 ＋ 内联添加；操作按钮收进选中操作条（不再每 chip 三枚）
         let elems = Self::row_elems(row);
-        let mut chip_row = div().flex().flex_row().flex_wrap().gap(rems(0.25));
+        let mut chip_row = div()
+            .flex()
+            .flex_row()
+            .flex_wrap()
+            .items_center()
+            .gap(rems(0.25));
         for (ei, elem) in elems.iter().enumerate() {
             let id = Self::chip_id(elem);
             let selected = self.layout_sel == Some((ri, ei));
-            let w_mv = weak.clone();
-            let sec_r = sec.to_string();
+            let w_sel = weak.clone();
+            let w_drop = weak.clone();
+            let id_click = id.clone();
             let mut chip = div()
-                .id(gpui_kit::ElementId::from(format!("lay-chip-{ri}-{ei}")))
                 .cursor_pointer()
+                .flex()
+                .flex_row()
+                .items_center()
                 .text_xs()
-                .px(rems(0.5))
-                .py(rems(0.125))
+                .px(rems(0.375))
+                .py(px(2.))
                 .rounded_md()
+                .when(selected, |s| {
+                    s.border_1().border_color(colors.primary.opacity(0.6))
+                })
                 .bg(if selected {
                     colors.sidebar_accent.opacity(0.8)
                 } else {
@@ -867,66 +1116,35 @@ impl Workspace {
                     colors.muted_foreground
                 })
                 .child(id.clone());
-            let id_click = id.clone();
-            chip = chip.on_mouse_down(MouseButton::Left, {
-                let w = w_mv.clone();
-                move |_, _, cx| {
-                    if let Some(this) = w.upgrade() {
-                        this.update(cx, |t, cx| {
-                            t.layout_sel = Some((ri, ei));
-                            t.layout_key = Some(id_click.clone());
-                            cx.notify();
-                        });
+            // 拖拽换位/跨行（Div 无 on_drag 方法，走 Interactivity 固有 API）
+            chip.interactivity().on_drag(
+                ChipDrag {
+                    ri,
+                    ei,
+                    id: id.clone(),
+                },
+                |v: &ChipDrag, _, _, cx| cx.new(|_| ChipGhost(v.id.clone())),
+            );
+            chip.interactivity().on_drop({
+                move |ev: &ChipDrag, _, cx| {
+                    if let Some(this) = w_drop.upgrade() {
+                        this.update(cx, |t, cx| t.chip_drop(ev, ri, ei, cx));
                     }
                 }
             });
-            // ◀ ▶ ✕
-            for (op, dir) in [("◀", -1isize), ("▶", 1), ("✕", 0)] {
-                let w = weak.clone();
-                let sec_o = sec_r.clone();
-                chip = chip.child(
-                    div()
-                        .id(gpui_kit::ElementId::from(format!(
-                            "lay-chipop-{ri}-{ei}-{op}"
-                        )))
-                        .cursor_pointer()
-                        .text_xs()
-                        .px(rems(0.25))
-                        .text_color(colors.muted_foreground)
-                        .hover(|s| s.text_color(colors.foreground))
-                        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
-                            if let Some(this) = w.upgrade() {
-                                this.update(cx, |t, cx| {
-                                    let sec = sec_o.clone();
-                                    t.commit_rows(
-                                        &sec,
-                                        |rows| {
-                                            if let Some(items) =
-                                                rows.get_mut(ri).and_then(Self::row_keys_mut)
-                                            {
-                                                match dir {
-                                                    -1 if ei > 0 => items.swap(ei - 1, ei),
-                                                    1 if ei + 1 < items.len() => {
-                                                        items.swap(ei, ei + 1)
-                                                    }
-                                                    _ if dir == 0 => {
-                                                        items.remove(
-                                                            ei.min(items.len().saturating_sub(1)),
-                                                        );
-                                                    }
-                                                    _ => {}
-                                                }
-                                            }
-                                        },
-                                        cx,
-                                    );
-                                    t.layout_sel = None;
-                                });
-                            }
-                        })
-                        .child(op),
-                );
-            }
+            let chip = chip
+                .id(gpui_kit::ElementId::from(format!("lay-chip-{ri}-{ei}")))
+                .on_mouse_down(MouseButton::Left, {
+                    move |_, _, cx| {
+                        if let Some(this) = w_sel.upgrade() {
+                            this.update(cx, |t, cx| {
+                                t.layout_sel = Some((ri, ei));
+                                t.layout_key = Some(id_click.clone());
+                                cx.notify();
+                            });
+                        }
+                    }
+                });
             chip_row = chip_row.child(chip);
         }
         if elems.is_empty() {
@@ -937,6 +1155,106 @@ impl Workspace {
                     .child("（空行）"),
             );
         }
+        // 行尾添加：＋ chip → 内联输入（共享 new-key 输入框，Enter 提交）
+        if self.layout_row_add == Some(ri) {
+            let w_off = weak.clone();
+            chip_row = chip_row
+                .child(
+                    div()
+                        .w(px(90.))
+                        .child(Input::new(&self.layout_new_key).cleanable(true)),
+                )
+                .child(
+                    div()
+                        .id(gpui_kit::ElementId::from(format!("lay-rowadd-off-{ri}")))
+                        .cursor_pointer()
+                        .text_xs()
+                        .px(rems(0.25))
+                        .text_color(colors.muted_foreground)
+                        .hover(|s| s.text_color(colors.foreground))
+                        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                            if let Some(this) = w_off.upgrade() {
+                                this.update(cx, |t, _| t.layout_row_add = None);
+                            }
+                        })
+                        .child("✕"),
+                );
+        } else {
+            let w_add = weak.clone();
+            chip_row = chip_row.child(
+                div()
+                    .id(gpui_kit::ElementId::from(format!("lay-rowadd-{ri}")))
+                    .cursor_pointer()
+                    .text_xs()
+                    .px(rems(0.375))
+                    .py(px(2.))
+                    .rounded_md()
+                    .text_color(colors.muted_foreground)
+                    .hover(|s| s.text_color(colors.foreground))
+                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                        if let Some(this) = w_add.upgrade() {
+                            this.update(cx, |t, cx| {
+                                t.layout_row_add = Some(ri);
+                                t.layout_sel = None;
+                                cx.notify();
+                            });
+                        }
+                    })
+                    .child("＋"),
+            );
+        }
+
+        // 选中操作条（chip 被选中才出现）：左移/右移/删除
+        let op_bar = if self.layout_sel.is_some_and(|(r, _)| r == ri) {
+            let sel_id = self
+                .layout_sel
+                .and_then(|(_, e)| Self::row_elems(row).get(e).map(Self::chip_id));
+            let mut bar = div()
+                .flex()
+                .flex_row()
+                .items_center()
+                .gap(rems(0.25))
+                .pt(px(2.))
+                .child(
+                    div()
+                        .text_xs()
+                        .text_color(colors.muted_foreground)
+                        .child(format!("{} ", sel_id.unwrap_or_default())),
+                );
+            for op in ["◀", "▶", "✕"] {
+                let w_op = weak.clone();
+                bar = bar.child(
+                    div()
+                        .id(gpui_kit::ElementId::from(format!("lay-op-{ri}-{op}")))
+                        .cursor_pointer()
+                        .text_xs()
+                        .px(rems(0.375))
+                        .rounded_sm()
+                        .bg(colors.sidebar.opacity(0.4))
+                        .text_color(colors.muted_foreground)
+                        .hover(|s| s.text_color(colors.foreground))
+                        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                            let Some(this) = w_op.upgrade() else {
+                                return;
+                            };
+                            this.update(cx, |t, cx| {
+                                let Some((r, e)) = t.layout_sel else {
+                                    return;
+                                };
+                                match op {
+                                    "◀" => t.chip_shift(r, e, -1, cx),
+                                    "▶" => t.chip_shift(r, e, 1, cx),
+                                    _ => t.chip_del(r, e, cx),
+                                }
+                            });
+                        })
+                        .child(op),
+                );
+            }
+            bar
+        } else {
+            div()
+        };
 
         // 行宽（对象行才展示）
         let width_row = if is_object {
@@ -964,7 +1282,8 @@ impl Workspace {
             .border_1()
             .border_color(colors.sidebar_border)
             .child(head)
-            .child(chip_row);
+            .child(chip_row)
+            .child(op_bar);
         if let Some(wr) = width_row {
             card = card.child(wr);
         }
@@ -1107,6 +1426,9 @@ impl Workspace {
             .flex_wrap()
             .items_center()
             .gap(rems(0.25))
+            // 基线 0.5rem（与 fields/行卡片/添加行同一条线）
+            .px(rems(0.5))
+            .pt(rems(0.5))
             .child(
                 div()
                     .text_xs()
@@ -1205,7 +1527,8 @@ impl Workspace {
             .flex()
             .flex_col()
             .gap(rems(0.25))
-            .p(rems(0.75))
+            .px(rems(0.5))
+            .py(rems(0.5))
             .border_t_1()
             .border_color(colors.sidebar_border)
             .child(bar);

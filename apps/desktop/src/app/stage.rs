@@ -11,8 +11,9 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) -> Div {
         let weak = cx.entity().downgrade();
-        // 视图列表：键盘页（无 section 时单页 qwerty）+ YAML
-        let mut views: Vec<(String, bool)> = if self.sections.is_empty() {
+        // 视图列表：布局段（无 section 时单页 qwerty）；YAML 由「键盘 | YAML」
+        // 分段开关切换，不进布局下拉
+        let views: Vec<(String, bool)> = if self.sections.is_empty() {
             vec![("qwerty".to_string(), !self.stage_yaml)]
         } else {
             self.sections
@@ -20,7 +21,6 @@ impl Workspace {
                 .map(|s| (s.clone(), !self.stage_yaml && self.stage_section == *s))
                 .collect()
         };
-        views.push(("YAML".to_string(), self.stage_yaml));
         let labels: Vec<String> = views.iter().map(|(label, _)| label.clone()).collect();
         let selected = views.iter().position(|(_, a)| *a).unwrap_or(0);
         if self.stage_view_items != labels {
@@ -39,8 +39,36 @@ impl Workspace {
             });
         }
 
-        // 画布内容：YAML 卡片 / 键盘画板
+        // 画布内容：YAML 源码编辑器 / 键盘画板
         let content: Div = if self.stage_yaml {
+            // 格式化消费（on_mouse_down 无 Window）
+            if self.yaml_format_pending {
+                self.yaml_format_pending = false;
+                match self.normalized_yaml() {
+                    Ok(y) => {
+                        self.yaml_editor
+                            .update(cx, |e, cx| e.set_value(y.clone(), window, cx));
+                        self.commit_yaml(y, cx);
+                        self.status = "已格式化（不保留注释）".into();
+                    }
+                    Err(e) => self.status = format!("格式化失败：{e}").into(),
+                }
+            }
+            // 非聚焦时跟随 custom_text（表单/撤销/布局改动同步进编辑器）
+            let cur = self.yaml_editor.read(cx).value().to_string();
+            if cur != self.project.custom_text {
+                let fh = self.yaml_editor.focus_handle(cx);
+                if !fh.is_focused(window) {
+                    self.yaml_editor.update(cx, |e, cx| {
+                        e.set_value(self.project.custom_text.clone(), window, cx)
+                    });
+                }
+            }
+            let issues = self
+                .validation
+                .as_ref()
+                .map(|v| (v.errors, v.warnings))
+                .unwrap_or((0, 0));
             let title = format!(
                 "{} · {} 行",
                 self.project.meta.custom,
@@ -76,22 +104,43 @@ impl Workspace {
                                     .child(title),
                             )
                             .child(div().flex_1())
+                            .child({
+                                let w = weak.clone();
+                                div()
+                                    .id("yaml-format")
+                                    .cursor_pointer()
+                                    .text_xs()
+                                    .px(rems(0.5))
+                                    .py(rems(0.125))
+                                    .rounded_md()
+                                    .bg(colors.sidebar_accent.opacity(0.5))
+                                    .hover(|s| s.bg(colors.sidebar_accent.opacity(0.8)))
+                                    .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                        if let Some(this) = w.upgrade() {
+                                            this.update(cx, |t, cx| {
+                                                t.yaml_format_pending = true;
+                                                cx.notify();
+                                            });
+                                        }
+                                    })
+                                    .child("格式化")
+                            })
                             .child(
                                 div()
                                     .text_xs()
                                     .text_color(colors.muted_foreground)
-                                    .child("在右栏「YAML」页签编辑"),
+                                    .child(format!("{} 错 / {} 警", issues.0, issues.1)),
+                            )
+                            .child(
+                                div()
+                                    .text_xs()
+                                    .text_color(colors.muted_foreground)
+                                    .child("与表单双向同步"),
                             ),
                     )
-                    .child(
-                        div().flex_1().overflow_y_scrollbar().p(rems(1.)).child(
-                            div()
-                                .font_family("Menlo")
-                                .text_sm()
-                                .text_color(colors.foreground)
-                                .child(self.project.custom_text.clone()),
-                        ),
-                    ),
+                    .child(div().flex_1().overflow_hidden().child(
+                        Editor::new(&self.yaml_editor).h(gpui_kit::DefiniteLength::Fraction(1.0)),
+                    )),
             )
         } else {
             let sec_label = if self.stage_section.is_empty() {
@@ -280,44 +329,86 @@ impl Workspace {
                             .child(base_line),
                     ),
             )
-            .child(
-                div()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .gap(rems(0.5))
-                    .child(self.stage_dark_seg(colors, &weak))
-                    .child(
-                        div()
-                            .flex()
-                            .flex_row()
-                            .items_center()
-                            .gap(rems(0.25))
-                            .rounded_md()
-                            .bg(colors.muted)
-                            .px(rems(0.5))
-                            .py(px(3.))
-                            .text_xs()
-                            .text_color(colors.muted_foreground)
-                            .child(div().size(px(6.)).rounded_full().bg(colors.primary))
-                            .child(format!(
-                                "{mode_label} · {0}",
-                                device_label(self.stage_device)
-                            )),
-                    )
-                    .child(
-                        div()
-                            .text_xs()
-                            .text_color(colors.muted_foreground)
-                            .child("布局"),
-                    )
-                    .child(
-                        Select::new(&self.stage_view_select)
-                            .id("stage-view-select")
-                            .small()
-                            .w(px(168.)),
-                    ),
-            );
+            .child({
+                // 键盘专属控件（明暗/预览态设备/布局段）仅键盘视图显示；
+                // YAML 视图有自己的标题栏（文件名/格式化/错警），只留视图开关
+                let mut row = div().flex().flex_row().items_center().gap(rems(0.5));
+                if !self.stage_yaml {
+                    row = row
+                        .child(self.stage_dark_seg(colors, &weak))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_row()
+                                .items_center()
+                                .gap(rems(0.25))
+                                .rounded_md()
+                                .bg(colors.muted)
+                                .px(rems(0.5))
+                                .py(px(3.))
+                                .text_xs()
+                                .text_color(colors.muted_foreground)
+                                .child(div().size(px(6.)).rounded_full().bg(colors.primary))
+                                .child(format!(
+                                    "{mode_label} · {0}",
+                                    device_label(self.stage_device)
+                                )),
+                        )
+                        .child(
+                            div()
+                                .text_xs()
+                                .text_color(colors.muted_foreground)
+                                .child("布局"),
+                        )
+                        .child(
+                            Select::new(&self.stage_view_select)
+                                .id("stage-view-select")
+                                .small()
+                                .w(px(168.)),
+                        );
+                }
+                // 源码视图开关（键盘画板 ⇄ YAML 编辑器）：不进下拉，直达
+                row = row.child({
+                    let w_src = weak.clone();
+                    let seg =
+                        |label: &'static str, on: bool, w: &gpui_kit::WeakEntity<Workspace>| {
+                            let w = w.clone();
+                            div()
+                                .id(gpui_kit::ElementId::from(format!("stage-src-{label}")))
+                                .cursor_pointer()
+                                .text_xs()
+                                .px(rems(0.5))
+                                .py(px(2.))
+                                .rounded_sm()
+                                .when(on, |s| s.bg(colors.sidebar_accent.opacity(0.7)))
+                                .text_color(if on {
+                                    colors.foreground
+                                } else {
+                                    colors.muted_foreground
+                                })
+                                .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                                    if let Some(this) = w.upgrade() {
+                                        this.update(cx, |t, cx| {
+                                            t.stage_yaml = label == "YAML";
+                                            cx.notify();
+                                        });
+                                    }
+                                })
+                                .child(label)
+                        };
+                    div()
+                        .flex()
+                        .flex_row()
+                        .items_center()
+                        .gap(px(2.))
+                        .rounded_md()
+                        .bg(colors.muted.opacity(0.6))
+                        .p(px(2.))
+                        .child(seg("键盘", !self.stage_yaml, &w_src))
+                        .child(seg("YAML", self.stage_yaml, &w_src))
+                });
+                row
+            });
 
         div()
             .size_full()

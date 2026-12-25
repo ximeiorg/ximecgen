@@ -211,10 +211,23 @@ fn validate_metadata(
     }
 
     if let Some(p) = meta.get("platform") {
-        if p.as_str() != Some("android") {
+        // 多选超集：标量字符串（Xime 原生形态）或数组（多选落盘）
+        let vals: Vec<&str> = match p {
+            Value::Array(items) => items.iter().filter_map(|v| v.as_str()).collect(),
+            other => other.as_str().into_iter().collect(),
+        };
+        let unknown: Vec<&str> = vals
+            .iter()
+            .copied()
+            .filter(|s| *s != "android" && *s != "harmonyos")
+            .collect();
+        if !unknown.is_empty() {
             warn(
                 warnings,
-                format!("metadata/platform 通常为 android，当前为 {}", p),
+                format!(
+                    "metadata/platform 通常为 android / harmonyos，当前含 {}",
+                    unknown.join(", ")
+                ),
             );
         }
     }
@@ -1305,5 +1318,30 @@ fn validate_gesture(
             path,
             "手势必须是字符串或 {label, action, value, display} 对象",
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// metadata.platform：标量 android 静默；harmonyos/数组放行；未知值告警。
+    #[test]
+    fn platform_scalar_array_warns() {
+        let platform_warns = |p: Value| {
+            let cfg = json!({"metadata": {"platform": p}});
+            validate(&cfg)
+                .warnings
+                .into_iter()
+                .filter(|w| w.contains("metadata/platform"))
+                .collect::<Vec<_>>()
+        };
+        assert!(platform_warns(json!("android")).is_empty());
+        assert!(platform_warns(json!("harmonyos")).is_empty());
+        assert!(platform_warns(json!(["android", "harmonyos"])).is_empty());
+        assert_eq!(platform_warns(json!("ios")).len(), 1);
+        let w = platform_warns(json!(["android", "ios"]));
+        assert!(w.iter().any(|x| x.contains("ios")), "{w:?}");
     }
 }

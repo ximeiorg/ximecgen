@@ -475,3 +475,14 @@ fn rows_fold_to_flow_style() {
     let back: Value = parser::yaml_to_value(&y).unwrap();
     assert_eq!(back, v);
 }
+
+/// ConfigError::summary：saphyr 解析错误带多行代码框，UI 错误条只取首行。
+#[test]
+fn config_error_summary_single_line() {
+    let e = parser::yaml_to_value("keyboard:\n  colors:\n    a: 1\n\n  :\n  b: 2\n").unwrap_err();
+    let full = e.to_string();
+    let s = e.summary();
+    assert!(s.starts_with("YAML 解析错误"), "{s}");
+    assert!(!s.contains('\n'), "摘要必须单行：{s:?}");
+    assert!(full.contains('\n'), "完整错误应带代码框：{full:?}");
+}

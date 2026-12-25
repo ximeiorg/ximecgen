@@ -225,11 +225,13 @@ fn build_key(
     let mut content: Vec<Node> = Vec::new();
 
     if !panel && id == "space" {
-        // 空格键：主文案（英文态 "English"/方案名）+ 左下「空格」提示
+        // 空格键：主文案（英文态 "English"；中文态 = 引擎方案名 schemaName，
+        // Xime SpaceKey 14sp——静态预览无引擎，兜底内置默认方案「明月拼音」
+        // luna_pinyin；左下另有「空格」10sp α0.3，勿重复）
         let label = if lctx.ctx.is_ascii {
             "English".to_string()
         } else {
-            lctx.ctx.language.clone().unwrap_or_else(|| "空格".into())
+            "明月拼音".to_string()
         };
         content.push(text_node(
             &label,
@@ -270,7 +272,9 @@ fn build_key(
         }));
     } else {
         // 文本键
-        let label = main_label(tap)
+        let tap_label = main_label(tap);
+        let label = tap_label
+            .clone()
             .or_else(|| {
                 if key.merged || !is_fn || panel {
                     // 自定义/合并/面板键：键面 = id
@@ -280,6 +284,26 @@ fn build_key(
                 }
             })
             .unwrap_or_default();
+        // 键面大小写（Xime）：
+        // 中文态 getKeyDisplayLabel——无 label 回退 id 大写、含字母 label 一律全大写；
+        // ascii 态 asciiKeyFaceText——提交值跟随 shift（按下转大写），
+        // 显式 label ≠ 提交值时保留原样。
+        let shifted = lctx.ctx.shift != crate::ShiftState::Off;
+        let label = if !lctx.ctx.is_ascii {
+            if label.chars().any(|c| c.is_ascii_alphabetic()) {
+                label.to_uppercase()
+            } else {
+                label
+            }
+        } else if shifted
+            && tap_label
+                .as_deref()
+                .is_none_or(|t| t.eq_ignore_ascii_case(&label))
+        {
+            label.to_uppercase()
+        } else {
+            label
+        };
         if !label.is_empty() {
             let size_base = if panel {
                 if is_fn {
