@@ -271,8 +271,27 @@ fn xime_diff_and_sync() {
 }
 
 /// 真实 fixtures 冒烟：snapshot layouts（只读差异报告，不强制一致）。
+///
+/// 缺省 source = SOURCE.json `source.repo_local`（机器相关上游路径）；
+/// 无上游的机器（如 CI runner）优雅跳过——diff/sync 逻辑已由上面三个临时目录用例覆盖。
 #[test]
 fn real_fixtures_smoke() {
+    let manifest = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let source_json = manifest.join("../../fixtures/xime-layouts/SOURCE.json");
+    if let Ok(text) = std::fs::read_to_string(&source_json) {
+        let v: Value = serde_json::from_str(&text).unwrap();
+        let raw = v["source"]["repo_local"].as_str().unwrap_or_default();
+        let expanded = match raw.strip_prefix("~/") {
+            Some(rest) => {
+                std::path::PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(rest)
+            }
+            None => std::path::PathBuf::from(raw),
+        };
+        if !expanded.is_dir() {
+            eprintln!("skip: 上游仓库不存在 {}", expanded.display());
+            return;
+        }
+    }
     let out = run(&["--json", "snapshot", "layouts"]);
     assert!(
         out.status.success(),
