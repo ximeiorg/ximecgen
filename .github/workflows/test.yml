@@ -11,9 +11,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # gpui → zed-font-kit → yeslogic-fontconfig-sys：Linux 构建脚本需 pkg-config fontconfig
-      - name: Install system deps (fontconfig)
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1-dev
+      # fontconfig：gpui → zed-font-kit 构建脚本需 pkg-config
+      # xcb/xkbcommon：gpui X11 后端链接库（gpui/desktop 测试二进制在 Linux 链接）
+      - name: Install system deps (fontconfig + x11 link libs)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libfontconfig1-dev \
+            libxcb1-dev \
+            libxkbcommon-dev \
+            libxkbcommon-x11-dev
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
