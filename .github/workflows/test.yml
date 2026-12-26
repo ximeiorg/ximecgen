@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # gpui → zed-font-kit → yeslogic-fontconfig-sys：Linux 构建脚本需 pkg-config fontconfig
+      - name: Install system deps (fontconfig)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libfontconfig1-dev
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
@@ -31,6 +34,8 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           run_install: false
+          # 根目录无 package.json；packageManager 字段在 web/
+          package_json_file: web/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
