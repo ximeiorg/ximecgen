@@ -1,0 +1,49 @@
+{
+  "description": "Xime-layouts 模板库快照（含 resources；不含 previews/ 预览素材与 git 元数据）",
+  "source": {
+    "repo_local": "~/vscode/xime-layouts",
+    "remote": "git@github.com:ximeiorg/xime-layouts.git",
+    "commit": "fde26dc44f6a3cc52d2c7a9aebaf2cffa808dae5",
+    "commit_date": "2026-12-25T16:19:31+08:00",
+    "license": "GPL-3.0",
+    "license_file": "LICENSE",
+    "piano_sounds_check": {
+      "checked_at": "2026-12-24",
+      "files": 33,
+      "total_size": "~264KB（单文件 5–6KB）",
+      "format": "Ogg Vorbis 单声道 22050 Hz（`file` 实测）",
+      "origin": "与模板同仓库同提交新增（2e7b31cb 2026-12-23，作者 kingzcheung），非独立第三方素材库",
+      "license": "随仓库 GPL-3.0 分发，无独立许可声明；导入 Xime 解压到 rime/sounds/piano/（piano 模板注释：单文件 ≤256KB、≤2 秒、最多 48 个、总计 ≤2MB）",
+      "xime_limits": "见 piano/xime.custom.yaml 头注；Xime 侧按键 sound 字段解析在 KeysConfigHelper.kt（\"sound\" -> ...）"
+    },
+    "worktree_note": "快照取上游工作区内容（fde26dc 之后 christmas/pixel 未提交）；commit 记上游 HEAD fde26dc"
+  },
+  "templates": [
+    "adcd",
+    "christmas",
+    "colorful",
+    "comma_period",
+    "fcitx5",
+    "flypy",
+    "gboard",
+    "liquidglass",
+    "liquidglass-round",
+    "msdouble",
+    "newyear",
+    "no_bubble",
+    "number_rows",
+    "piano",
+    "pixel",
+    "sougou",
+    "wetype",
+    "wubi_compact"
+  ],
+  "layout": "每个模板目录含 xime.custom.yaml + 可选 screenshots/（预览素材，不进布局包）+ themes/、fonts/、sounds/ 等资源",
+  "synced_at": "2026-12-25",
+  "notes": [
+    "用于：解析/合并回归、模板库内置快照对照、导入导出往返测试、预览黄金测试。",
+    "piano 的 sounds/piano/*.ogg 必须完整保留（.xly 往返测试用例）。",
+    "第三方资源（如 piano 音效）许可需在阶段 0 单独核对。",
+    "2026-12-25 同步：上游预览图从根级/images/ 迁到 screenshots/；新增 christmas、newyear、pixel 三模板；adcd 手势/元数据更新（ecb1709）"
+  ]
+}

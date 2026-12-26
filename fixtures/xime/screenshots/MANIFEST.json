@@ -1,0 +1,101 @@
+{
+  "description": "Xime docs/Screenshot 上游参考截图快照（GPL-3.0）",
+  "count": 19,
+  "files": [
+    {
+      "file": "0.jpg",
+      "bytes": 324996,
+      "sha256": "8b74c9f5bbd7c8f27e5728fa19219eac4bf0fb72d395c778502939a20072c131"
+    },
+    {
+      "file": "1.jpg",
+      "bytes": 307242,
+      "sha256": "4dd5c34bcf4ed5089568bca88816e66c5b8eee484aac0db6a4be51635cfb7b60"
+    },
+    {
+      "file": "2.jpg",
+      "bytes": 188356,
+      "sha256": "c1e88c38677a09f829f23f65140fec1b70d8c9d0f970e8a2e19f81545394614b"
+    },
+    {
+      "file": "emoji.jpg",
+      "bytes": 128543,
+      "sha256": "cc3f56c862700133be7c39d44d73447cf46fef9ce51dffe4c6397d9ef82d558b"
+    },
+    {
+      "file": "floating.jpg",
+      "bytes": 146362,
+      "sha256": "86a3897ccdcc9eb837bada805b78529d055d353c668fb5fd8dde4b800e7ce35c"
+    },
+    {
+      "file": "full_keyboard_dark.jpg",
+      "bytes": 109904,
+      "sha256": "ac67fe1d4490edc3d323603c0208ea7bcebad15628b7aea6f35db4df4d48d83a"
+    },
+    {
+      "file": "full_keyboard_light.jpg",
+      "bytes": 100672,
+      "sha256": "3fd6abef5cac3af6a86b17b26dabfdeac8e99207a40ff028db380bfaf8955639"
+    },
+    {
+      "file": "hw.png",
+      "bytes": 79870,
+      "sha256": "cce7771769e4360285bf4240cd0f74083b1081b64dc4276f95f86c3edfafbe42"
+    },
+    {
+      "file": "hw2.png",
+      "bytes": 64396,
+      "sha256": "9d348a63e45544d804466cac87f31d742e82d7ac7d0a8deabb4462fa8cda1bcd"
+    },
+    {
+      "file": "number.jpg",
+      "bytes": 71148,
+      "sha256": "78c15c82c3443ae715adf9586571971ec4bedd1579e2929020993ee16bc5201f"
+    },
+    {
+      "file": "plugin_light.jpg",
+      "bytes": 39045,
+      "sha256": "3ba808ce09dbdbb91965a67327042f50ac980b6b7d073c3b9287e9f7f2a7100c"
+    },
+    {
+      "file": "shotcut_light.jpg",
+      "bytes": 45145,
+      "sha256": "af9041b34c1fe5b5f3084eb3414cc6af9d1b53e98c2efc65c7a7fd20b87fb0a0"
+    },
+    {
+      "file": "symbol.jpg",
+      "bytes": 102231,
+      "sha256": "a1443a248b72ead39fa23fca5b5fb33f07e3ff7bd85490e21ac1796be7670d85"
+    },
+    {
+      "file": "t9_pinyin.jpg",
+      "bytes": 93170,
+      "sha256": "f3a84f5622700560b1630381e070c8c1db0dc263230774ae8f577770224060f6"
+    },
+    {
+      "file": "theme_dark.jpg",
+      "bytes": 637728,
+      "sha256": "e29c3ee7c9a0bdcd39486fd08295b10458a2dfe6d997f57c6599efb7c87213a6"
+    },
+    {
+      "file": "theme_light.jpg",
+      "bytes": 407487,
+      "sha256": "cc8472e49a265b9196ef979bc010e98555a8ae6f726af2c83703e32749b3f15f"
+    },
+    {
+      "file": "voice.jpg",
+      "bytes": 51210,
+      "sha256": "0ec104eeb0dddd1cb131e017c3e11664360b90404ea7a45b11e6787166f30675"
+    },
+    {
+      "file": "全键盘_下滑_light.jpg",
+      "bytes": 50711,
+      "sha256": "9b3d70da9274033753d2fd4227fb601fb88e6b89e6adc0ab21a1845d8c484927"
+    },
+    {
+      "file": "扩展商店.png",
+      "bytes": 212260,
+      "sha256": "93f50a6b38df22ede8cd278059d4beea4b5b0eb1ce486056d6571f52810537bd"
+    }
+  ]
+}

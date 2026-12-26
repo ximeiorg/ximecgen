@@ -1,0 +1,136 @@
+name: CLI Release
+
+# ximecgen-cli 三平台二进制（阶段 3.4：release 附带各平台二进制与安装说明）。
+# 触发：tag `cli-v*` 或手动 dispatch；产物：tar.gz/zip + SHA256SUMS + 安装说明。
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 发布 tag（如 cli-v0.1.0）
+        required: true
+  push:
+    tags:
+      - 'cli-v*'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            target: aarch64-apple-darwin
+            archive: tar.gz
+          - os: macos-latest
+            target: x86_64-apple-darwin
+            archive: tar.gz
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive: tar.gz
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+            archive: zip
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          key: cli-${{ matrix.target }}
+
+      - name: Build
+        run: cargo build --release -p ximecgen-cli --target ${{ matrix.target }}
+
+      - name: Package (unix)
+        if: matrix.archive == 'tar.gz'
+        run: |
+          cd target/${{ matrix.target }}/release
+          mkdir -p stage
+          cp xcg stage/
+          cp ../../README.md stage/ 2>/dev/null || true
+          cp ../../docs/cli-spec.md stage/ 2>/dev/null || true
+          tar czf ../xcg-${{ matrix.target }}.tar.gz -C stage xcg README.md 2>/dev/null \
+            || tar czf ../xcg-${{ matrix.target }}.tar.gz -C stage xcg
+          shasum -a 256 ../xcg-${{ matrix.target }}.tar.gz > ../xcg-${{ matrix.target }}.tar.gz.sha256
+
+      - name: Package (windows)
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          cd target/${{ matrix.target }}/release
+          New-Item -ItemType Directory -Force -Path stage | Out-Null
+          Copy-Item xcg.exe stage/
+          Compress-Archive -Path stage/xcg.exe -DestinationPath ../xcg-${{ matrix.target }}.zip
+          $h = (Get-FileHash ../xcg-${{ matrix.target }}.zip -Algorithm SHA256).Hash.ToLower()
+          "$h  xcg-${{ matrix.target }}.zip" | Set-Content ../xcg-${{ matrix.target }}.zip.sha256
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: cli-${{ matrix.target }}
+          path: |
+            target/${{ matrix.target }}/release/xcg-*
+            !target/${{ matrix.target }}/release/stage/**
+
+  release:
+    name: GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: cli-*
+          merge-multiple: true
+          path: dist
+
+      - name: Install notes
+        run: |
+          cat > dist/INSTALL.md <<'EOF'
+          # ximecgen-cli 安装
+
+          ## macOS / Linux
+          解包后将 `xcg` 放入 PATH：
+          ```sh
+          tar xzf xcg-<target>.tar.gz
+          sudo install -m 755 xcg /usr/local/bin/
+          ```
+
+          ## Windows
+          解压 `xcg-<target>.zip`，将 `xcg.exe` 加入 PATH。
+
+          ## 校验
+          ```sh
+          sha256sum -c xcg-<target>.tar.gz.sha256   # Linux
+          shasum -a 256 -c xcg-<target>.tar.gz.sha256  # macOS
+          ```
+
+          ## 自检
+          ```sh
+          xcg --help
+          xcg selfdesc --json | head
+          ```
+          EOF
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          body_path: dist/INSTALL.md
+          fail_on_unmatched_files: true

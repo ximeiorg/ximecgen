@@ -166,7 +166,7 @@ export default function App() {
             background: 'transparent', color: '#cdd6f4', cursor: 'pointer', fontSize: 12,
           }}>模板</button>
           {!ready && <span style={{ color: '#6c7086' }}>加载引擎…</span>}
-          {ready && !wasmReady() && <span style={{ color: '#f38ba8' }}>WASM 不可用（运行 npm run wasm）</span>}
+          {ready && !wasmReady() && <span style={{ color: '#f38ba8' }}>WASM 不可用（运行 pnpm run wasm）</span>}
           {errCount > 0 && <span style={{ color: '#f38ba8' }}>✗ {errCount} 错误</span>}
           {errCount === 0 && warnCount > 0 && <span style={{ color: '#f9e2af' }}>⚠ {warnCount} 提示</span>}
           {errCount === 0 && warnCount === 0 && config && <span style={{ color: '#a6e3a1' }}>✓ 校验通过</span>}

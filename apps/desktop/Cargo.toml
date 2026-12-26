@@ -1,0 +1,29 @@
+[package]
+name = "ximecgen-desktop"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Xime 配置生成器桌面应用（GPUI Kit 三栏工作台；阶段 4）"
+
+[[bin]]
+name = "ximecgen-desktop"
+path = "src/main.rs"
+
+[dependencies]
+gpui-kit.workspace = true
+# 共享核心（纯 Rust 单向依赖：core ← render ← gpui ← desktop）
+xime-config-core.workspace = true
+xime-versions.workspace = true
+xime-layouts.workspace = true
+xime-device-link.workspace = true
+xime-keyboard-core.workspace = true
+xime-keyboard-render.workspace = true
+xime-keyboard-gpui.workspace = true
+image.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+futures = { version = "0.3.34", default-features = false, features = ["std", "async-await"] }
+
+[lints]
+workspace = true

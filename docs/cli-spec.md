@@ -1,0 +1,105 @@
+# CLI 规格（cli-spec）
+
+> 状态：阶段 1/2/3 已落地（源自计划 §3.11，落地 `apps/cli`，二进制名 **`xcg`**）；阶段 7（`device`）与少量收口项见 §8。输出信封/退出码/自描述 schema 为实现依据。
+> 定位：AI / 脚本 / CI 不经过 GUI 完成「读配置 → 查询字段与版本能力 → 修改 → 校验 → 渲染预览 → 导出/导入」闭环；与桌面端共享 core/versions/layouts/render，不依赖 GPUI。
+
+## 1. 设计原则（实现约束）
+
+- **机器可读优先**：所有命令支持 `--json`，统一信封 `{ schemaVersion, ok, data, error }`；默认人类可读；`--json` 输出禁止混入人类提示；非 TTY 不输出颜色/进度动画；日志走 stderr。
+- **稳定退出码**：`0` 成功；`1` 校验/操作失败；`2` 用法错误；`3` 未找到；`4` 版本不兼容（按需细化）。
+- **错误结构**：`{ code, message, path, hint }`，`path` 为 JSON Pointer，可定位到字段；未知动作/命令/预设告警复用同结构。
+- **可脚本化**：`-` 表示 stdin/stdout；非交互永不提问（破坏性操作显式 `--yes`/`--force`）；原子写（`--atomic`，失败不留半成品）；`--dry-run` 输出变化不落盘。
+- **同一文档模型**：操作走 WorkingDocument + ops（保留字段顺序/未知字段/YAML 1.2 `y/n` 字符串）；导出规范化不保留注释；修改先经过 validate。
+- **可发现性（AI 自描述）**：`help --json` / `commands --json`（命令树、参数、输出 schema 版本）；`schema --json`（字段描述/默认/版本/平台）；`actions --json`（动作/命令/图标 token，见 `docs/action-registry.md`）；`version features`（特性矩阵）。
+- **安全边界**：路径限制在项目/指定文件内；`.xly` 解包白名单 + 防路径穿越（不执行包内脚本）；网络命令（模板远端同步、设备推送）显式参数开启。
+
+## 2. 命令树（与计划 §3.11.2 一致）
+
+```
+xcg
+├── project   init / import / info / set-version / save|format
+├── doc       get / describe / set / remove / apply(--ops) / resolve / validate
+│             / compat / diff / schema / actions
+├── template  list / show / use / sync
+├── resource  list / add / remove
+├── version   list / show / features / matrix
+├── preview   render / scene / hitmap
+├── export    export(yaml|xly) / import / bundle
+├── device    scan / push            （阶段 7）
+└── tools     help / commands / schema-version / completions
+```
+
+关键参数（完整以计划为准）：`render --out <png> [--device phone|landscape|tablet] [--section <s>] [--dark|--light] [--scheme <id>] [--scale <f>] [--width <dp>] [--interaction '<key>:<gesture>'] [--meta <json>]`；`apply --ops <file|-> [--dry-run] [--atomic]`；`compat --target <v>`（可选清理）。
+
+## 3. JSON 输出信封
+
+```json
+{
+  "schemaVersion": "ximecgen.cli/1",
+  "ok": true,
+  "data": { },
+  "error": { "code": "...", "message": "...", "path": "/keyboard/qwerty/keys/q", "hint": "..." }
+}
+```
+
+- `schemaVersion` 随命令输出结构变更递增（`tools schema-version` 查询当前值）。
+- 失败信封：`ok: false` + `error`；退出码按 §1 映射。
+
+## 4. ops 语法（doc apply）
+
+- 文件/stdin JSON 数组，每项 `{ op, path, value }`；`op ∈ set / remove / add / insert / replace / rename`（与桌面编辑器共用）。
+- `set` 值支持 `--type yaml|json` 或字符串自动识别（标量/内联）；列表整段替换语义与合并规则一致（`docs/config-merge-rules.md`）。
+
+## 5. AI 典型工作流
+
+1. `template list --json` → `project init --template <id> --dir <path>`。
+2. `doc schema --target latest --json` / `doc describe <dir> <pointer> --json`。
+3. `doc apply <dir> --ops - --dry-run --json` → 确认后去掉 dry-run 执行。
+4. `doc validate --json` → 按 `path`/`code` 修正。
+5. `preview render --out preview.png --device phone --dark --section qwerty --interaction 'q:long_press' --meta meta.json`（多设备/状态批量）。
+6. `export --format xly --out <file.xly>` 或 `device push`。
+
+## 6. 分阶段落地
+
+| 阶段 | 命令 |
+| --- | --- |
+| 1 | `project` 基础、`doc get/set/remove/apply/resolve/validate/compat/diff/schema/actions`、`version list/show/features/matrix`、`tools help/commands/schema-version` |
+| 2 | `preview render/scene/hitmap`（接 xime-keyboard-render） |
+| 3 | `template list/show/use/sync`、`resource list/add/remove`、`export/import/bundle` |
+| 7 | `device scan/push` |
+
+## 7. 验收
+
+- 无 GUI Linux CI 闭环：模板 → 修改 → 校验 → PNG 渲染 → 导出 `.xly`。
+- `--json` 有 schemaVersion 与稳定结构；错误可定位 path/code；退出码符合约定；`--dry-run` 不写盘；原子写无半成品。
+- `help/commands --json` 自描述完整；关键命令有 shell 冒烟测试与 AI 工作流集成测试。
+- 同一工程 CLI 与桌面端产出的 Resolved/Scene/PNG 一致（共享逻辑 + 黄金测试）。
+
+## 8. 现状与缺口
+
+- 阶段 1 已落地（`apps/cli`）：
+  - 命令树 `project init/import/info/set-version`、`doc get/set/remove/apply/resolve/validate/compat/diff/describe/schema/actions`、`version list/show/features/matrix`、`tools help/commands/schema-version`、`export`。
+  - 统一信封 `{schemaVersion:"ximecgen.cli/1", ok, data, error{code,message,path,hint}}`；`--json` 全局；退出码 0/1/2/3/4（`compat --strict` 不满足 → 4）。
+  - `-` stdin/stdout、`@file` 文件参数、`--dry-run`、`--atomic`（临时文件 + rename）。
+  - ops 批量格式 `set/add/remove/insert/replace/rename`（`rename` 的 `value` 为新路径）；`walk_to_parent` 新建容器按 `ARRAY_FIELDS` 白名单判定数组/对象（`keys` 数字形态键为对象）。
+  - `doc resolve` 接 `xime-config-core::resolved`（基座快照 + CapabilitySet 门控 + `unsupported_fields`）；`doc compat` 接 `compat` 报告（不支持字段/资源要求/app_version 建议/`--prune` 清理）。
+  - 集成测试 `tests/cli_test.rs`：AI 典型工作流闭环 + 信封/退出码（5 用例）。
+- 阶段 2 已落地：
+  - `preview render/scene/hitmap`（`preview_cmds.rs`，接 `xime-keyboard-core` 布局 + `xime-keyboard-render`）：`--device/--dark/--section/--scale/--interaction` 参数；PNG 恒写 `-o`（`scene` 仅输出元数据）+ `--meta` JSON（层哈希/键数）；字体 `--font` 可重复、缺省扫工程根/文件同级/cwd 的 `assets/fonts`。
+- 阶段 3 已落地（第一批）：
+  - `template list/show/use`（`template_cmds.rs`，接 `xime-layouts` 内置快照）：`list --target <v>` 兼容标记；`show <id>` 详情（min_app_version/覆盖范围/资源/兼容降级提示）；`use <id> <dir> --target <v> [--no-clobber]` 派生工作副本（配置原样拷入 + `sounds/themes/fonts` 白名单资源拷入 + `project.toml.template` 来源记录）。
+  - `export --format yaml|xly [--force]`：yaml 规范化（含资源工程无 `--force` → `needs-xly` 拦截 exit 1）；xly 打包（根级 custom 规范化 + 白名单资源，`-o` 必填二进制）。
+  - `import <file> [dir] [--target <v>] [--force]`：`.yaml` 校验导入 / `.xly` 安全解包（`xime-layouts::xly`：路径穿越/符号链接/扩展名/压缩炸弹/总量上限，被拒条目报告不中断）；已有工程需 `--force`。
+- 阶段 3 已落地（第二批，阶段 3 收口）：
+  - 远端模板：`template sync [--index <url|path>] [--target <v>]`（`index.ximei.me/layouts/index.yaml` 兼容解析 `xime-layouts::remote`：21 条报告 + builtin/remoteOnly 标记 + 版本兼容判定）；`sync --download <id> --dir <path> [--force]`（当前版本 Release 附件 .xly/.zip/.yaml → ureq 拉取 → sha256 校验 → 复用 import 字节导入；网络代理走 `https_proxy` 环境变量）。
+  - 模板管理：`template save-as <id> <dir> [--title] [--description]`（本地 store `$XIMECGEN_TEMPLATES` > XDG > `~/.local/share/ximecgen/templates`；custom+资源+template.json 派生记录）；`project reset-template <dir> --yes`（恢复 project.toml 记录模板）；`template use --all <root>`（批量派生全部模板）；`template list` 并入本地条目（source=local），`resolve_files` 内置优先/本地回退。
+  - 资源管理：`resource list <dir>`（`xime-layouts::assets::check_resources`：清单/引用/missing/unreferenced/invalid/total_bytes；引用源 `keys.<id>.sound`/`keyboard.fonts.*`/`background{type:image,src}`）；`resource add <dir> <sources...> [--as sounds|themes|fonts] [--dry-run]`（文件/目录/zip/xly 资源包，扩展名推断或显式，`--as` 跳过扩展名白名单）；`resource remove <dir> <names...> --yes`（白名单路径范围校验）。
+  - 快照同步：`snapshot layouts [--source <path>] [--dest <dir>] [--sync]`（模板仓库 ↔ fixtures/xime-layouts；sha256 文件级 diff + 模板级 added/removed/changed/unchanged；sync 重拷 + MANIFEST.json 重生成）；`snapshot xime [...] [--sync]`（base/xime.yaml + config_examples diff；sync 更新 SOURCE.json sha256/synced_at/commit 保留其余字段）。
+  - 测试：`remote_test.rs`（4）+ `template_remote_test.rs`（4，`XIMECGEN_REMOTE_TEST=1` 网络门控）+ `resource_cli_test.rs`（5）+ `snapshot_cli_test.rs`（4）+ `template_roundtrip_test.rs`（2：模板库全遍历 yaml 等价 + 资源模板 xly 字节一致）+ `cli_e2e_test.rs`（2：无 GUI 全链路 use→apply→validate→preview PNG→export xly→import→resolve）；release：`.github/workflows/cli-release.yml`（三平台 matrix + SHA256SUMS + INSTALL）。
+- 审查修正（2026-12）：`doc schema` 字段描述符扩至 175 条（含 `{section}/{key}/{name}` 模板）；`doc describe` 占位匹配；`doc schema --section` 过滤；`doc validate --json` 失败也输出 `data.errors`（按 path 可定位）。
+- 缺口（阶段 3 后续+）：
+  - `device scan/push`（阶段 7，TODO 7.2 未勾；桌面端推送 UI 入口同批）
+  - `template sync` 无本地索引缓存（每次拉取；桌面设置已提供模板源+同步缓存，CLI 尚未复用同一缓存文件）
+  - `xcg mcp` 包装（计划明确「不在首版承诺」）
+- 审查修正（2026-12 第二批）：已补 `tools completions bash|zsh|fish`、`project format/save`、`bundle <dir> --out <dir|.xly>`（目录→各 `<id>.xly`+manifest / 文件→单 zip：`manifest.json`+`<id>/...`）；`doc validate` 输出带 `resources`（工程目录：missing/unreferenced/invalid/totalBytes）与 `compat`（unsupported/appVersion）；`template show` 输出 `requiredFeatures`（含目标是否支持）。
+- 二进制名：`xcg`（包名仍 `ximecgen-cli`，Cargo `[[bin]]` 显式指定；信封 `schemaVersion` 仍为 `ximecgen.cli/1` 不变）。

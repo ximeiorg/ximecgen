@@ -1,0 +1,105 @@
+{
+  "description": "Xime 受支持版本基座快照：历史锚点（v3.0.0 新 schema 边界 / v3.2.0 面板 / v3.5.0 键级外观 / v3.6.0 玻璃键）+ 最近 3 个稳定版本（v3.7.0/v3.7.1/v3.7.2）；最新基线快照见 base/xime.yaml（HEAD eca73d57 + 未提交注释）",
+  "generated_at": "2026-12-25",
+  "upstream": "app/src/main/assets/xime.yaml",
+  "versions": [
+    {
+      "version": "3.0.0",
+      "tag": "v3.0.0",
+      "commit": "e2f5572b84667d0a665e5137a12f397e59472ce1",
+      "tag_date": "2026-10-06",
+      "commit_date": "2026-10-06 10:35:48 +0800",
+      "path": "3.0.0/xime.yaml",
+      "sha256": "01e66eaf81108d32079bb0a189355630a12fa3cf1a4992f3644b9f43ed6436ca",
+      "bytes": 46760,
+      "lines": 775
+    },
+    {
+      "version": "3.2.0",
+      "tag": "v3.2.0",
+      "commit": "60f52247a358d4d526b790b7fb6a45d4010abb3e",
+      "tag_date": "2026-10-15",
+      "commit_date": "2026-10-15 09:21:09 +0800",
+      "path": "3.2.0/xime.yaml",
+      "sha256": "476c16e55f83280c97c90c882a2dd3ed73c6c20ab263d06ea504a93f25b29ed7",
+      "bytes": 70374,
+      "lines": 1049
+    },
+    {
+      "version": "3.5.0",
+      "tag": "v3.5.0",
+      "commit": "e1d10ee7b4f7f730f9af82fd9b4eb7f8f1feddbf",
+      "tag_date": "2026-11-14",
+      "commit_date": "2026-11-14 17:24:21 +0800",
+      "path": "3.5.0/xime.yaml",
+      "sha256": "8646d791eda1ff085416526f93cc95dc6bedcb46c915f75800caa38f77089252",
+      "bytes": 90627,
+      "lines": 1146
+    },
+    {
+      "version": "3.6.0",
+      "tag": "v3.6.0",
+      "commit": "69d60fddae54284f9696fe9b830341fc30524916",
+      "tag_date": "2026-12-10",
+      "commit_date": "2026-12-09 22:15:10 +0800",
+      "path": "3.6.0/xime.yaml",
+      "sha256": "62b39228bcf9ace0da5ed4cd589fee494d83bfde7fc10f463ee29fdc839de856",
+      "bytes": 100185,
+      "lines": 1245
+    },
+    {
+      "version": "3.7.0",
+      "tag": "v3.7.0",
+      "commit": "fdc8e1ab85b4019a0efa2213d4e9824a0be458cf",
+      "tag_date": "2026-12-19",
+      "commit_date": "2026-12-19 16:28:16 +0800",
+      "path": "3.7.0/xime.yaml",
+      "sha256": "5b1d642080c314b018fb95696b2d9d48e5dc465a29d7a75e8a6022c0802c62b7",
+      "bytes": 100660,
+      "lines": 1249
+    },
+    {
+      "version": "3.7.1",
+      "tag": "v3.7.1",
+      "commit": "f44e972339195cfd2ed12f25b769506dd597fdec",
+      "tag_date": "2026-12-22",
+      "commit_date": "2026-12-22 11:41:23 +0800",
+      "path": "3.7.1/xime.yaml",
+      "sha256": "5b1d642080c314b018fb95696b2d9d48e5dc465a29d7a75e8a6022c0802c62b7",
+      "bytes": 100660,
+      "lines": 1249
+    },
+    {
+      "version": "3.7.2",
+      "tag": "v3.7.2",
+      "commit": "811820215920fa55bbc9163cf8a804ff5e564cd6",
+      "tag_date": "2026-12-22",
+      "commit_date": "2026-12-22 11:34:38 +0800",
+      "path": "3.7.2/xime.yaml",
+      "sha256": "5b1d642080c314b018fb95696b2d9d48e5dc465a29d7a75e8a6022c0802c62b7",
+      "bytes": 100660,
+      "lines": 1249
+    },
+    {
+      "version": "3.7.3-dev.eca73d57",
+      "tag": null,
+      "commit": "eca73d57a2fb9b4c9a4f06d677e9adca525c587d",
+      "tag_date": null,
+      "commit_date": "2026-12-25 20:55:14 +0800",
+      "path": "xime.yaml",
+      "sha256": "c7ffe0534d6c9d63d29cdf476f911df7e022e3ed48395640aa3d06bfa5b7a746",
+      "bytes": 103906,
+      "lines": 1282
+    }
+  ],
+  "supported_window": {
+    "policy": "历史锚点（3.0.0/3.2.0/3.5.0/3.6.0）+ 最近 3 个稳定版本 + 最新快照基线；无精确快照时回退最近不高于目标的快照",
+    "versions": [
+      "3.7.0",
+      "3.7.1",
+      "3.7.2"
+    ],
+    "snapshot": "3.7.3-dev.eca73d57",
+    "note": "v3.3.0–v3.7.2 的更早版本不单独提供基座快照，仅保留 research 文档作资料"
+  }
+}

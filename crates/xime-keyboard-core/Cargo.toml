@@ -1,0 +1,15 @@
+[package]
+name = "xime-keyboard-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "键盘布局引擎、场景 IR、交互状态机（纯 Rust，无 UI 依赖）"
+
+[dependencies]
+xime-config-core.workspace = true
+xime-versions.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+blake3.workspace = true
+[lints]
+workspace = true
