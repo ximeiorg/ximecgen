@@ -34,7 +34,7 @@ pub(crate) fn session_err(e: SessionError) -> CliError {
         SessionError::Parse(m) => CliError::new("parse", m),
         SessionError::Validate { errors, warnings } => {
             CliError::new("validate", format!("校验失败（errors {}）", errors.len()))
-                .with_hint("修正后再 save；errors 明细见 doc validate --json")
+                .with_hint("修正后再 save；errors 明细见 yaml validate --json")
                 .with_data(json!({
                     "valid": false,
                     "errors": errors,

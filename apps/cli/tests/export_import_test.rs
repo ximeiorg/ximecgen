@@ -112,7 +112,7 @@ fn piano_xly_roundtrip() {
     assert_eq!(a, b, "xime.custom.yaml 规范化后应语义一致");
 
     // resolve 闭环
-    let out = run(&["--json", "doc", "resolve", back.to_str().unwrap()]);
+    let out = run(&["--json", "yaml", "resolve", back.to_str().unwrap()]);
     assert!(
         out.status.success(),
         "{}",
@@ -246,7 +246,7 @@ fn export_prune_and_app_version() {
     let out = run(&["project", "init", dir.to_str().unwrap()]);
     assert!(out.status.success());
     let out = run(&[
-        "doc",
+        "yaml",
         "set",
         dir.to_str().unwrap(),
         "--key",
@@ -260,7 +260,7 @@ fn export_prune_and_app_version() {
         String::from_utf8_lossy(&out.stderr)
     );
     let out = run(&[
-        "doc",
+        "yaml",
         "set",
         dir.to_str().unwrap(),
         "--key",
@@ -353,7 +353,7 @@ fn export_prune_and_app_version() {
     // 工程本体仍保留 text_color（导出不回写）
     let check = run(&[
         "--json",
-        "doc",
+        "yaml",
         "get",
         dir.to_str().unwrap(),
         "--key",

@@ -120,7 +120,7 @@ fn template_use_derivates_project() {
     assert!(!dir.join("piano").exists(), "不应带模板 id 前缀目录");
 
     // resolve 闭环：11 段（基座继承 + 模板覆盖）
-    let out = run(&["--json", "doc", "resolve", dir.to_str().unwrap()]);
+    let out = run(&["--json", "yaml", "resolve", dir.to_str().unwrap()]);
     assert!(
         out.status.success(),
         "{}",

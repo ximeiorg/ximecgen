@@ -1,4 +1,4 @@
-//! `doc` 子命令：get / set / remove / apply / replace / format / resolve / validate /
+//! `yaml` 子命令：get / set / remove / apply / replace / format / resolve / validate /
 //! compat / diff / describe / schema / actions。
 //!
 //! key/value 编辑（parity plan §3.1/§4.2，M2）：`--key` YAML 键路径（与 `--pointer`

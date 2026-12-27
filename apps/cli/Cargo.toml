@@ -24,6 +24,8 @@ ureq.workspace = true
 
 [dev-dependencies]
 sha2.workspace = true
+image.workspace = true
+qrcode = "0.15"
 
 [lints]
 workspace = true

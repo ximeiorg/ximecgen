@@ -1,4 +1,5 @@
-//! `device` 子命令：scan / push（Xime 无线导入：LAN 发现 + multipart 推送）。
+//! `device` 子命令：scan / push / pair（Xime 无线导入：LAN 发现 + multipart
+//! 推送 + 二维码配对解码）。
 //!
 //! 编排复用 [`xime_workspace::device`]（与桌面 `device_push.rs` 同源）：
 //! 发现 = 主网卡 /24 + 回环（或 `--host` 指定）扫 5000–5099，`/config`
@@ -29,15 +30,23 @@ pub enum DeviceCommand {
     Push {
         /// 工程目录或 yaml/xly 文件
         input: String,
-        /// 设备地址（ip:port 或 http://ip:port）
+        /// 设备地址（ip:port 或 http://ip:port；与 --qr 二选一）
         #[arg(long)]
-        address: String,
+        address: Option<String>,
+        /// 二维码图片（手机无线导入页截图/照片；解码出地址，与 --address 二选一）
+        #[arg(long)]
+        qr: Option<String>,
         /// 载荷格式：xly（工程缺省，含白名单资源）/ yaml（单文件覆盖导入）
         #[arg(long)]
         format: Option<String>,
         /// 只预检 + 构建载荷校验，不推送
         #[arg(long)]
         dry_run: bool,
+    },
+    /// 扫码配对：二维码图片 → 解码导入 URL → /config 指纹预检（回执不推送）
+    Pair {
+        /// 二维码图片（PNG 截图/照片；手机 Xime 设置 → 无线导入 页面）
+        image: String,
     },
 }
 
@@ -58,9 +67,11 @@ pub(crate) fn device_err(e: DeviceError) -> CliError {
         DeviceError::Unreachable(m) => CliError::new("device-unreachable", m)
             .with_hint("设备端：Xime 设置 → 无线导入 开启；或 device scan 确认可达地址"),
         DeviceError::Build(m) => {
-            CliError::new("build", m).with_hint("yaml/xly 解析或打包失败（doc validate 检查配置）")
+            CliError::new("build", m).with_hint("yaml/xly 解析或打包失败（yaml validate 检查配置）")
         }
         DeviceError::Push(m) => CliError::new("push-failed", m),
+        DeviceError::Qr(m) => CliError::new("qr", m)
+            .with_hint("含 Xime 无线导入二维码的 PNG 图片（手机：Xime 设置 → 无线导入）"),
     }
 }
 
@@ -114,9 +125,11 @@ pub fn run(command: DeviceCommand) -> Result<Output, CliError> {
         DeviceCommand::Push {
             input,
             address,
+            qr,
             format,
             dry_run,
         } => {
+            let address = resolve_device_address(qr.as_deref(), address.as_deref())?;
             let fmt = match format.as_deref() {
                 None | Some("xly") => PushFormat::Xly,
                 Some("yaml") => PushFormat::Yaml,
@@ -208,5 +221,62 @@ pub fn run(command: DeviceCommand) -> Result<Output, CliError> {
                 ),
             })
         }
+        DeviceCommand::Pair { image } => {
+            let bytes =
+                std::fs::read(&image).map_err(|e| CliError::new("io", format!("{image}: {e}")))?;
+            let address = device::decode_qr(&bytes).map_err(device_err)?;
+            let tuning = ScanTuning::default();
+            let mut precheck = json!({ "ok": true, "xime": true, "mode": null });
+            let mut warning: Option<String> = None;
+            match device::precheck(&address, &tuning) {
+                Ok(Some(mode)) => precheck["mode"] = json!(mode),
+                Ok(None) => {
+                    precheck["xime"] = json!(false);
+                    warning = Some("地址可达但 /config 指纹非 Xime 无线导入".into());
+                }
+                Err(e) => {
+                    precheck["ok"] = json!(false);
+                    precheck["why"] = json!(e.message());
+                    warning =
+                        Some("二维码已解码但地址暂不可达（手机端：Xime 设置 → 无线导入）".into());
+                }
+            }
+            let text = match (
+                precheck["ok"].as_bool().unwrap_or(false),
+                precheck["xime"].as_bool().unwrap_or(false),
+            ) {
+                (true, true) => format!("二维码 → {address}（指纹预检通过）"),
+                (true, false) => format!("二维码 → {address}（可达，非 Xime 指纹）"),
+                _ => format!("二维码 → {address}（暂不可达，回执仅记录地址）"),
+            };
+            Ok(Output {
+                data: json!({
+                    "source": image,
+                    "address": address,
+                    "precheck": precheck,
+                    "warning": warning,
+                }),
+                text,
+            })
+        }
+    }
+}
+
+/// `--address` / `--qr` 归一为设备地址（二选一；`--qr` 读图解码）。
+fn resolve_device_address(qr: Option<&str>, address: Option<&str>) -> Result<String, CliError> {
+    match (qr, address) {
+        (Some(q), Some(a)) => Err(CliError::new(
+            "usage",
+            format!("--qr 与 --address 二选一（qr={q}，address={a}）"),
+        )),
+        (None, None) => Err(CliError::new(
+            "usage",
+            "缺少设备地址：--address ip:port 或 --qr <二维码图片>",
+        )),
+        (Some(q), None) => {
+            let bytes = std::fs::read(q).map_err(|e| CliError::new("io", format!("{q}: {e}")))?;
+            device::decode_qr(&bytes).map_err(device_err)
+        }
+        (None, Some(a)) => Ok(a.to_string()),
     }
 }

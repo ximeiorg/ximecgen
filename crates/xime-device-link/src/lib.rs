@@ -11,6 +11,8 @@
 //! HTTP 为手搓最小实现（局域网单请求/响应，不引客户端依赖）：
 //! `Connection: close` + Content-Length/chunked/读到 EOF 三态。
 
+pub mod qr;
+
 use std::io::{ErrorKind, Read, Write};
 use std::net::{IpAddr, Ipv4Addr, SocketAddr, SocketAddrV4, TcpStream, UdpSocket};
 use std::sync::Mutex;

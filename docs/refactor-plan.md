@@ -631,12 +631,12 @@ GPUI Kit 官方对 WebAssembly 的定位仍是「仅用于演示」：单 canvas
 ```
 xcg
 ├── project
-│   ├── init [--template <id>] [--blank] [--target-version <v>] --dir <path>
+│   ├── init [--target <v>] [--no-clobber] <dir>   # 落地形态（--template 设想归 template use）
 │   ├── import <file.yaml|file.xly> --dir <path>
 │   ├── info <dir> [--json]                 # 工程元数据、目标版本、校验摘要
 │   ├── set-version <dir> <version|latest>  # 切换目标 Xime 版本（仅元数据）
 │   └── save/format <dir>
-├── doc / config
+├── yaml（定名；早期规划曾写作 doc / config）
 │   ├── get <dir|file> <pointer> [--json]        # 取值（含来源：custom/base/code default）
 │   ├── describe <dir|file> <pointer> [--json]   # 字段说明/默认值/版本要求/平台
 │   ├── set <dir|file> <pointer> <value> [--json] [--type yaml|json] [--dry-run]
@@ -684,10 +684,10 @@ xcg
 
 #### 3.11.3 AI 典型工作流（示例意义）
 
-1. `xcg template list --json` 找合适模板 → `ximecgen project init --template gboard --dir ./my-layout`。
-2. `xcg doc schema --target latest --json` / `doc describe ./my-layout /keyboard/qwerty/keys/q/swipe_up --json` 了解字段与限制。
-3. `xcg doc apply ./my-layout --ops - --dry-run --json`（AI 通过 stdin 提交批量路径修改）→ 确认 diff 后再执行（去掉 dry-run）。
-4. `xcg doc validate --json` 检查结构/版本兼容 → 失败则按返回 `path`/`code` 修正。
+1. `xcg template list --json` 找合适模板 → `xcg template use gboard ./my-layout`（模板起步；空白起步 `xcg project init ./my-layout`。规划期曾设想 `init --template`，落地为 `template use`）。
+2. `xcg yaml schema --target latest --json` / `yaml describe ./my-layout /keyboard/qwerty/keys/q/swipe_up --json` 了解字段与限制。
+3. `xcg yaml apply ./my-layout --ops - --dry-run --json`（AI 通过 stdin 提交批量路径修改）→ 确认 diff 后再执行（去掉 dry-run）。
+4. `xcg yaml validate --json` 检查结构/版本兼容 → 失败则按返回 `path`/`code` 修正。
 5. `xcg preview render ./my-layout --out preview.png --device phone --dark --section qwerty --interaction 'q:long_press' --meta meta.json` 生成图片+命中图供 AI/人类检查；多设备多状态批量渲染。
 6. `xcg export ./my-layout --format xly --out my-layout.xly` 或后续 `device push`。
 - 所有命令输出结果写入临时文件/指定路径，AI 可只读必要 JSON + PNG，不依赖 GUI；同一 ops 文件可重复执行、结果确定。
@@ -696,7 +696,7 @@ xcg
 #### 3.11.4 实现与验收
 
 - CLI 作为 `apps/cli` 独立二进制（二进制名 `xcg`）（`cargo install --path apps/cli` / 随 release 附带各平台二进制）；仅依赖 core/versions/layouts/render，不依赖 GPUI（便于在服务器/CI/低资源环境运行）。
-- 阶段 1 先实现 `doc get/set/apply/validate/schema/actions`、`version`、`project` 基础；阶段 2 加 `preview render/scene/hitmap`；阶段 3 加 `template/resource/export/import`；阶段 7 加 `device`。
+- 阶段 1 先实现 `yaml get/set/apply/validate/schema/actions`、`version`、`project` 基础；阶段 2 加 `preview render/scene/hitmap`；阶段 3 加 `template/resource/export/import`；阶段 7 加 `device`。
 - **验收**：
   - 在无 GUI 的 Linux CI 容器内完成示例闭环（模板→修改→校验→PNG 渲染→导出 xly）。
   - `--json` 输出有 schemaVersion 与稳定结构；错误全部可定位到 path/code；exit code 符合约定；`--dry-run` 不写盘；原子写/失败不产生半成品。
@@ -748,7 +748,7 @@ xcg
 - 实现 Resolved 强类型模型与序列化；沿用/整合现有校验器，补齐颜色、布局、手势、资源引用、版本字段校验。
 - 保证现有文档 API 与 JNI/WASM 绑定不破坏（Android/Web 现有功能继续工作）。
 - 构建 fixtures 回归测试：解析往返、合并结果、Resolved JSON golden、多版本能力门控与兼容报告。
-- 实现 §3.11 CLI 基础：`help/commands --json`、`project init/import/info`、`doc get/set/remove/apply/validate/describe/resolve/diff/schema/actions`、`version list/show/features/matrix`；统一 JSON 信封、退出码、`--dry-run`、原子写、stdin/stdout。
+- 实现 §3.11 CLI 基础：`help/commands --json`、`project init/import/info`、`yaml get/set/remove/apply/validate/describe/resolve/diff/schema/actions`、`version list/show/features/matrix`；统一 JSON 信封、退出码、`--dry-run`、原子写、stdin/stdout。
 - **验收**：15 份 Xime-layouts + config_examples 全部通过；最新与至少若干常用历史版本可切换；每个基座字段均映射到特性；旧版本下不支持字段的校验/导出报告正确；Xime 关键 quirk 有测试用例覆盖；CLI 可无 GUI 完成配置读取/修改/校验/版本查询闭环。
 
 ### 阶段 2：键盘核心 MVP（P0）

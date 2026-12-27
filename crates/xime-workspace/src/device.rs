@@ -40,6 +40,8 @@ pub enum DeviceError {
     Build(String),
     /// 推送失败（HTTP 层）。
     Push(String),
+    /// 二维码解码失败（图像/无码/非导入 URL）。
+    Qr(String),
 }
 
 impl DeviceError {
@@ -50,6 +52,7 @@ impl DeviceError {
             DeviceError::Unreachable(m) => m.clone(),
             DeviceError::Build(m) => m.clone(),
             DeviceError::Push(m) => m.clone(),
+            DeviceError::Qr(m) => m.clone(),
         }
     }
 }
@@ -243,6 +246,14 @@ fn normalize_yaml(bytes: &[u8]) -> Result<Vec<u8>, DeviceError> {
     Ok(parser::value_to_yaml(&value)
         .map_err(|e| DeviceError::Build(e.to_string()))?
         .into_bytes())
+}
+
+/// 二维码配对：图像字节 → Xime 无线导入地址（`scheme://host:port`）。
+///
+/// 手机侧二维码给出真实端口，解码后免 LAN 扫描/手填；调用方（CLI `device pair` /
+/// 桌面推送对话框拖图）可再走 [`precheck`] 验指纹。
+pub fn decode_qr(bytes: &[u8]) -> Result<String, DeviceError> {
+    xime_device_link::qr::decode_import_qr(bytes).map_err(|e| DeviceError::Qr(e.to_string()))
 }
 
 /// 工程白名单资源收集（`sounds/ themes/ fonts/` 递归；相对工程目录，排序）。

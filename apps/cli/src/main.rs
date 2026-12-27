@@ -1,6 +1,6 @@
 //! `xcg`（ximecgen CLI，`docs/cli-spec.md`，TODO 阶段 1.3）。
 //!
-//! 命令树：`project` / `doc` / `version` / `tools` / `export`。
+//! 命令树：`project` / `yaml` / `version` / `tools` / `export`。
 //! 统一 JSON 信封 `{schemaVersion, ok, data, error}`；退出码 0/1/2/3/4。
 
 mod device_cmds;
@@ -268,8 +268,8 @@ enum Command {
         #[command(subcommand)]
         command: project_cmds::ProjectCommand,
     },
-    /// 文档操作（get/set/remove/apply/resolve/validate/compat/diff/describe/schema/actions）
-    Doc {
+    /// YAML 文档操作（get/set/remove/apply/resolve/validate/compat/diff/describe/schema/actions）
+    Yaml {
         #[command(subcommand)]
         command: doc_cmds::DocCommand,
     },
@@ -732,7 +732,7 @@ fn main() -> ExitCode {
     let json = cli.json;
     let result: Result<Output, CliError> = match cli.command {
         Command::Project { command } => project_cmds::run(command),
-        Command::Doc { command } => doc_cmds::run(command),
+        Command::Yaml { command } => doc_cmds::run(command),
         Command::Version { command } => version_cmds::run(command),
         Command::Device { command } => device_cmds::run(command),
         Command::Tools { command } => selfdesc::run(command),

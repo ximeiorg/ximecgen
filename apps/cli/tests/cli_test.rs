@@ -70,7 +70,7 @@ fn envelope_and_schema_version() {
     let out = run(&["--json", "tools", "commands"], None);
     let env = stdout_json(&out);
     let cmds = env["data"]["commands"].as_object().unwrap();
-    for name in ["project", "doc", "version", "tools", "export"] {
+    for name in ["project", "yaml", "version", "tools", "export"] {
         assert!(cmds.contains_key(name), "命令树缺 {name}");
     }
 }
@@ -84,7 +84,7 @@ fn workflow_init_set_resolve_compat() {
     let out = run(
         &[
             "--json",
-            "doc",
+            "yaml",
             "set",
             &dir_s,
             "--pointer",
@@ -106,7 +106,7 @@ fn workflow_init_set_resolve_compat() {
     let out = run(
         &[
             "--json",
-            "doc",
+            "yaml",
             "get",
             &dir_s,
             "--pointer",
@@ -119,7 +119,7 @@ fn workflow_init_set_resolve_compat() {
     assert_eq!(env["data"], 0xFF8F73E2u32);
 
     // doc resolve：合并基座 → Resolved
-    let out = run(&["--json", "doc", "resolve", &dir_s], None);
+    let out = run(&["--json", "yaml", "resolve", &dir_s], None);
     let env = stdout_json(&out);
     let data = &env["data"];
     assert_eq!(data["metadata"]["app_name"], "Xime");
@@ -138,7 +138,7 @@ fn workflow_init_set_resolve_compat() {
     let out = run(
         &[
             "--json",
-            "doc",
+            "yaml",
             "compat",
             &dir_s,
             "--target-version",
@@ -153,12 +153,12 @@ fn workflow_init_set_resolve_compat() {
 
     // 加 sound（3.7.3-dev 引入）→ 3.5.0 下 unsupported
     let ops = r#"[{"op":"set","path":"/keyboard/qwerty/keys/q/sound","value":"standard"}]"#;
-    let out = run(&["doc", "apply", &dir_s, "--ops", "-"], Some(ops));
+    let out = run(&["yaml", "apply", &dir_s, "--ops", "-"], Some(ops));
     assert!(out.status.success());
     let out = run(
         &[
             "--json",
-            "doc",
+            "yaml",
             "compat",
             &dir_s,
             "--target-version",
@@ -176,7 +176,7 @@ fn workflow_init_set_resolve_compat() {
     let pruned = dir.join("pruned.yaml");
     let out = run(
         &[
-            "doc",
+            "yaml",
             "compat",
             &dir_s,
             "--target-version",
@@ -194,7 +194,7 @@ fn workflow_init_set_resolve_compat() {
     // --strict 退出码 4
     let out = run(
         &[
-            "doc",
+            "yaml",
             "compat",
             &dir_s,
             "--target-version",
@@ -266,7 +266,7 @@ fn apply_dry_run_and_stdin() {
     // 先设一个 tap
     let out = run(
         &[
-            "doc",
+            "yaml",
             "set",
             &dir_s,
             "--pointer",
@@ -281,7 +281,7 @@ fn apply_dry_run_and_stdin() {
     // dry-run：stdout 打印结果 YAML，custom 不变
     let ops = r#"[{"op":"set","path":"/keyboard/qwerty/keys/q/tap","value":"Q"}]"#;
     let out = run(
-        &["doc", "apply", &dir_s, "--ops", "-", "--dry-run"],
+        &["yaml", "apply", &dir_s, "--ops", "-", "--dry-run"],
         Some(ops),
     );
     assert!(out.status.success());
@@ -291,7 +291,7 @@ fn apply_dry_run_and_stdin() {
     let out = run(
         &[
             "--json",
-            "doc",
+            "yaml",
             "get",
             &dir_s,
             "--pointer",
@@ -304,7 +304,7 @@ fn apply_dry_run_and_stdin() {
     // rename op
     let ops = r#"[{"op":"rename","path":"/keyboard/qwerty/keys/q/tap","value":"/keyboard/qwerty/keys/q/old"}]"#;
     let out = run(
-        &["doc", "apply", &dir_s, "--ops", "-", "--dry-run", "--json"],
+        &["yaml", "apply", &dir_s, "--ops", "-", "--dry-run", "--json"],
         Some(ops),
     );
     let env = stdout_json(&out);
@@ -319,10 +319,10 @@ fn exit_codes() {
     let dir_s = dir.to_str().unwrap().to_string();
 
     // 3：路径不存在
-    let out = run(&["doc", "get", &dir_s, "--pointer", "/nope"], None);
+    let out = run(&["yaml", "get", &dir_s, "--pointer", "/nope"], None);
     assert_eq!(out.status.code(), Some(3));
     let env = stdout_json(&run(
-        &["--json", "doc", "get", &dir_s, "--pointer", "/nope"],
+        &["--json", "yaml", "get", &dir_s, "--pointer", "/nope"],
         None,
     ));
     assert_eq!(env["ok"], false);
@@ -332,7 +332,7 @@ fn exit_codes() {
     // 1：校验失败（非法 section type）
     let out = run(
         &[
-            "doc",
+            "yaml",
             "set",
             &dir_s,
             "--pointer",
@@ -344,7 +344,7 @@ fn exit_codes() {
     );
     assert!(out.status.success());
     // 3：工程/文件不存在
-    let out = run(&["doc", "get", "/tmp/ximecgen-does-not-exist-xyz"], None);
+    let out = run(&["yaml", "get", "/tmp/ximecgen-does-not-exist-xyz"], None);
     assert_eq!(out.status.code(), Some(3));
 
     std::fs::remove_dir_all(&dir).ok();
@@ -420,7 +420,7 @@ fn validate_failure_keeps_error_details() {
     )
     .unwrap();
     let out = run(
-        &["--json", "doc", "validate", custom.to_str().unwrap()],
+        &["--json", "yaml", "validate", custom.to_str().unwrap()],
         None,
     );
     assert_eq!(out.status.code(), Some(1));
@@ -487,7 +487,7 @@ fn cli_surface_completions_format_bundle_and_validate_meta() {
 
     // 恢复合法配置后 validate 带 resources + compat
     std::fs::write(&custom, "metadata:\n  app_name: Demo\nkeyboard:\n  qwerty:\n    keys:\n      q:\n        tap: \"q\"\n").unwrap();
-    let out = run(&["--json", "doc", "validate", dir.to_str().unwrap()], None);
+    let out = run(&["--json", "yaml", "validate", dir.to_str().unwrap()], None);
     assert!(
         out.status.success(),
         "{}",
@@ -693,7 +693,7 @@ fn tools_info_and_shortcuts() {
     assert!(tree["settings"]["subcommands"]["set"].is_object());
     assert!(tree["version"]["subcommands"]["compare"].is_object());
     assert!(tree["preview"]["subcommands"]["interact"].is_object());
-    assert!(tree["doc"]["subcommands"]["replace"].is_object());
+    assert!(tree["yaml"]["subcommands"]["replace"].is_object());
     assert!(tree["resource"]["subcommands"]["replace"].is_object());
     assert!(tree["tools"]["subcommands"]["info"].is_object());
     assert!(tree["tools"]["subcommands"]["shortcuts"].is_object());

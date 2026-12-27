@@ -80,16 +80,18 @@ cargo run -p ximecgen-desktop
 
 ### CLI（`xcg`）
 
+> 使用手册：**[`docs/xcg.md`](docs/xcg.md)**（安装/上手/命令参考/事件脚本/配方/排错）；实现规格见 [`docs/cli-spec.md`](docs/cli-spec.md)。
+
 ```bash
 cargo run -p ximecgen-cli -- --help
 
 # 模板 → 修改 → 校验 → 渲染预览 → 导出 → 推送到手机
 xcg template list --json --query piano
-xcg doc set <project> --key keyboard.qwerty.style.width --value 1.05
-xcg preview render <project> --out preview.png --device phone --dark
-xcg export <project> --format xly --out out.xly --prune
+xcg yaml set <project> --key keyboard.qwerty.style.width --value 1.05
+xcg preview render <project> --output preview.png --device phone-portrait --dark light
+xcg export <project> --format xly --output out.xly --prune
 xcg device scan --json
-xcg device push <project> --address 192.168.1.23:5000
+xcg device push <project> --address http://192.168.1.23:5000
 
 # 自描述（命令树 / parity / 环境 / 快捷键）
 xcg tools commands --json
