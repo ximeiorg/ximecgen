@@ -8547,6 +8547,7 @@ dependencies = [
  "serde",
  "serde_json",
  "xime-config-core",
+ "xime-layouts",
  "xime-versions",
 ]
 
@@ -8570,11 +8571,13 @@ dependencies = [
  "cosmic-text",
  "fontdb 0.23.0",
  "image",
+ "resvg",
  "serde_json",
  "swash",
  "tiny-skia 0.11.4",
  "xime-config-core",
  "xime-keyboard-core",
+ "xime-layouts",
  "xime-versions",
 ]
 

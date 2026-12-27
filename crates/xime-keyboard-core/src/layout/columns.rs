@@ -36,6 +36,7 @@ fn key_content(
     };
     if let Some(icon) = icon {
         let s = if pillar { 18.0 } else { 20.0 };
+        let src = super::rows::custom_icon(section.keys.get(id));
         return vec![Node::Icon(IconNode {
             icon,
             rect: Rect {
@@ -45,6 +46,7 @@ fn key_content(
                 h: s,
             },
             color: text_color,
+            src,
         })];
     }
     let label = if matches!(

@@ -1,0 +1,128 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# FRIZON（简洁几何科技）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/、fonts/
+#       一并放入 rime/，然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 字体：随包附带 FRIZON（原始 Frizon-2.ttf，署名见 fonts/NOTICE.txt），
+#     键面字母、数字、符号使用几何切割字形；缺少的中文字符自动回退系统字体。
+#   · 背景：保持简洁——亮色浅灰蓝渐变 / 暗色深蓝黑渐变，无花纹背景图。
+#   · 键帽：themes/frizon/key.9.png / key_dark.9.png 九宫格，细线边框 + 四角科技折角，
+#     透明中心透出按键底色。
+#   · 候选栏 logo：用 FRIZON 字形绘制的 Xime 字标。
+#   · 亮色：浅灰蓝底 + 纯白键帽 + 电光蓝强调；暗色：深蓝黑底 + 深灰蓝键帽 + 青色高亮。
+#   · 只改配色与外观，不改变键位与手势；同一套配色覆盖面板、九键、笔画与手写。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.5.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-25"
+
+style:
+  color_scheme:
+    light: frizon
+    dark: frizon
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+# ── 候选栏：Xime 字标 ──
+candidate_bar_icons:
+  logo: "themes/frizon/logo.svg"
+  logo_dark: "themes/frizon/logo_dark.svg"
+  logo_background: false
+
+color_schemes:
+  frizon:
+    name: "FRIZON"
+    primary_color: 0x2563EB
+
+    keyboard_background:
+      type: gradient
+      colors: [0xF8FAFD, 0xE7EDF6]
+      colors_dark: [0x151D2A, 0x0A0F17]
+      angle: 90
+    keyboard_bg_color: 0xF2F5FA
+
+    key_bg_color: 0xFFFFFF
+    key_bg_color_dark: 0x1B2432
+    special_key_bg_color: 0xE3EAF3
+    special_key_bg_color_dark: 0x2A3647
+
+    key_text_color: 0x0F172A
+    key_text_color_dark: 0xEAF2FB
+    candidate_text_color: 0x111827
+    candidate_text_color_dark: 0xE6EEF8
+
+    candidate_selected_text_color: 0x2563EB
+    candidate_selected_text_color_dark: 0x7DD3FC
+    candidate_selected_bg_color: 0x262563EB
+    candidate_selected_bg_color_dark: 0x337DD3FC
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 0
+
+  key:
+    corner_radius: 5
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4.25
+    background_image: "themes/frizon/key.9.png"
+    background_image_dark: "themes/frizon/key_dark.9.png"
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 5
+
+  fonts:
+    key_font: "fonts/Frizon.ttf"
+    key_label_font: "fonts/Frizon.ttf"
+    candidate_font: ""
+    comment_font: ""
+
+  # 只强调 ?123 与回车：电光蓝键 + 白字
+  qwerty:
+    keys:
+      mode_change: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  qwerty_en:
+    keys:
+      mode_change: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  qwerty_tablet:
+    keys:
+      mode_change: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  qwerty_en_tablet:
+    keys:
+      mode_change: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  number:
+    keys:
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  common_symbols:
+    keys:
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  t9:
+    keys:
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  stroke:
+    keys:
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  handwriting:
+    keys:
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  number_tablet:
+    keys:
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }
+  common_symbols_tablet:
+    keys:
+      enter: { background: 0x2563EB, background_dark: 0x1D4ED8, text_color: 0xF8FAFC, text_color_dark: 0xF0F7FF }

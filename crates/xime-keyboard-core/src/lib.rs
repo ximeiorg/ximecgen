@@ -21,8 +21,8 @@ pub use interaction::{
 };
 pub use ir::{
     BubbleItem, BubbleNode, ClipNode, Fill, GradientStop, GroupNode, HitRegion, HitSlot, IconId,
-    IconNode, ImageFit, ImageNode, KeyMeta, KeyboardScene, LayerHashes, LayerId, Layers, Node,
-    NodePath, OverlayNode, Rect, RoundedRectNode, ShadowParams, TextAlign, TextNode, TextVAlign,
-    Transform,
+    IconNode, ImageFit, ImageNode, KeyMeta, KeyboardScene, KeycapNode, LayerHashes, LayerId,
+    Layers, Node, NodePath, OverlayNode, Rect, RoundedRectNode, ShadowParams, TextAlign, TextNode,
+    TextVAlign, Transform,
 };
 pub use layout::{build_scene, geometry, KeyboardPalette};

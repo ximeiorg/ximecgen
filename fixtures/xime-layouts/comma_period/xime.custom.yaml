@@ -38,3 +38,11 @@ keyboard:
     keys:
       comma: { width: 0.8, tap: { label: ",", value: "," } }
       period: { width: 0.8, tap: { label: ".", value: "." } }
+  qwerty_tablet:
+    keys:
+      comma: { width: 0.8, tap: { label: "，", value: "," } }
+      period: { width: 0.8, tap: { label: "。", value: "." } }
+  qwerty_en_tablet:
+    keys:
+      comma: { width: 0.8, tap: { label: ",", value: "," } }
+      period: { width: 0.8, tap: { label: ".", value: "." } }

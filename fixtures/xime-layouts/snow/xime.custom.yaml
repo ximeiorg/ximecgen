@@ -1,0 +1,130 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 初雪（冬天下雪）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/ 一并放入 rime/，
+#       然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 冬日初雪主题，亮暗双套（设置 → 主题与定制可切换亮/暗/跟随系统）：
+#       - 浅色：晴雪冰蓝天 + 上沿不规则积雪与垂雪冰凌 + 雪松与雪坡；
+#       - 深色：极夜深蓝 + 月牙星空 + 上沿月光积雪 + 雪松与雪坡。
+#   · 键盘底板上沿自然积雪只占顶部一条雪檐，候选栏保留天空底色与飘雪。
+#   · 键帽背景图：themes/snow/key.9.png / key_dark.9.png 九宫格资源，
+#     冰蓝外环 + 霜白内圈 + 屋檐式垂挂积雪与冰凌，透明中心透出按键底色；
+#     功能键（Shift / 退格 / ?123 / 空格 / 回车 / 中英 / 面板功能键等）使用
+#     key_fn.9.png / key_fn_dark.9.png：右侧厚重垂挂大雪檐 + 长冰凌的另一套雪形。
+#   · 候选栏 logo：基于默认 Xime 四菱形标识生成的冰蓝雪顶版（非 2027 字标）。
+#   · 覆盖手机/平板 26 键、数字面板、常用符号面板、九键、笔画与手写。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.8.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-26"
+
+style:
+  color_scheme:
+    light: snow
+    dark: snow
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+candidate_bar_icons:
+  logo: "themes/snow/logo.svg"
+  logo_dark: "themes/snow/logo_dark.svg"
+  logo_background: false
+
+color_schemes:
+  snow:
+    name: "初雪"
+    primary_color: 0x3F8FDB
+
+    keyboard_background:
+      type: image
+      src: themes/snow/bg.png
+      src_dark: themes/snow/bg_dark.png
+      fit: cover
+    keyboard_bg_color: 0x74ACD8
+
+    key_bg_color: 0xF7FBFF
+    key_bg_color_dark: 0x1B2D48
+    special_key_bg_color: 0xDCEBFB
+    special_key_bg_color_dark: 0x27405F
+
+    key_text_color: 0x1E3A5F
+    key_text_color_dark: 0xEAF4FF
+
+    candidate_text_color: 0x1B3859
+    candidate_text_color_dark: 0xF2F8FF
+    candidate_selected_text_color: 0x0F5AA6
+    candidate_selected_text_color_dark: 0xFFFFFF
+    candidate_selected_bg_color: 0x333F8FDB
+    candidate_selected_bg_color_dark: 0x553F8FDB
+
+    key_background:
+      type: image
+      src: themes/snow/key.9.png
+      src_dark: themes/snow/key_dark.9.png
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 20
+
+  key:
+    corner_radius: 4
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4.25
+    background_image: "themes/snow/key.9.png"
+    background_image_dark: "themes/snow/key_dark.9.png"
+    background_image_special: "themes/snow/key_fn.9.png"
+    background_image_special_dark: "themes/snow/key_fn_dark.9.png"
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 4
+
+  # 强调键跟随当前配色方案 primary_color（冰蓝）
+  qwerty:
+    keys:
+      mode_change: { background: accent, background_dark: accent }
+      enter: { background: accent, background_dark: accent }
+  qwerty_en:
+    keys:
+      mode_change: { background: accent, background_dark: accent }
+      enter: { background: accent, background_dark: accent }
+  qwerty_tablet:
+    keys:
+      mode_change: { background: accent, background_dark: accent }
+      enter: { background: accent, background_dark: accent }
+  qwerty_en_tablet:
+    keys:
+      mode_change: { background: accent, background_dark: accent }
+      enter: { background: accent, background_dark: accent }
+  number:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  number_tablet:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  common_symbols:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  common_symbols_tablet:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  t9:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  stroke:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  handwriting:
+    keys:
+      enter: { background: accent, background_dark: accent }

@@ -1,6 +1,6 @@
 //! 内置模板库（TODO 3.1；计划 §3.3.1）。
 //!
-//! `fixtures/xime-layouts/` 快照（上游 Xime-layouts commit fde26dc，GPL-3.0）随
+//! `fixtures/xime-layouts/` 快照（上游 Xime-layouts commit 7712351，GPL-3.0）随
 //! crate 编译内嵌（`include_dir!`，桌面/Web 离线可用）；索引元数据（标题/风格标签/
 //! 主色）为静态表，键盘覆盖范围/最低版本从各模板 yaml 推导。
 
@@ -61,6 +61,13 @@ const META: &[Meta] = &[
         primary_color: Some(0xC40123),
     },
     Meta {
+        id: "frizon",
+        title: "FRIZON 几何科技",
+        description: "简洁几何科技风：九宫格键帽背景图 + 渐变底板 + 蓝主色；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写", "九宫格"],
+        primary_color: Some(0x2563EB),
+    },
+    Meta {
         id: "flypy",
         title: "小鹤双拼助记",
         description: "26 键 compact；下滑直接显示小鹤韵母（iu / ei / …）",
@@ -75,6 +82,20 @@ const META: &[Meta] = &[
         primary_color: Some(0x4DB6AC),
     },
     Meta {
+        id: "goat",
+        title: "羊年新春",
+        description: "2027 丁未羊年春节主题：朱砂红 / 青草羊年两套配色，各带底板图 + 九宫格键帽背景图；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写", "九宫格"],
+        primary_color: Some(0xC6282E),
+    },
+    Meta {
+        id: "jelly",
+        title: "果冻软糖",
+        description: "厚描边果冻键帽 + 柔光内晕 + 粉彩柔焦底板；18 工具栏图标 + 7 个按键图标 + JellyPop 圆体字；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写", "九宫格", "字体", "图标"],
+        primary_color: Some(0xE08A72),
+    },
+    Meta {
         id: "liquidglass",
         title: "液态玻璃",
         description: "半透明底板（alpha 58）+ 窗口模糊 80 + 玻璃键帽 rim 高光；亮暗双套",
@@ -87,6 +108,13 @@ const META: &[Meta] = &[
         description: "同 liquidglass，键盘顶部两角圆角（corner_radius 24dp）",
         tags: &["玻璃", "布局"],
         primary_color: None,
+    },
+    Meta {
+        id: "modernia",
+        title: "翡翠摩登",
+        description: "装饰艺术绿金主题：底板背景图 + 九宫格键帽背景图；Modernia 装饰艺术字体；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写", "九宫格", "字体"],
+        primary_color: Some(0x0F5B4F),
     },
     Meta {
         id: "msdouble",
@@ -131,6 +159,20 @@ const META: &[Meta] = &[
         primary_color: Some(0xC79A5B),
     },
     Meta {
+        id: "pudding",
+        title: "焦糖布丁",
+        description: "暖奶茶色胶囊键帽 + 焦糖 space 字标空格键；18 工具栏图标 + 7 个按键图标 + PuddingPop 双字体；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写", "字体", "图标"],
+        primary_color: Some(0xC08558),
+    },
+    Meta {
+        id: "snow",
+        title: "初雪",
+        description: "冬天下雪主题：上沿自然积雪 + 屋檐式积雪键帽（普通键 / 功能键两套雪形，功能键专用键帽图）；四菱形雪帽 logo；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写", "九宫格"],
+        primary_color: Some(0x3F8FDB),
+    },
+    Meta {
         id: "sougou",
         title: "搜狗输入法",
         description: "亮色按截图实测；搜狗橙/搜狗蓝两套主题",
@@ -138,11 +180,32 @@ const META: &[Meta] = &[
         primary_color: Some(0xFB6D12),
     },
     Meta {
+        id: "stitch",
+        title: "十字绣",
+        description: "亚麻绣布十字绣风：底板背景图 + 九宫格键帽背景图；HovdenStitch 绣线字体；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写", "九宫格", "字体"],
+        primary_color: Some(0xA84338),
+    },
+    Meta {
+        id: "versa",
+        title: "VERSA",
+        description: "黄黑复古工业风：黄底板 + 九宫格键帽背景图 + 粗体几何 Versa 字体；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写", "九宫格", "字体"],
+        primary_color: Some(0xD84315),
+    },
+    Meta {
         id: "wetype",
         title: "微信输入法",
         description: "微信绿；亮/暗双套配色全键盘",
         tags: &["主题", "26 键", "九键"],
         primary_color: Some(0x07C160),
+    },
+    Meta {
+        id: "wind",
+        title: "清风",
+        description: "Facon 风感主题：底板背景图 + 九宫格键帽背景图；亮暗双套",
+        tags: &["主题", "26 键", "九键", "笔画", "手写", "九宫格", "字体"],
+        primary_color: Some(0x0E8FA3),
     },
     Meta {
         id: "wubi_compact",

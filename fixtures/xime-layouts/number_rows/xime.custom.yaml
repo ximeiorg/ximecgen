@@ -61,3 +61,43 @@ keyboard:
       "8": { tap: "8" }
       "9": { tap: "9" }
       "0": { tap: "0" }
+  qwerty_tablet:
+    layout:
+      rows:
+        - ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+        - [tab, q, w, e, r, t, y, u, i, o, p, delete]
+        - [caps, a, s, d, f, g, h, j, k, l, enter]
+        - [shift_left, z, x, c, v, b, n, m, comma, period, shift_right]
+        - [mode_change, emoji, space, cursor_left, cursor_right, mode_change]
+    keys:
+      # 数字行：点按上屏数字，长按弹出对应符号
+      "1": { tap: "1", long_press: { display: "bubble", values: ["1", "!"] } }
+      "2": { tap: "2", long_press: { display: "bubble", values: ["2", "@"] } }
+      "3": { tap: "3", long_press: { display: "bubble", values: ["3", "#"] } }
+      "4": { tap: "4", long_press: { display: "bubble", values: ["4", "$"] } }
+      "5": { tap: "5", long_press: { display: "bubble", values: ["5", "%"] } }
+      "6": { tap: "6", long_press: { display: "bubble", values: ["6", "^"] } }
+      "7": { tap: "7", long_press: { display: "bubble", values: ["7", "&"] } }
+      "8": { tap: "8", long_press: { display: "bubble", values: ["8", "*"] } }
+      "9": { tap: "9", long_press: { display: "bubble", values: ["9", "("] } }
+      "0": { tap: "0", long_press: { display: "bubble", values: ["0", ")"] } }
+  qwerty_en_tablet:
+    layout:
+      rows:
+        - ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]
+        - [tab, q, w, e, r, t, y, u, i, o, p, delete]
+        - [caps, a, s, d, f, g, h, j, k, l, enter]
+        - [shift_left, z, x, c, v, b, n, m, comma, period, shift_right]
+        - [mode_change, emoji, space, cursor_left, cursor_right, mode_change]
+    keys:
+      # 数字行：点按直接上屏
+      "1": { tap: "1" }
+      "2": { tap: "2" }
+      "3": { tap: "3" }
+      "4": { tap: "4" }
+      "5": { tap: "5" }
+      "6": { tap: "6" }
+      "7": { tap: "7" }
+      "8": { tap: "8" }
+      "9": { tap: "9" }
+      "0": { tap: "0" }

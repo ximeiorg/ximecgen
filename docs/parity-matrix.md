@@ -1,6 +1,7 @@
 # Parity 矩阵（parity-matrix）
 
 > 状态：阶段 0.2 首批 P0/P1/P2 已补全源码定位、配置字段与测试用例编号；阶段 2 起随实现更新「状态」。
+> **2026-12-26**：Xime 适配轮（Q-34~37 建模 + 键帽九宫格 + 候选栏底色/图标 + 按键图标/空格插画）回填，见文末「回填记录」。
 > 列：**ID / 条目 / Xime 源码定位 / 配置字段 / 测试用例 / 状态**。
 > 状态值：`未开始` / `实现中` / `已实现` / `近似（标注）` / `不支持（标注）` / `豁免`。
 > 规格依据：`config-spec.md`、`layout-geometry.md`、`theme-color-rules.md`、`gesture-model.md`、`action-registry.md`、`font-policy.md`、`config-quirks.md`。
@@ -17,10 +18,10 @@
 | P0-06 | 键圆角与各键盘覆盖、平板圆角规则 | `KeyboardLayout.kt: keyCornerRadiusFor`；`KeysConfigHelper.kt: mergeKeyConfigs/applyTabletKeyOverrides` | `keyboard.key.corner_radius`、`key.<kb>.corner_radius` | T-RADIUS-01~03（Q-23/Q-14） | 未开始 |
 | P0-07 | 手势 7 槽位 + 字符串简写 + long_press 结构 + display/bubble 独立 | `KeysConfigHelper.kt: parseKeyBinding/parseKeyAction/parseLongPress`；`KeyBinding.kt` | `keys.<id>.<槽位>`、`display`、`bubble` | T-GESTURE-PARSE-01~12（gesture-model §2/§4/§11） | 未开始 |
 | P0-08 | keyboard.actions 预设 + {use} + 动作/命令全集 + 未知降级 | `KeysConfigHelper.kt: parseKeyboardActionsYamlText/parseKeyAction`；`GestureAction.kt`；`KeyActionRegistry.kt` | `keyboard.actions.*`、`{use}`、`action`、`command` | T-ACTIONS-01~05（action-registry §1/§2；Q-25） | 未开始 |
-| P0-09 | 按键样式：分类配色、按键级外观覆盖、button_layout、多文案/提示/图标、字号规则 | `KeyStyle.kt: toKeyStyle`；`KeyboardLayout.kt: FunctionKeyCell/withKeyStyle`；`KeyButton.kt`；`KeyBinding.kt: mergeKeyBinding` | `keys.<id>.corner_radius/background(_dark)/text_color(_dark)`、`button_layout`、`label`/`icon` | T-KEYSTYLE-01~08（theme-color-rules §2.3/§5；Q-04/Q-12/Q-30） | 未开始 |
+| P0-09 | 按键样式：分类配色、按键级外观覆盖、button_layout、多文案/提示/图标、字号规则 | `KeyStyle.kt: toKeyStyle`；`KeyboardLayout.kt: FunctionKeyCell/withKeyStyle`；`KeyButton.kt`；`KeyBinding.kt: mergeKeyBinding` | `keys.<id>.corner_radius/background(_dark)/text_color(_dark)`、`button_layout`、`label`/`icon` | T-KEYSTYLE-01~08（theme-color-rules §2.3/§5；Q-04/Q-12/Q-30）+ q35 测试 | 实现中（`keys.<id>.icon` 全链路已接；T-KEYSTYLE 逐条待回填） |
 | P0-10 | 配色：color_schemes 全字段 + 三种 Background + 派生 + dynamic 近似 | `KeyboardTheme.kt: buildSchemeFromConfig/applyConfigOverrides/resolveBgColor/getCandidateSelectedTextColor/getCandidateSelectedBgColor`；`DynamicThemes.kt` | `color_schemes.*`、`style.color_scheme/dark_mode` | T-COLOR-01~10（theme-color-rules §2/§3；Q-27/Q-28） | 未开始 |
 | P0-11 | keyboard.background 玻璃态（alpha/blur/corner、阴影禁用、暗色补偿） | `KeysConfigHelper.kt: parseKeyboardGlassYamlText/mergeGlassConfigs`；`KeyboardBackground.kt`；`KeyboardGlass.kt`；`KeyButton.kt: tintKeyForGlass/glassFillPressed` | `keyboard.background.*`、`keyboard.key.alpha(_dark)/rim` | T-GLASS-01~06（Q-08/Q-13） | 未开始 |
-| P0-12 | 键盘底板 + 候选栏基础样式 | `XimeInputMethodService.kt: keyboardBackground`；`KeyboardBackground.kt`；`CandidateBar.kt`；`IconButtonMetrics.kt` | 背景/候选颜色字段 | T-BG-01、T-CANDIDATE-01~04（Q-33） | 未开始 |
+| P0-12 | 键盘底板 + 候选栏基础样式 | `XimeInputMethodService.kt: keyboardBackground`；`KeyboardBackground.kt`；`CandidateBar.kt`；`IconButtonMetrics.kt` | 背景/候选颜色字段 | T-BG-01、T-CANDIDATE-01~04（Q-33）+ `candidate_bar_test`（core 15 + render 3） | 已实现（底板 + 候选栏底色三型 + 图标 18 id） |
 | P0-13 | number 面板（columns 三列、键柱、功能键、back 记忆、动作覆盖） | `PanelKeyboardLayout.kt: ColumnsPanelContent/OperatorPillarKey/PanelKeyCell/back`；`mirrorColumnsForEntryPosition` | `keyboard.number.*`、`key.number`、`key.symbol`（symbol 面板） | T-PANEL-NUMBER-01~06（Q-20） | 未开始 |
 | P0-14 | common_symbols 面板（full、中文形态、symbol 键名怪癖） | `PanelKeyboardLayout.kt: PanelRow/PanelTextCell`；`KeyboardLayoutScreen.kt`（section 映射 symbol） | `keyboard.common_symbols.*`、`key.symbol` | T-PANEL-SYMBOL-01~04（Q-01/Q-27） | 未开始 |
 | P0-15 | 平板面板变体 number_tablet / common_symbols_tablet | `KeysConfigHelper.kt: resolveQwertySection/parsePanelLayoutSection`；基座 tablet 段 | `keyboard.number_tablet.*`、`common_symbols_tablet.*` | T-PANEL-TABLET-01~03（Q-24/Q-31） | 未开始 |
@@ -42,10 +43,10 @@
 | P1-04 | key.alpha/alpha_dark、rim、玻璃分层合成 | `KeyButton.kt: tintKeyForGlass/glassFillPressed`；`GlassRim.kt`；`KeyboardBackground.kt` | `keyboard.key.alpha(_dark)/rim`、`background.blur_radius` | T-GLASS-01~06 | 未开始 |
 | P1-05 | 字体配置四字体路径规则 + ChaiPUA 回退 | `Fonts.kt: AppFonts`；`KeysConfigHelper.kt: mergeFontConfigs/parseKeyboardFontsYamlText` | `keyboard.fonts.*` | T-FONT-01~06（font-policy；Q-29） | 未开始 |
 | P1-06 | 轨道切换与状态全集（switch_route/cycle_schema/select_candidate/clear_all/undo_clear/repeat_space 等） | `KeyActionRegistry.kt`；`KeyboardGestureRouting.kt`；`KeyboardLayout.kt` 手势路由 | `action`/`command`/`value` | T-ACTION-RUNTIME-01~08 | 未开始 |
-| P1-07 | 图片背景加载（themes/）与 background 遮罩/fit；key_background/candidate_bar_background 语义 | `KeyboardBackground.kt: keyboardBackground/drawImageBackground/angleToFractionalPoints`；`KeyboardTheme.kt: resolveThemeImagePath` | `keyboard_background.src(_dark)/fit/overlay_alpha(_dark)` | T-BG-IMAGE-01~05（Q-21/Q-27） | 未开始 |
+| P1-07 | 图片背景加载（themes/）与 background 遮罩/fit；key_background/candidate_bar_background 语义 | `KeyboardBackground.kt: keyboardBackground/drawImageBackground/angleToFractionalPoints`；`KeyboardTheme.kt: resolveThemeImagePath` | `keyboard_background.src(_dark)/fit/overlay_alpha(_dark)` | T-BG-IMAGE-01~05（Q-21/Q-27）+ `corpus_render_test` | 已实现（themes 根 + File 目标修复 + Fill/Image + 九宫格键帽 + special） |
 | P1-08 | 非视觉配置解析/校验/保留（correction/fuzzy/metadata/style PC） | `KeysConfigHelper.kt: topLevelSchemas/parseTopLevelSchemasYamlText/mergeMetadata/checkVersionConstraint` | `correction.*`、`fuzzy_pinyin.*`、`metadata.*`、`style.*` | T-NONVISUAL-01~04（Q-02/Q-03/Q-26） | 未开始 |
 | P1-09 | 自定义 section / type 选择器、多 T9/笔画变体编辑 | `KeysConfigHelper.kt: setActiveKeyboardSchema/codeLayoutForSchema/parseSectionTypesYamlText` | `type`/`schemas`/任意段 | T-SECTION-TYPE-01~04 | 未开始 |
-| P1-10 | 候选栏细节（字体/注释/选中态/编码气泡/展开页基础） | `CandidateBar.kt`；`CandidatePage.kt`；`SettingsPreferences.getCandidateTextSize` | 候选颜色字段 | T-CANDIDATE-05~08 | 未开始 |
+| P1-10 | 候选栏细节（字体/注释/选中态/编码气泡/展开页基础） | `CandidateBar.kt`；`CandidatePage.kt`；`SettingsPreferences.getCandidateTextSize` | 候选颜色字段 | T-CANDIDATE-05~08 | 实现中（底色/图标已接；字体/注释/选中态待回填） |
 
 ## P2（后续增强）
 
@@ -71,3 +72,40 @@
 - **T-BG/COLOR/FONT**：背景三种类型与 fit/overlay/angle；颜色派生与兜底；字体路径查找/回退/失败不阻塞。
 
 > 阶段 2 起每个测试用例在 `crates/xime-config-core` / `xime-keyboard-core` / `xime-keyboard-render` 落地为可执行测试并回填此表状态；黄金快照变更需在提交说明中记录原因。
+
+## 回填记录（2026-12-26，Xime 适配轮）
+
+### 状态变更
+
+| 条目 | 变更 | 依据 |
+| --- | --- | --- |
+| P0-09 按键样式 | 未开始 → 实现中 | `keys.<id>.icon` 全链路（parse/style-only/merge/rows/t9/columns/render tint）；文本键图标覆盖（app `customKeyIcon`） |
+| P0-12 底板+候选栏 | 未开始 → 已实现 | 候选栏底色三型 + 空闲态 18 工具栏 id + logo 槽/tint；`candidate_bar_test` core 15 + render 3 |
+| P1-07 图片背景 | 未开始 → 已实现 | `themes/` 根（含 CLI File 目标修复）+ `Fill::Image` + 键帽九宫格（Q-37）+ special 键图；`corpus_render_test` 54 帧 |
+| P1-10 候选栏细节 | 未开始 → 实现中 | 底色/图标已接；字体/注释/选中态/展开页待回填 |
+
+### B6 栏底色优先级结论（app 源码证据）
+
+`candidate_bar_background` 对象 > `candidate_bar_bg_color(_dark)` 平铺 token > 透明。app 侧对象**无渲染消费者**（Q-27：解析存储未用，`KeysConfigHelper.kt:577`/`KeyboardTheme.kt:101`）；ximecgen 取超集语义（对象是 token 的超集，先例 `resolveBgColor` 对象先、平铺回退，`KeyboardTheme.kt:279-297`）。token 保留两职：对象缺失回退 + image 型兜底色。
+
+### 新增测试挂具
+
+- `xime-keyboard-core/tests/corpus_test.rs`（10 用例）：27 模板 resolve × 12 场景档 × 明暗 + 确定性哈希 + 告警白名单（Q-26/Q-14/long-press-empty-item）+ 资源完整性 557 引用 0 缺失 + 10 个 spot 模板断言。
+- `xime-keyboard-render/tests/corpus_render_test.rs`（1 用例）：27 × 明暗 = 54 帧非空白阈值（覆盖率 >0.5、离散色 ≥24），26.9s。
+- `xime-keyboard-core/tests/candidate_bar_test.rs`（15）+ `xime-keyboard-render/tests/candidate_bar_test.rs`（3）：B6 三型/优先级/idle 共用、B9 logo 槽/缺图占位/18 id 映射/tint/截断。
+- `xime-config-core/tests/quirk_test.rs` +6（q34×2/q35/q36/q37×2）；`nine_patch` 单测 5。
+
+### 语料观察（模板 vs 基座 vs 文档漂移）
+
+1. **sougou scheme id 拼写 `sogou`**（少一个 u，上游快照原样）。
+2. **no_bubble** resolve 层 `bubble:false` 295 处（任务书 184；raw yaml 含 tablet 413）——文档口径漂移；delete `long_press` 无 label/value + `repeat` 非 KeyAction 字段（静默忽略）。
+3. **newyear** 无 per-key icon（仅 18 toolbar_icons）；per-key icon 只有 jelly/pudding/pixel。
+4. 基座 `inherit_default_color_schemes` 并入 16+ 套默认方案 → schemes 计数须按 custom yaml（fcitx5 6→28 假象）。
+5. **adcd** 浮点 shadow elevation → `shadow-elevation-fallback` 告警（Q-14，模板固有）。
+
+### 待办（后续）
+
+- 键帽九宫格渲染层专项测试（现仅 `nine_patch` 单测 + corpus_render 非空白级）；按压叠黑 0.18/高亮 0.12 overlay 路径。
+- T9 symbol 键内置图标形态（app KeyboardAlt；现文字兜底）。
+- 工具栏图标空闲态视觉快照基线（P2-04 真机大矩阵前置）。
+- 声音预览（piano 33 sound，P2-01）。

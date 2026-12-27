@@ -228,41 +228,53 @@ fn build_key(
     let mut content: Vec<Node> = Vec::new();
 
     if !panel && id == "space" {
-        // 空格键：主文案（英文态 "English"；中文态 = 引擎方案名 schemaName，
-        // Xime SpaceKey 14sp——静态预览无引擎，兜底内置默认方案「明月拼音」
-        // luna_pinyin；左下另有「空格」10sp α0.3，勿重复）
-        let label = if lctx.ctx.is_ascii {
-            "English".to_string()
+        // 空格插画（app SpaceKey customArt FillBounds 无 tint）：自定义 icon
+        // 整键面替文案
+        if let Some(src) = custom_icon(binding) {
+            content.push(Node::Image(crate::ir::ImageNode {
+                src,
+                rect: cell_rect,
+                fit: crate::ir::ImageFit::Fill,
+                overlay_alpha: None,
+            }));
         } else {
-            "明月拼音".to_string()
-        };
-        content.push(text_node(
-            &label,
-            cap,
-            14.0 * cs,
-            text_color,
-            fonts.key,
-            false,
-            TextAlign::Center,
-        ));
-        content.push(text_node(
-            "空格",
-            Rect {
-                x: cap.x + 6.0,
-                y: cap.y + cap.h - 16.0,
-                w: 40.0,
-                h: 12.0,
-            },
-            10.0,
-            apply_alpha(text_color, 0.3),
-            fonts.label,
-            false,
-            TextAlign::Left,
-        ));
+            // 空格键：主文案（英文态 "English"；中文态 = 引擎方案名 schemaName，
+            // Xime SpaceKey 14sp——静态预览无引擎，兜底内置默认方案「明月拼音」
+            // luna_pinyin；左下另有「空格」10sp α0.3，勿重复）
+            let label = if lctx.ctx.is_ascii {
+                "English".to_string()
+            } else {
+                "明月拼音".to_string()
+            };
+            content.push(text_node(
+                &label,
+                cap,
+                14.0 * cs,
+                text_color,
+                fonts.key,
+                false,
+                TextAlign::Center,
+            ));
+            content.push(text_node(
+                "空格",
+                Rect {
+                    x: cap.x + 6.0,
+                    y: cap.y + cap.h - 16.0,
+                    w: 40.0,
+                    h: 12.0,
+                },
+                10.0,
+                apply_alpha(text_color, 0.3),
+                fonts.label,
+                false,
+                TextAlign::Left,
+            ));
+        }
     } else if let Some(icon) = main_icon(tap).or_else(|| builtin_icon(lctx, &id)) {
         // 图标键
         // Xime iconSize 固定 20dp（不随 contentScale 放大）
         let size = if compact { 16.0 } else { 20.0 };
+        let src = custom_icon(binding);
         content.push(Node::Icon(crate::ir::IconNode {
             icon,
             rect: Rect {
@@ -272,6 +284,21 @@ fn build_key(
                 h: size,
             },
             color: text_color,
+            src,
+        }));
+    } else if let Some(src) = custom_icon(binding) {
+        // 文本键图标覆盖（app customKeyIcon）：keys.<id>.icon 替键面文字，20dp 单色
+        let size = if compact { 16.0 } else { 20.0 };
+        content.push(Node::Icon(crate::ir::IconNode {
+            icon: crate::ir::IconId::Space,
+            rect: Rect {
+                x: cap.x + (cap.w - size) / 2.0,
+                y: cap.y + (cap.h - size) / 2.0,
+                w: size,
+                h: size,
+            },
+            color: text_color,
+            src: Some(src),
         }));
     } else {
         // 文本键
@@ -522,6 +549,14 @@ pub(super) fn builtin_icon(lctx: &LayoutCtx, id: &str) -> Option<crate::ir::Icon
 }
 
 pub(super) use builtin_icon as builtin_icon_pub;
+
+/// 按键级自定义图标（Q-35 `keys.<id>.icon`，单色 20dp tint）；
+/// 空格键宽幅插画另走 `Node::Image` Fill（app SpaceKey customArt）。
+pub(crate) fn custom_icon(
+    binding: Option<&xime_config_core::gesture::KeyBinding>,
+) -> Option<String> {
+    binding.and_then(|b| b.icon.as_deref()).map(str::to_string)
+}
 
 /// 面板功能键特殊底色（layout-geometry §4）。
 fn panel_special(id: &str) -> bool {

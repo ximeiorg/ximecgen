@@ -42,6 +42,9 @@ toml = "0.8"
 cosmic-text = { version = "0.19", default-features = false, features = ["std", "swash"] }
 fontdb = { version = "0.23", default-features = false, features = ["std"] }
 swash = { version = "0.2", default-features = false, features = ["std"] }
+# SVG 光栅化（工具栏/logo/按键图标）；与 gpui 传递的 resvg 同版本共享编译，
+# features 取 WASM 友好子集（无 system-fonts/memmap，SVG 图标以路径为主）
+resvg = { version = "0.49", default-features = false, features = ["text"] }
 include_dir = "0.7"
 sha2 = "0.10"
 # CLI 远端模板索引/Release 附件拉取（阻塞 HTTP + rustls）

@@ -213,6 +213,9 @@ pub struct KeyBinding {
     pub text_color: Option<KeyColor>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub text_color_dark: Option<KeyColor>,
+    /// 键帽图标（内置图标名 / 相对 rime/ 路径；外观覆盖字段，Q-35）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub icon: Option<String>,
     /// 按键音效（内置名 / none / 相对 rime/ 路径）。
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sound: Option<String>,
@@ -234,6 +237,7 @@ impl KeyBinding {
                 || self.background_dark.is_some()
                 || self.text_color.is_some()
                 || self.text_color_dark.is_some()
+                || self.icon.is_some()
                 || self.sound.is_some())
     }
 }
@@ -629,6 +633,12 @@ pub fn parse_key_binding(map: &Value, ctx: &mut GestureCtx, path: &str) -> KeyBi
                 binding.text_color_dark =
                     parse_color_field(v, ctx, &format!("{path}/text_color_dark"))
             }
+            "icon" => {
+                let s = v.as_str().unwrap_or("").trim();
+                if !s.is_empty() {
+                    binding.icon = Some(s.to_string());
+                }
+            }
             "sound" => {
                 let s = v.as_str().unwrap_or("").trim();
                 if !s.is_empty() {
@@ -771,6 +781,7 @@ pub fn merge_binding(base: Option<&KeyBinding>, custom: KeyBinding) -> KeyBindin
         background_dark: custom.background_dark.or(base.background_dark.clone()),
         text_color: custom.text_color.or(base.text_color.clone()),
         text_color_dark: custom.text_color_dark.or(base.text_color_dark.clone()),
+        icon: custom.icon.or(base.icon.clone()),
         sound: custom.sound.or(base.sound.clone()),
     }
 }

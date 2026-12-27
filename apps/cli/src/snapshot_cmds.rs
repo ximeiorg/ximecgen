@@ -283,8 +283,37 @@ fn run_layouts(
             let id = entry["id"].as_str().unwrap();
             let _ = std::fs::remove_dir_all(dest.join(id));
         }
-        // 重生成 MANIFEST.json（模板目录全文件）
-        let manifest_files = tree_files(&dest, LAYOUTS_EXCLUDE_TOP)?;
+        // SOURCE.json 来源元数据随同步（先于 MANIFEST 写入，清单才能记到最终态）
+        let sp = dest.join("SOURCE.json");
+        if sp.is_file() {
+            let mut sv: Value = serde_json::from_str(
+                &std::fs::read_to_string(&sp)
+                    .map_err(|e| CliError::new("io", format!("SOURCE.json: {e}")))?,
+            )
+            .map_err(|e| CliError::new("parse", format!("SOURCE.json: {e}")))?;
+            if let Some(source_meta) = sv.get_mut("source").and_then(|s| s.as_object_mut()) {
+                if let Some(commit) = git_head(&src) {
+                    source_meta.insert("commit".into(), json!(commit));
+                    if let Some(date) = git_commit_date(&src) {
+                        source_meta.insert("commit_date".into(), json!(date));
+                    }
+                }
+            }
+            sv["templates"] = json!(src_templates);
+            sv["synced_at"] = json!(today());
+            std::fs::write(
+                &sp,
+                serde_json::to_string_pretty(&sv)
+                    .map_err(|e| CliError::new("io", format!("{e}")))?,
+            )
+            .map_err(|e| CliError::new("io", format!("SOURCE.json: {e}")))?;
+        }
+        // 重生成 MANIFEST.json（模板目录全文件）；MANIFEST 不自记——
+        // 否则自记条目永远落后一代，builtin::verify_manifest 会误报尺寸不符
+        let manifest_files = tree_files(&dest, LAYOUTS_EXCLUDE_TOP)?
+            .into_iter()
+            .filter(|(rel, _)| rel != "MANIFEST.json")
+            .collect::<BTreeMap<_, _>>();
         // 现有 MANIFEST 文件项格式为对象 {bytes, sha256}（builtin::verify_manifest 依赖）
         let files_json: serde_json::Map<String, Value> = manifest_files
             .into_iter()
@@ -522,6 +551,19 @@ fn run_xime(
 fn git_head(repo: &Path) -> Option<String> {
     let out = std::process::Command::new("git")
         .args(["-C", repo.to_str()?, "rev-parse", "HEAD"])
+        .output()
+        .ok()?;
+    if out.status.success() {
+        Some(String::from_utf8_lossy(&out.stdout).trim().to_string())
+    } else {
+        None
+    }
+}
+
+/// git HEAD 提交日期（ISO 8601）。
+fn git_commit_date(repo: &Path) -> Option<String> {
+    let out = std::process::Command::new("git")
+        .args(["-C", repo.to_str()?, "show", "-s", "--format=%cI", "HEAD"])
         .output()
         .ok()?;
     if out.status.success() {

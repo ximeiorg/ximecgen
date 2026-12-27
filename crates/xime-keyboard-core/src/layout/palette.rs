@@ -525,7 +525,11 @@ impl BgFill {
         match self {
             BgFill::Solid(c) => Fill::Color(c),
             BgFill::Gradient { stops, angle } => Fill::Gradient { stops, angle },
-            BgFill::Image { src, fit, .. } => Fill::Image { src, fit },
+            BgFill::Image { src, fit, .. } => Fill::Image {
+                src,
+                fit,
+                tint: None,
+            },
         }
     }
 }

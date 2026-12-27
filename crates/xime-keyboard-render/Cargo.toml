@@ -12,10 +12,12 @@ image.workspace = true
 cosmic-text.workspace = true
 fontdb.workspace = true
 swash.workspace = true
+resvg.workspace = true
 
 [dev-dependencies]
 xime-config-core.workspace = true
 xime-versions.workspace = true
 serde_json.workspace = true
+xime-layouts.workspace = true
 [lints]
 workspace = true

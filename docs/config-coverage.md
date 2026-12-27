@@ -112,3 +112,21 @@
 1. 合并规则：`schemas` 为并集追加（`correction`/`fuzzy_pinyin` 同样并集），不要归为整段替换；`layout.rows`/面板 layout/t9 layout/side_symbols/base_urls 才是整段替换；`actions` 预设按键级合并；旧版 breaking schema 需要版本门控。
 2. 预览覆盖范围 P0/P1 需扩展到：actions 预设与完整动作/命令集、面板 columns/full 布局、T9/stroke/handwriting 配置与外观、自定义 section/type、合并键布局、颜色方案的三种 Background 与 selected 变体、keyboard.background（玻璃）、字体路径规则、非视觉顶层字段（correction/fuzzy）。
 3. 版本模型需增加「Schema 代际（旧版 vs 新版破坏性变更）」与 platform 维度；版本锚点用文档版本号做初始值，阶段 0 用 git tag 核验。
+
+## 7. 增量补录（2026-12-26，Xime 适配轮 `59890e48` / layouts `7712351`）
+
+上表为阶段 0.2 口径；本轮新覆盖/接渲染的字段与语义：
+
+| 配置路径 | 覆盖内容 | 状态 |
+| --- | --- | --- |
+| `candidate_bar_icons`（顶层段） | logo/logo_dark/logo_background/toolbar_icon_tint/toolbar_icons(_dark)；字段级合并；空闲态 18 工具栏 id 全映射；logo 55×22 槽；tint 载体 `Fill::Image.tint`；缺图内置占位（Q-34） | 已实现（core 15 + render 3 测试） |
+| `keyboard.key.background_image(_dark\|_special\|_special_dark)` | 键帽九宫格（引导线/填充蒙版/阴影蒙版/最近邻）；功能键 special 变体；scheme `key_background`(image) 优先；缺图回退纯色（Q-37） | 已实现（`nine_patch.rs` + q37 测试 ×2） |
+| `keys.<id>.icon` | 图标键 src 接线（rows/t9/columns）+ 文本键图标覆盖（app `customKeyIcon`）+ T9 数字键 26dp 角标消失 + 空格键 customArt FillBounds 无 tint（qwerty/T9）（Q-35） | 已实现 |
+| `color_schemes.<id>.key_background` / `candidate_bar_background` | image/solid/gradient 三型消费（key_background 仅 image 型进键帽管线；candidate_bar_background 对象 > token > 透明，Q-27 超集语义） | 已实现 |
+| `style.inherit_default_color_schemes` | 建模 + merge + 校验（Q-36；主题设置列表语义，预览无消费者） | 已实现（解析层） |
+| `keys.<id>.sound` | 建模/校验/资源对账（piano 33 文件存在）；**渲染/预览未接**（P2-01） | 解析已实现 |
+
+### 语料口径备注（corpus_test 对账）
+
+- 模板库 27 模板 557 条资源引用 0 缺失；`app_version >= 3.8.0` 白名单：goat/jelly/pudding/snow。
+- sougou scheme id 拼写 `sogou`（上游原样）；no_bubble resolve 层 `bubble:false` 295 处（文档口径 184）；newyear 无 per-key icon；`inherit_default_color_schemes` 并入 16+ 默认方案使 schemes 计数虚高（fcitx5 6→28）。

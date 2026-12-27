@@ -1,0 +1,148 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# VERSA（黄黑复古工业 / 粗体几何）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/、fonts/
+#       一并放入 rime/，然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 字体：随包附带 Versa Versa（fonts/Versa.otf，原始 Versa-Versa-2.otf，
+#     署名见 fonts/NOTICE.txt）；键面字母/数字/符号使用粗体几何字形，中文回退系统字体。
+#   · 底行布局：逗号与句号分离到空格键两侧 —— [?123, 逗号, 空格, 句号, 中/英, 回车]，
+#     中英文均生效；其余键位与手势保持内置默认。
+#   · 背景：简洁纯色 —— 亮色复古芥末黄 / 暗色暖墨黑，无花纹。
+#   · 键帽：themes/versa/key.9.png / key_dark.9.png 九宫格，粗线 + 细线双层方框，
+#     透明中心透出底色；亮色为深炭键帽，暗色反转为奶油键帽。
+#   · 候选栏 logo：用 VERSA 字形绘制的 Xime 字标（亮色墨黑 + 焦橙，暗色奶油白 + 亮橙）。
+#   · 亮色：芥末黄底 + 深炭键帽 + 焦橙强调；暗色：暖墨黑底 + 奶油键帽 + 亮橙强调。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.5.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-25"
+
+style:
+  color_scheme:
+    light: versa
+    dark: versa
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+candidate_bar_icons:
+  logo: "themes/versa/logo.svg"
+  logo_dark: "themes/versa/logo_dark.svg"
+  logo_background: false
+
+color_schemes:
+  versa:
+    name: "VERSA"
+    primary_color: 0xD84315
+
+    keyboard_background:
+      type: solid
+      color: 0xF2C94C
+      color_dark: 0x171512
+    keyboard_bg_color: 0xF2C94C
+
+    # 亮色反转：黄底深炭键；暗色：墨黑底奶油键
+    key_bg_color: 0x1F2023
+    key_bg_color_dark: 0xF3EBD8
+    special_key_bg_color: 0x34373D
+    special_key_bg_color_dark: 0xDCC9A6
+
+    key_text_color: 0xFFF6E2
+    key_text_color_dark: 0x1A1917
+    candidate_text_color: 0x17181A
+    candidate_text_color_dark: 0xF4ECDF
+
+    candidate_selected_text_color: 0xB53814
+    candidate_selected_text_color_dark: 0xFF9A66
+    candidate_selected_bg_color: 0x33B53814
+    candidate_selected_bg_color_dark: 0x33FF9A66
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 0
+
+  key:
+    corner_radius: 2
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4.25
+    background_image: "themes/versa/key.9.png"
+    background_image_dark: "themes/versa/key_dark.9.png"
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 2
+
+  fonts:
+    key_font: "fonts/Versa.otf"
+    key_label_font: "fonts/Versa.otf"
+    candidate_font: ""
+    comment_font: ""
+
+  # ── 26 键中文 / 英文：逗号、句号分列空格键两侧；?123 与回车用橙红强调 ──
+  qwerty:
+    layout:
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      comma: { width: 0.8, tap: { label: "，", value: "," } }
+      period: { width: 0.8, tap: { label: "。", value: "." } }
+      mode_change: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  qwerty_en:
+    layout:
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      comma: { width: 0.8, tap: { label: ",", value: "," } }
+      period: { width: 0.8, tap: { label: ".", value: "." } }
+      mode_change: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  qwerty_tablet:
+    keys:
+      comma: { width: 0.8, tap: { label: "，", value: "," } }
+      period: { width: 0.8, tap: { label: "。", value: "." } }
+      mode_change: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  qwerty_en_tablet:
+    keys:
+      comma: { width: 0.8, tap: { label: ",", value: "," } }
+      period: { width: 0.8, tap: { label: ".", value: "." } }
+      mode_change: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  number:
+    keys:
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  common_symbols:
+    keys:
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  t9:
+    keys:
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  stroke:
+    keys:
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  handwriting:
+    keys:
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  number_tablet:
+    keys:
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }
+  common_symbols_tablet:
+    keys:
+      enter: { background: 0xC93B12, background_dark: 0xFF7A3D, text_color: 0xFFF6E2, text_color_dark: 0x171512 }

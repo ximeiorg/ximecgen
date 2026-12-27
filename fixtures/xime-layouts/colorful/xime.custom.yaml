@@ -225,3 +225,153 @@ keyboard:
       number: { background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
       space_key: { background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
       enter: { background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+  qwerty_tablet:
+    keys:
+      # 第一行：红 → 橙 → 黄 → 绿 → 青 → 蓝 → 紫 → 粉
+      q: { corner_radius: 12, background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      w: { corner_radius: 12, background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      e: { corner_radius: 12, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      r: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      t: { corner_radius: 12, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      y: { corner_radius: 12, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      u: { corner_radius: 12, background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      i: { corner_radius: 12, background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      o: { corner_radius: 12, background: 0xFFCE93D8, background_dark: 0xFF6A1B9A, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      p: { corner_radius: 12, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+
+      # 第二行
+      a: { corner_radius: 12, background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      s: { corner_radius: 12, background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      d: { corner_radius: 12, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      f: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      g: { corner_radius: 12, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      h: { corner_radius: 12, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      j: { corner_radius: 12, background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      k: { corner_radius: 12, background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      l: { corner_radius: 12, background: 0xFFCE93D8, background_dark: 0xFF6A1B9A, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+
+      # 第三行
+      z: { corner_radius: 12, background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      x: { corner_radius: 12, background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      c: { corner_radius: 12, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      v: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      b: { corner_radius: 12, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      n: { corner_radius: 12, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      m: { corner_radius: 12, background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+
+      # 功能键
+      shift: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      delete: { corner_radius: 14, background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      mode_change: { corner_radius: 14, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      comma: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      space: { corner_radius: 22, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      earth: { corner_radius: 14, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      enter: { corner_radius: 16, background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      shift_left: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      shift_right: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      tab: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      caps: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      emoji: { corner_radius: 14, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      cursor_left: { corner_radius: 14, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      cursor_right: { corner_radius: 14, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      period: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+  qwerty_en_tablet:
+    keys:
+      q: { corner_radius: 12, background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      w: { corner_radius: 12, background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      e: { corner_radius: 12, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      r: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      t: { corner_radius: 12, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      y: { corner_radius: 12, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      u: { corner_radius: 12, background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      i: { corner_radius: 12, background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      o: { corner_radius: 12, background: 0xFFCE93D8, background_dark: 0xFF6A1B9A, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      p: { corner_radius: 12, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+
+      a: { corner_radius: 12, background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      s: { corner_radius: 12, background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      d: { corner_radius: 12, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      f: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      g: { corner_radius: 12, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      h: { corner_radius: 12, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      j: { corner_radius: 12, background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      k: { corner_radius: 12, background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      l: { corner_radius: 12, background: 0xFFCE93D8, background_dark: 0xFF6A1B9A, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+
+      z: { corner_radius: 12, background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      x: { corner_radius: 12, background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      c: { corner_radius: 12, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      v: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      b: { corner_radius: 12, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      n: { corner_radius: 12, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      m: { corner_radius: 12, background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+
+      shift: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      delete: { corner_radius: 14, background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      mode_change: { corner_radius: 14, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      comma: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      space: { corner_radius: 22, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      earth: { corner_radius: 14, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      enter: { corner_radius: 16, background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      shift_left: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      shift_right: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      tab: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      caps: { corner_radius: 14, background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      emoji: { corner_radius: 14, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      cursor_left: { corner_radius: 14, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      cursor_right: { corner_radius: 14, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      period: { corner_radius: 12, background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+  number_tablet:
+    keys:
+      "1": { background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "2": { background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "3": { background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "4": { background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "5": { background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "6": { background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "7": { background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "8": { background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "9": { background: 0xFFCE93D8, background_dark: 0xFF6A1B9A, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "0": { background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      back: { corner_radius: 14, background: 0xFFCE93D8, background_dark: 0xFF6A1B9A, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      delete: { corner_radius: 14, background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      open_symbols: { corner_radius: 14, background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      space_bar: { corner_radius: 22, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      emoji: { corner_radius: 14, background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      enter: { corner_radius: 16, background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      space_key: { corner_radius: 22, background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+  common_symbols_tablet:
+    keys:
+      "1": { background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "2": { background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "3": { background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "4": { background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "5": { background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "6": { background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "7": { background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "8": { background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "9": { background: 0xFFCE93D8, background_dark: 0xFF6A1B9A, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "0": { background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "@": { background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "＃": { background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "＄": { background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "＆": { background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "＿": { background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "－": { background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "＋": { background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "（": { background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "）": { background: 0xFFCE93D8, background_dark: 0xFF6A1B9A, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "／": { background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "open_symbols": { background: 0xFFFF8A80, background_dark: 0xFFB71C1C, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "＊": { background: 0xFFFFB74D, background_dark: 0xFFE65100, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "“": { background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "”": { background: 0xFFAED581, background_dark: 0xFF558B2F, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      "！": { background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "？": { background: 0xFF4DD0E1, background_dark: 0xFF00838F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      ",": { background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      ".": { background: 0xFF9FA8DA, background_dark: 0xFF283593, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      "delete": { background: 0xFFCE93D8, background_dark: 0xFF6A1B9A, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      back: { background: 0xFFF48FB1, background_dark: 0xFF880E4F, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      number: { background: 0xFFFFD54F, background_dark: 0xFFF57F17, text_color: 0xFF202124, text_color_dark: 0xFF100C12 }
+      space_key: { background: 0xFF81C784, background_dark: 0xFF2E7D32, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }
+      enter: { background: 0xFF90CAF9, background_dark: 0xFF1565C0, text_color: 0xFF202124, text_color_dark: 0xFFFFFFFF }

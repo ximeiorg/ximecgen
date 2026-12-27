@@ -1,0 +1,6 @@
+Jelly Pop
+=========
+Subsetted and renamed font derived from Jua
+(Copyright 2018 The Jua Project Authors) — SIL Open Font License 1.1.
+The subset keeps ASCII/Latin, punctuation and full-width punctuation;
+glyph outlines are unmodified. See OFL-Jua.txt.

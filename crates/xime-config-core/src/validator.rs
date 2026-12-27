@@ -688,7 +688,10 @@ fn validate_keyboard(
                     "spacing_x" | "spacing_y" => check_number_in(&path, v, 0.0, 24.0, errors),
                     "alpha" | "alpha_dark" => check_number_in(&path, v, 10.0, 100.0, errors),
                     "rim" => check_number_in(&path, v, 0.0, 1.0, errors),
-                    "background_image" | "background_image_dark" => {
+                    "background_image"
+                    | "background_image_dark"
+                    | "background_image_special"
+                    | "background_image_special_dark" => {
                         if !v.is_string() && !v.is_null() {
                             errors.push(err(
                                 &path,

@@ -627,6 +627,18 @@
   - 验证：workspace 315 passed / fmt / clippy 0 告警 / wasm OK
   - 遗留：参考截图未重采；引擎未补 `keys.<id>.icon` 渲染、`candidate_bar_icons` 空闲态占位、键帽九宫格背景（均标 unsupported/后续）
 
+- [x] **2026-12-26 跟进 Xime `59890e48` + layouts `7712351`（Xime 适配轮，上述遗留全部收口）**：
+  - 模板库同步：`fixtures/xime-layouts` 19 → 28 条目（27 模板，+9：frizon/goat/jelly/modernia/pudding/snow/stitch/versa/wind）；快照工具 3 bug 修复（MANIFEST 不再自记录、SOURCE.json 先于 MANIFEST 写入、新增 `git_commit_date`）；`builtin.rs` META +9；硬编码 18/commit → 27/`7712351`（lib/builtin/tests ×4 文件）；`snapshot xime` 复核 base/config_examples 零漂移
+  - Q-34~37 配置建模：`StyleInfo.inherit_default_color_schemes`；`KeyGeometry.background_image(_dark|_special|_special_dark)` 四变体；`CandidateBarIcons` 六字段（顶层段 + 字段级合并 + `toolbar_icons(_dark)` 按 id 合并）；`KeyBinding.icon`（style-only + merge）；parser/validator/features.toml 同步；quirk 测试 +6（config-core 117 → 123）
+  - SVG 光栅化：`resvg 0.49`（default-features off + `text`）入工作区依赖；`svg.rs::rasterize_svg`（长边 ≤1024 超采样、scale clamp 1–4）；`cache.load_rgba` 按扩展名分发；wasm OK
+  - 键帽九宫格（Q-37）：`nine_patch.rs` 1:1 移植 `KeyBackground.kt`（引导线解析/填充蒙版 BFS/阴影蒙版/最近邻九宫格/tint）；IR 新变体 `KeycapNode`；`render_keycap`（轮廓阴影 + 填充区底色 + 图片叠层 + rim，缺图回退纯色）；layout `keycap_bg_image`（scheme `key_background`(image) > 全局 `background_image`；功能键 special ?: 普通，接 Xime `FUNCTION_KEY_IDS`/`T9_FUNCTION_KEY_IDS`）；`emit_key` 有图发 Keycap
+  - 候选栏（B6+B9）：底色三型（`candidate_bar_background` 对象 > `candidate_bar_bg_color(_dark)` token > 透明；Q-27 对象在 app 无渲染消费者，ximecgen 取超集语义）；空闲态 18 工具栏按钮 id 全映射 + logo 55×22 槽 + tint 载体 `Fill::Image.tint`；core 测 15 + render 测 3
+  - 按键图标（Q-35）+ 空格插画：`IconNode.src`；rows/t9/columns 图标位接线；文本键图标覆盖（app `customKeyIcon`）；空格键 `customArt` FillBounds 整键面**无 tint**（qwerty + T9）；T9 数字键 26dp 图标且角标消失（`NineKeyButton` 语义）
+  - CLI 修复：`preview render/scene/hitmap` File 目标此前不设 `set_root`（仅 Project）→ yaml 同级目录同样解析 `themes/` 图片
+  - 语料测试挂具（27 模板）：scene 层 10 用例（resolve × 12 场景档 × 明暗 + 确定性 + 告警白名单 + 资源完整性 557 引用 0 缺失）+ 渲染层 54 帧（非空白阈值，26.9s ≪ 120s 预算）
+  - 验证：workspace **359 passed / 0 failed** + fmt + clippy -D warnings 0 + wasm OK；jelly/snow/pudding/T9 渲染目检（九宫格键帽/空格插画/special 键图/背景图全部出图）
+  - 遗留（后续）：键帽九宫格渲染层专项测试（现仅 nine_patch 单测 + corpus_render 非空白级）；T9 symbol 键内置图标形态（现文字兜底）；工具栏图标空闲态视觉快照基线；声音预览（piano 33 sound）；真机截图大矩阵（P2-04）
+
 ---
 
 ## 后续路线（1.x / 2.x，待启动）

@@ -1,0 +1,4 @@
+Facon
+Copyright 2011 Google Inc. All Rights Reserved.
+Licensed under the Apache License, Version 2.0 (see LICENSE-APACHE-2.0.txt).
+Font file: Facon.ttf (original Facon-2.ttf)

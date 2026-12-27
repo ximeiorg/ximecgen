@@ -117,15 +117,18 @@ keyboard:
       enter: { tap: { action: enter, label: "🎄", bubble: false }, background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
   qwerty_tablet:
     keys:
+      comma: { width: 0.8, tap: { label: "，", value: "," } }
+      period: { width: 0.8, tap: { label: "。", value: "." } }
       mode_change: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
       space: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
-      enter: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { tap: { action: enter, label: "🎄", bubble: false }, background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
   qwerty_en_tablet:
     keys:
+      comma: { width: 0.8, tap: { label: ",", value: "," } }
+      period: { width: 0.8, tap: { label: ".", value: "." } }
       mode_change: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
       space: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
-      enter: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
-
+      enter: { tap: { action: enter, label: "🎄", bubble: false }, background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
   # ── 数字 / 常用符号面板 ──
   number:
     keys:
@@ -149,3 +152,12 @@ keyboard:
     keys:
       "space": { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
       "enter": { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+  number_tablet:
+    keys:
+      space_bar: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      space_key: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+  common_symbols_tablet:
+    keys:
+      space_key: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }

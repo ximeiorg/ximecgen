@@ -86,6 +86,10 @@ pub struct StyleInfo {
     /// 0 浅 / 1 深 / 2 跟随系统。
     #[serde(default = "default_dark_mode")]
     pub dark_mode: i64,
+    /// custom 声明 color_schemes 时主题列表是否并回内置默认（Q-36；null = 未配置，
+    /// Xime 主题设置语义：默认只显示布局自带配色）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub inherit_default_color_schemes: Option<bool>,
 }
 
 fn default_dark_mode() -> i64 {
@@ -143,6 +147,27 @@ pub struct ColorSchemeInfo {
     pub candidate_bar_background: Option<Box<BackgroundInfo>>,
 }
 
+/// 顶层 `candidate_bar_icons` 段（候选栏 logo/工具栏图标，Q-34）。
+/// 路径规则同主题图片（相对 rime/）；加载失败回退内置图标；
+/// `logo_background`/`toolbar_icon_tint` null = 未配置，渲染层按 false 处理。
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct CandidateBarIcons {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo_dark: Option<String>,
+    /// 自定义 logo 是否套圆形按钮底（默认 false）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub logo_background: Option<bool>,
+    /// 工具栏图标是否随主题色着色（默认 false = 原图）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub toolbar_icon_tint: Option<bool>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub toolbar_icons: BTreeMap<String, String>,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub toolbar_icons_dark: BTreeMap<String, String>,
+}
+
 /// `keyboard.colors` 全局后备。
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub struct KeyboardColors {
@@ -178,6 +203,16 @@ pub struct KeyGeometry {
     /// 高光边强度（0..1，默认 0）。
     #[serde(default)]
     pub rim: f64,
+    /// 键帽背景图（.9.png 九宫格 / 普通图，相对 rime/；null = 纯色键帽，Q-37）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_image: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_image_dark: Option<String>,
+    /// 功能键专用键帽图（未配置回退 background_image）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_image_special: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background_image_special_dark: Option<String>,
     #[serde(default)]
     pub overrides: BTreeMap<String, KeyOverrides>,
 }
@@ -355,6 +390,9 @@ pub struct ResolvedConfig {
     #[serde(default)]
     pub color_schemes: BTreeMap<String, ColorSchemeInfo>,
     pub keyboard: ResolvedKeyboard,
+    /// 顶层 `candidate_bar_icons` 段（Q-34；None = 未声明）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub candidate_bar_icons: Option<CandidateBarIcons>,
     pub version: VersionInfo,
     /// 目标版本支持的特性 id（空 = 版本未知不门控；`capabilities` 快照）。
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -459,6 +497,7 @@ pub fn resolve_document(
     }
 
     let keyboard = parse_keyboard(document.get("keyboard"), opts, &mut warnings);
+    let candidate_bar_icons = parse_candidate_bar_icons(document.get("candidate_bar_icons"));
 
     // unsupported_fields：custom 文档路径 × CapabilitySet
     let unsupported_fields = collect_unsupported_pub(custom, catalog, &version.requested);
@@ -472,6 +511,7 @@ pub fn resolve_document(
         style,
         color_schemes,
         keyboard,
+        candidate_bar_icons,
         version,
         supported_features,
         unsupported_fields,
@@ -554,7 +594,48 @@ fn parse_style(v: Option<&Value>) -> StyleInfo {
     if let Some(dm) = m.get("dark_mode").and_then(|x| x.as_i64()) {
         out.dark_mode = dm;
     }
+    out.inherit_default_color_schemes = m
+        .get("inherit_default_color_schemes")
+        .and_then(|x| x.as_bool());
     out
+}
+
+/// 顶层 `candidate_bar_icons` 段（Q-34）：字符串 trim + 空→null；
+/// toolbar_icons(_dark) 按 id 映射（空值剔除）。
+fn parse_candidate_bar_icons(v: Option<&Value>) -> Option<CandidateBarIcons> {
+    let Value::Object(m) = v? else {
+        return None;
+    };
+    let str_field = |k: &str| {
+        m.get(k)
+            .and_then(|x| x.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    let map_field = |k: &str| -> BTreeMap<String, String> {
+        m.get(k)
+            .and_then(|x| x.as_object())
+            .map(|o| {
+                o.iter()
+                    .filter_map(|(ik, iv)| {
+                        iv.as_str()
+                            .map(str::trim)
+                            .filter(|s| !s.is_empty())
+                            .map(|s| (ik.clone(), s.to_string()))
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    Some(CandidateBarIcons {
+        logo: str_field("logo"),
+        logo_dark: str_field("logo_dark"),
+        logo_background: m.get("logo_background").and_then(|x| x.as_bool()),
+        toolbar_icon_tint: m.get("toolbar_icon_tint").and_then(|x| x.as_bool()),
+        toolbar_icons: map_field("toolbar_icons"),
+        toolbar_icons_dark: map_field("toolbar_icons_dark"),
+    })
 }
 
 fn parse_color_schemes(v: Option<&Value>) -> BTreeMap<String, ColorSchemeInfo> {
@@ -808,6 +889,18 @@ fn parse_key_geometry(
         warnings,
         "/keyboard/key/rim",
     );
+    // 键帽背景图（trim + 空→null，Xime parseKeyboardKeyYamlPartial 语义）
+    let bg_img = |k: &str| {
+        m.get(k)
+            .and_then(|x| x.as_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+    };
+    out.background_image = bg_img("background_image");
+    out.background_image_dark = bg_img("background_image_dark");
+    out.background_image_special = bg_img("background_image_special");
+    out.background_image_special_dark = bg_img("background_image_special_dark");
     // 按键盘覆盖
     for (k, val) in m {
         if k == "corner_radius"

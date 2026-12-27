@@ -89,7 +89,15 @@ pub enum Fill {
         angle: f32,
     },
     /// 图片填充：资源路径 + fit。
-    Image { src: String, fit: ImageFit },
+    Image {
+        src: String,
+        fit: ImageFit,
+        /// 单色 tint（Compose `ColorFilter.tint` 同语义：RGB ← tint 色、
+        /// A ← 原 alpha × tint alpha）；None = 原图。候选栏 `toolbar_icon_tint`
+        /// 载体（Q-34）。
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        tint: Option<u32>,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
@@ -244,6 +252,31 @@ pub struct IconNode {
     pub icon: IconId,
     pub rect: Rect,
     pub color: u32,
+    /// 自定义图标（`keys.<id>.icon`，相对资源根；单色随 `color` 着色，
+    /// 缺图回退内置；Q-35）。空格键宽幅插画走 `Node::Image` Fill，不在此。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub src: Option<String>,
+}
+
+/// 键帽单元（Q-37 背景图变体：键 Group 内替代 RoundedRect）。
+///
+/// 轮廓阴影（蒙版九宫格）+ 填充区纯色底 + 九宫格图片；缺图时渲染层
+/// 回退纯色键帽。对照 Xime `KeyBackground.keyFaceBackground` + `keyCapShadowModifier`。
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct KeycapNode {
+    /// 键面（内缩 spacing 后）。
+    pub rect: Rect,
+    /// 每角圆角（rim 用；图片自带轮廓）。
+    pub radii: [f32; 4],
+    /// 纯色底色（0xRRGGBB / 0xAARRGGBB，玻璃键帽含 alpha）——填充区内；无蒙版时整键面。
+    pub base: u32,
+    /// 背景图（相对资源根路径；`.9.png` 九宫格）。
+    pub image: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<ShadowParams>,
+    /// 上下高光边（0–1）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rim: Option<f32>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -296,6 +329,8 @@ pub enum Node {
     Group(GroupNode),
     Clip(ClipNode),
     RoundedRect(RoundedRectNode),
+    /// 键帽背景图键面（Q-37）。
+    Keycap(KeycapNode),
     Text(TextNode),
     Icon(IconNode),
     Image(ImageNode),

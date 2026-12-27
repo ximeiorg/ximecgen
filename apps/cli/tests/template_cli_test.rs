@@ -35,10 +35,10 @@ fn template_list() {
     let out = run(&["--json", "template", "list"]);
     assert!(out.status.success());
     let data = json_of(&out);
-    assert_eq!(data["count"], 18);
+    assert_eq!(data["count"], 27);
     assert_eq!(data["source"]["license"], "GPL-3.0");
     let templates = data["templates"].as_array().unwrap();
-    assert_eq!(templates.len(), 18);
+    assert_eq!(templates.len(), 27);
     let ids: Vec<_> = templates
         .iter()
         .map(|t| t["id"].as_str().unwrap())

@@ -1,0 +1,239 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 果冻软糖（厚描边果冻键帽 · 柔光渐变底）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/、fonts/
+#       一并放入 rime/，然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 自带子集定制字体 fonts/JellyPop.ttf（由 Jua 子集改名，SIL OFL 1.1，许可见 fonts/）。
+#   · 浅色：奶油蜜桃/薄荷/薰衣草柔焦渐变底 + 深墨描边果冻键帽；深色：暮紫夜幕柔光底。
+#   · 重点键：Q 奶油黄、Shift/退格/123/中英 薄荷绿、符号/标点/清空 薰衣草紫、回车蜜桃粉；
+#     空格为奶白底 + "space" 字标与星芒点缀。
+#   · 覆盖 26 键、平板 26 键、数字/常用符号面板、九键、笔画与手写，含亮暗双套。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.8.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-26"
+
+style:
+  color_scheme:
+    light: jelly
+    dark: jelly
+  dark_mode: 2
+
+candidate_bar_icons:
+  logo: "themes/jelly/logo.svg"
+  logo_dark: "themes/jelly/logo_dark.svg"
+  logo_background: false
+  toolbar_icon_tint: true
+  toolbar_icons:
+    emoji: "themes/jelly/icons/emoji.svg"
+    clipboard: "themes/jelly/icons/clipboard.svg"
+    schema: "themes/jelly/icons/schema.svg"
+    switches: "themes/jelly/icons/switches.svg"
+    quick_phrase: "themes/jelly/icons/quick_phrase.svg"
+    symbol: "themes/jelly/icons/symbol.svg"
+    float: "themes/jelly/icons/float.svg"
+    select_all: "themes/jelly/icons/select_all.svg"
+    undo: "themes/jelly/icons/undo.svg"
+    redo: "themes/jelly/icons/redo.svg"
+    copy: "themes/jelly/icons/copy.svg"
+    paste: "themes/jelly/icons/paste.svg"
+    home: "themes/jelly/icons/home.svg"
+    end: "themes/jelly/icons/end.svg"
+    handwriting_lookup: "themes/jelly/icons/handwriting_lookup.svg"
+    edit: "themes/jelly/icons/edit.svg"
+    voice: "themes/jelly/icons/voice.svg"
+    hide_keyboard: "themes/jelly/icons/hide_keyboard.svg"
+
+color_schemes:
+  jelly:
+    name: "果冻软糖"
+    primary_color: 0xE08A72
+
+    keyboard_background:
+      type: image
+      src: themes/jelly/bg.png
+      src_dark: themes/jelly/bg_dark.png
+      fit: cover
+    keyboard_bg_color: 0x8EA9CF
+
+    key_bg_color: 0xFFFDF6EE
+    key_bg_color_dark: 0x2F3347
+    special_key_bg_color: 0xFFFBF4
+    special_key_bg_color_dark: 0x2F3347
+
+    key_text_color: 0x3D5575
+    key_text_color_dark: 0xEAF0FF
+    candidate_text_color: 0x3D5575
+    candidate_text_color_dark: 0xEAF0FF
+
+    candidate_selected_text_color: 0xC66754
+    candidate_selected_text_color_dark: 0xFFC7B4
+    candidate_selected_bg_color: 0x40E08A72
+    candidate_selected_bg_color_dark: 0x4DE08A72
+
+    key_background:
+      type: image
+      src: themes/jelly/key.9.png
+      src_dark: themes/jelly/key_dark.9.png
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 28
+
+  key:
+    corner_radius: 6
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4
+    t9: { spacing_x: 2, spacing_y: 4 }
+    number: { spacing_x: 2, spacing_y: 4 }
+    stroke: { spacing_x: 2, spacing_y: 4 }
+    symbol: { spacing_x: 2, spacing_y: 4 }
+    background_image: "themes/jelly/key.9.png"
+    background_image_dark: "themes/jelly/key_dark.9.png"
+    qwerty_tablet: { corner_radius: 14, spacing_x: 2.5, spacing_y: 5 }
+    qwerty_en_tablet: { corner_radius: 14, spacing_x: 2.5, spacing_y: 5 }
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 6
+
+  fonts:
+    key_font: "fonts/JellyPop.ttf"
+    key_label_font: "fonts/JellyPop.ttf"
+    candidate_font: ""
+    comment_font: ""
+
+  qwerty:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [symbol, mode_change, comma, space, period, earth, enter]
+    keys:
+      q: { background: 0xFFFFE2A0, background_dark: 0xFFFFE2A0, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      shift: { width: 1.45, icon: "themes/jelly/key_icons/shift.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      delete: { width: 1.45, icon: "themes/jelly/key_icons/delete.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      symbol: { width: 1.15, icon: "themes/jelly/key_icons/candy.svg", background: 0xFFD4C8FF, background_dark: 0xFFD4C8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      mode_change: { width: 1.15, background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: "123", action: command, value: mode_change, bubble: false } }
+      comma: { width: 0.82, background: 0xFFE1D8FF, background_dark: 0xFFE1D8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: "，", value: ",", bubble: false } }
+      space: { width: 2.55, icon: "themes/jelly/space.svg", background: 0xFFFFFBF4, background_dark: 0xFFFFFBF4, text_color: 0xFF3D5575, text_color_dark: 0xFF3D5575 }
+      period: { width: 0.82, background: 0xFFE1D8FF, background_dark: 0xFFE1D8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: "。", value: ".", bubble: false } }
+      earth: { width: 1.15, icon: "themes/jelly/key_icons/globe.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      enter: { width: 1.65, icon: "themes/jelly/key_icons/enter.svg", background: 0xFFFFC7B2, background_dark: 0xFFFFC7B2, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+
+  qwerty_en:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [symbol, mode_change, comma, space, period, earth, enter]
+    keys:
+      q: { background: 0xFFFFE2A0, background_dark: 0xFFFFE2A0, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      shift: { width: 1.45, icon: "themes/jelly/key_icons/shift.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      delete: { width: 1.45, icon: "themes/jelly/key_icons/delete.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      symbol: { width: 1.15, icon: "themes/jelly/key_icons/candy.svg", background: 0xFFD4C8FF, background_dark: 0xFFD4C8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      mode_change: { width: 1.15, background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: "123", action: command, value: mode_change, bubble: false } }
+      comma: { width: 0.82, background: 0xFFE1D8FF, background_dark: 0xFFE1D8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: ",", value: ",", bubble: false } }
+      space: { width: 2.55, icon: "themes/jelly/space.svg", background: 0xFFFFFBF4, background_dark: 0xFFFFFBF4, text_color: 0xFF3D5575, text_color_dark: 0xFF3D5575 }
+      period: { width: 0.82, background: 0xFFE1D8FF, background_dark: 0xFFE1D8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: ".", value: ".", bubble: false } }
+      earth: { width: 1.15, icon: "themes/jelly/key_icons/globe.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      enter: { width: 1.65, icon: "themes/jelly/key_icons/enter.svg", background: 0xFFFFC7B2, background_dark: 0xFFFFC7B2, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+
+  qwerty_tablet:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [symbol, mode_change, comma, space, period, earth, enter]
+    keys:
+      q: { background: 0xFFFFE2A0, background_dark: 0xFFFFE2A0, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      shift: { width: 1.45, icon: "themes/jelly/key_icons/shift.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      delete: { width: 1.45, icon: "themes/jelly/key_icons/delete.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      symbol: { width: 1.15, icon: "themes/jelly/key_icons/candy.svg", background: 0xFFD4C8FF, background_dark: 0xFFD4C8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      mode_change: { width: 1.15, background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: "123", action: command, value: mode_change, bubble: false } }
+      comma: { width: 0.82, background: 0xFFE1D8FF, background_dark: 0xFFE1D8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: "，", value: ",", bubble: false } }
+      space: { width: 2.55, icon: "themes/jelly/space.svg", background: 0xFFFFFBF4, background_dark: 0xFFFFFBF4, text_color: 0xFF3D5575, text_color_dark: 0xFF3D5575 }
+      period: { width: 0.82, background: 0xFFE1D8FF, background_dark: 0xFFE1D8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: "。", value: ".", bubble: false } }
+      earth: { width: 1.15, icon: "themes/jelly/key_icons/globe.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      enter: { width: 1.65, icon: "themes/jelly/key_icons/enter.svg", background: 0xFFFFC7B2, background_dark: 0xFFFFC7B2, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+
+  qwerty_en_tablet:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [symbol, mode_change, comma, space, period, earth, enter]
+    keys:
+      q: { background: 0xFFFFE2A0, background_dark: 0xFFFFE2A0, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      shift: { width: 1.45, icon: "themes/jelly/key_icons/shift.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      delete: { width: 1.45, icon: "themes/jelly/key_icons/delete.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      symbol: { width: 1.15, icon: "themes/jelly/key_icons/candy.svg", background: 0xFFD4C8FF, background_dark: 0xFFD4C8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      mode_change: { width: 1.15, background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: "123", action: command, value: mode_change, bubble: false } }
+      comma: { width: 0.82, background: 0xFFE1D8FF, background_dark: 0xFFE1D8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: ",", value: ",", bubble: false } }
+      space: { width: 2.55, icon: "themes/jelly/space.svg", background: 0xFFFFFBF4, background_dark: 0xFFFFFBF4, text_color: 0xFF3D5575, text_color_dark: 0xFF3D5575 }
+      period: { width: 0.82, background: 0xFFE1D8FF, background_dark: 0xFFE1D8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { label: ".", value: ".", bubble: false } }
+      earth: { width: 1.15, icon: "themes/jelly/key_icons/globe.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      enter: { width: 1.65, icon: "themes/jelly/key_icons/enter.svg", background: 0xFFFFC7B2, background_dark: 0xFFFFC7B2, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+
+  number:
+    keys:
+      delete: { icon: "themes/jelly/key_icons/delete.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      enter: { icon: "themes/jelly/key_icons/enter.svg", background: 0xFFFFC7B2, background_dark: 0xFFFFC7B2, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      emoji: { "icon": "themes/jelly/icons/emoji.svg", "background": 0xFFDDD4FF, "background_dark": 0xFFDDD4FF, "text_color": 0xFF35465F, "text_color_dark": 0xFF35465F }
+  common_symbols:
+    keys:
+      delete: { icon: "themes/jelly/key_icons/delete.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      enter: { icon: "themes/jelly/key_icons/enter.svg", background: 0xFFFFC7B2, background_dark: 0xFFFFC7B2, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      emoji: { "icon": "themes/jelly/icons/emoji.svg", "background": 0xFFDDD4FF, "background_dark": 0xFFDDD4FF, "text_color": 0xFF35465F, "text_color_dark": 0xFF35465F }
+
+  t9:
+    layout:
+      left: [candidates, symbol]
+      rows:
+        - ["1", "2", "3"]
+        - ["4", "5", "6"]
+        - ["7", "8", "9"]
+        - [number, space, earth]
+      right: [delete, wipe, enter]
+    side_symbols:
+      - "，"
+      - "。"
+      - "？"
+      - "！"
+    keys:
+      "1": { icon: "themes/jelly/key_icons/sparkle.svg" }
+      number: { width: 1, background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      space: { width: 1.9, icon: "themes/jelly/space.svg", background: 0xFFFFFBF4, background_dark: 0xFFFFFBF4, text_color: 0xFF3D5575, text_color_dark: 0xFF3D5575 }
+      earth: { width: 1.2, icon: "themes/jelly/key_icons/globe.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      symbol: { icon: "themes/jelly/key_icons/candy.svg", background: 0xFFD4C8FF, background_dark: 0xFFD4C8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      delete: { icon: "themes/jelly/key_icons/delete.svg", background: 0xFFB4E5D8, background_dark: 0xFFB4E5D8, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }
+      wipe: { width: 1, icon: "themes/jelly/key_icons/clear.svg", background: 0xFFD4C8FF, background_dark: 0xFFD4C8FF, text_color: 0xFF35465F, text_color_dark: 0xFF35465F, tap: { action: command, value: clear_composition, bubble: false } }
+      enter: { icon: "themes/jelly/key_icons/enter.svg", background: 0xFFFFC7B2, background_dark: 0xFFFFC7B2, text_color: 0xFF35465F, text_color_dark: 0xFF35465F }

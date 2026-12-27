@@ -692,3 +692,247 @@ keyboard:
       enter:
         corner_radius: 40
         background: accent
+  qwerty_tablet:
+    button_layout: standard
+    keys:
+      # ── 第一行：长按变音符号（与 Gboard 英文键盘一致，不含大写）──
+      q: { tap: "q" }
+      w: { tap: "w", long_press: { display: "bubble", values: [{ action: commit, value: "w" }, { action: commit, value: "ŵ" }] } }
+      e: { tap: "e", long_press: { display: "bubble", values: [{ action: commit, value: "e" }, { action: commit, value: "è" }, { action: commit, value: "é" }, { action: commit, value: "ê" }, { action: commit, value: "ë" }, { action: commit, value: "ē" }, { action: commit, value: "ė" }, { action: commit, value: "ę" }] } }
+      r: { tap: "r", long_press: { display: "bubble", values: [{ action: commit, value: "r" }, { action: commit, value: "ŕ" }, { action: commit, value: "ř" }] } }
+      t: { tap: "t", long_press: { display: "bubble", values: [{ action: commit, value: "t" }, { action: commit, value: "ť" }, { action: commit, value: "þ" }] } }
+      y: { tap: "y", long_press: { display: "bubble", values: [{ action: commit, value: "y" }, { action: commit, value: "ý" }, { action: commit, value: "ÿ" }] } }
+      u: { tap: "u", long_press: { display: "bubble", values: [{ action: commit, value: "u" }, { action: commit, value: "û" }, { action: commit, value: "ü" }, { action: commit, value: "ù" }, { action: commit, value: "ú" }, { action: commit, value: "ū" }] } }
+      i: { tap: "i", long_press: { display: "bubble", values: [{ action: commit, value: "i" }, { action: commit, value: "î" }, { action: commit, value: "ï" }, { action: commit, value: "í" }, { action: commit, value: "ì" }, { action: commit, value: "ī" }, { action: commit, value: "į" }] } }
+      o: { tap: "o", long_press: { display: "bubble", values: [{ action: commit, value: "o" }, { action: commit, value: "ô" }, { action: commit, value: "ö" }, { action: commit, value: "ò" }, { action: commit, value: "ó" }, { action: commit, value: "œ" }, { action: commit, value: "ø" }, { action: commit, value: "ō" }, { action: commit, value: "õ" }] } }
+      p: { tap: "p" }
+
+      # ── 第二行 ──
+      a: { tap: "a", long_press: { display: "bubble", values: [{ action: commit, value: "a" }, { action: commit, value: "à" }, { action: commit, value: "á" }, { action: commit, value: "â" }, { action: commit, value: "ä" }, { action: commit, value: "æ" }, { action: commit, value: "ã" }, { action: commit, value: "å" }, { action: commit, value: "ā" }] } }
+      s: { tap: "s", long_press: { display: "bubble", values: [{ action: commit, value: "s" }, { action: commit, value: "ß" }, { action: commit, value: "ś" }, { action: commit, value: "š" }] } }
+      d: { tap: "d", long_press: { display: "bubble", values: [{ action: commit, value: "d" }, { action: commit, value: "ď" }, { action: commit, value: "đ" }] } }
+      f: { tap: "f" }
+      g: { tap: "g", long_press: { display: "bubble", values: [{ action: commit, value: "g" }, { action: commit, value: "ğ" }] } }
+      h: { tap: "h", long_press: { display: "bubble", values: [{ action: commit, value: "h" }, { action: commit, value: "ĥ" }] } }
+      j: { tap: "j", long_press: { display: "bubble", values: [{ action: commit, value: "j" }, { action: commit, value: "ĵ" }] } }
+      k: { tap: "k", long_press: { display: "bubble", values: [{ action: commit, value: "k" }, { action: commit, value: "ķ" }] } }
+      l: { tap: "l", long_press: { display: "bubble", values: [{ action: commit, value: "l" }, { action: commit, value: "ł" }, { action: commit, value: "ĺ" }, { action: commit, value: "ľ" }] } }
+
+      # ── 第三行 ──
+      z: { tap: "z", long_press: { display: "bubble", values: [{ action: commit, value: "z" }, { action: commit, value: "ź" }, { action: commit, value: "ž" }, { action: commit, value: "ż" }] } }
+      x: { tap: "x" }
+      c: { tap: "c", long_press: { display: "bubble", values: [{ action: commit, value: "c" }, { action: commit, value: "ç" }, { action: commit, value: "ć" }, { action: commit, value: "č" }] } }
+      v: { tap: "v" }
+      b: { tap: "b" }
+      n: { tap: "n", long_press: { display: "bubble", values: [{ action: commit, value: "n" }, { action: commit, value: "ñ" }, { action: commit, value: "ń" }] } }
+      m: { tap: "m" }
+
+      # ── 功能键 ──
+      # 底行按底行放大图（以字母键为 1，合计正好 10 列，与 Q 行格子对齐）：
+      #   ?123 1.3（圆）· ，1.0 · 地球 1.0 · 空格 3.7 · 。1.0 · 换行 2.0（圆）
+      # Gboard 的 ?123 与换行是圆形键，见各键上的 corner_radius: 40；
+      # 换行再叠一层主色（background: accent，随主题），见文件头说明 4
+      # Shift / 退格在 Gboard 里约等于 1.5 个字母键
+      # 功能键的行为要一并写出：xime.custom.yaml 的 keys 是「同名键整体覆盖」，
+      # 只写 width 会把基座里的 shift/退格/空格手势一起丢掉
+      shift:
+        width: 1.5
+        tap: { action: command, value: shift_single }
+        double_tap: { action: command, value: shift_caps }
+      delete:
+        width: 1.5
+        tap: { action: delete }
+        long_press: { values: [{ action: delete, label: "删除" }] }
+        swipe_up: { action: clear_all, label: "上滑清空" }
+        swipe_down: { action: undo_clear, label: "下滑撤回" }
+        swipe_left: { action: command, value: clear_composition }
+        swipe_right: { action: command, value: clear_composition }
+
+      # ?123：单击固定进常用符号面板（Gboard 的 ？123 首页第一行就是 1-0）。
+      # 必须写 mode_change_common_symbol，不能写那个做模式切换的 mode_change：后者的
+      # 目标是「上次用过的面板」（SettingsPreferences.getModeChangeTargetIsNumber 会持久化），
+      # 只要长按选过一次「数字」，之后每次点 ?123 都进数字面板，观感就是功能反了。
+      # 长按两项的顺序要与 Xime 固定给的气泡图标对应：第一项恒为 t9（九宫格）图标、
+      # 第二项恒为 t26（全键盘）图标，九宫格对应数字面板，所以「数字」放第一位。
+      mode_change:
+        width: 1.5
+        corner_radius: 40   # 夹到键高一半 → 圆形（Gboard 的 ?123 就是圆键）
+        tap: { label: "?123", action: command, value: mode_change_common_symbol, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "数字", action: command, value: mode_change_number }
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+
+      # 逗号：键面“，”，上滑进表情面板（Gboard 的逗号键上就是表情入口，
+      # 图标画在逗号上方；Xime 的手势提示只能是字符，这里用 emoji 字符近似那个笑脸）
+      comma:
+        width: 1.0
+        tap: { label: "，", value: "," }
+        swipe_up: { label: "😊", action: switch_route, value: emoji, display: key, bubble: false }
+        long_press: { display: "bubble", values: [{ action: commit, value: "，" }, { action: commit, value: "、" }, { action: commit, value: "," }] }
+
+      # 中/英：Xime 的地球图标（label 里的 @language 是图标标记），
+      # 位置与 Gboard 多语言时地球键的位置一致：空格左侧
+      earth:
+        width: 1.0
+        tap: { label: "@language", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+
+      # 空格：Gboard 的空格很宽；点按空格、长按语音
+      space:
+        width: 3.7
+        tap: { action: space }
+        long_press: { label: "语音", action: voice, bubble: false }
+
+      # 句号：键面“。”，长按可选 。，？！
+      period:
+        width: 1.0
+        tap: { label: "。", value: "." }
+        long_press:
+          display: bubble
+          values:
+            - { action: commit, value: "。" }
+            - { action: commit, value: "，" }
+            - { action: commit, value: "？" }
+            - { action: commit, value: "！" }
+
+      # 换行：Gboard 的换行键是「主色 + 圆形」——这是 Gboard 最显眼的一处特色。
+      # tap 用 action: enter。文案故意写成 3 个字符「换行↵」，不是为了好看，是为了字号：
+      #   KeyboardLayout.kt:931 → EnterCell(..., keyEnv.ctrlFontSize)，主键盘 ctrlFontSize
+      #   是 null → KeyButton.kt:950 兜底 =「text.length > 2 ? 14f : 18f」。
+      #   而 ?123 面板（PanelKeyboardLayout.kt:157）把 ctrlFontSize 写死 14.sp，
+      #   所以 2 字符的「换行」在主键盘是 18sp、到面板却成 14sp，落差 1.29 倍。
+      #   写成 3 字符后两边都落 14sp，字号完全一致，?123 / 空格 / 回车三键也齐了
+      #   （「?123」本来就是 4 字符走 14sp）。
+      #   代价：显式 label 会盖掉 Xime 随场景自动给的文案（发送 / 搜索 / 完成）。
+      #   想换回自动文案就得接受 18sp —— 配置层没有字号字段（style.font_size 是死字段）。
+      # background: accent = 主题强调色记号，不是固定色：切到蓝主题就是蓝键、红主题就是红键，
+      # 亮暗切换也自动换（暗色取 accentDark，即 primary_color 的提亮版，正好对上
+      # 实机截图那颗亮薄荷）。字色由渲染层按背景亮度自动取，这里不用管 key_text_color。
+      enter:
+        width: 2.0
+        corner_radius: 40
+        background: accent
+        tap: { action: enter, label: "换行", bubble: false }
+      shift_left: { width: 1.5 }
+      shift_right: { width: 1.5 }
+  qwerty_en_tablet:
+    button_layout: standard
+    keys:
+      q: { tap: "q" }
+      w: { tap: "w", long_press: { display: "bubble", values: [{ action: commit, value: "w" }, { action: commit, value: "ŵ" }] } }
+      e: { tap: "e", long_press: { display: "bubble", values: [{ action: commit, value: "e" }, { action: commit, value: "è" }, { action: commit, value: "é" }, { action: commit, value: "ê" }, { action: commit, value: "ë" }, { action: commit, value: "ē" }, { action: commit, value: "ė" }, { action: commit, value: "ę" }] } }
+      r: { tap: "r", long_press: { display: "bubble", values: [{ action: commit, value: "r" }, { action: commit, value: "ŕ" }, { action: commit, value: "ř" }] } }
+      t: { tap: "t", long_press: { display: "bubble", values: [{ action: commit, value: "t" }, { action: commit, value: "ť" }, { action: commit, value: "þ" }] } }
+      y: { tap: "y", long_press: { display: "bubble", values: [{ action: commit, value: "y" }, { action: commit, value: "ý" }, { action: commit, value: "ÿ" }] } }
+      u: { tap: "u", long_press: { display: "bubble", values: [{ action: commit, value: "u" }, { action: commit, value: "û" }, { action: commit, value: "ü" }, { action: commit, value: "ù" }, { action: commit, value: "ú" }, { action: commit, value: "ū" }] } }
+      i: { tap: "i", long_press: { display: "bubble", values: [{ action: commit, value: "i" }, { action: commit, value: "î" }, { action: commit, value: "ï" }, { action: commit, value: "í" }, { action: commit, value: "ì" }, { action: commit, value: "ī" }, { action: commit, value: "į" }] } }
+      o: { tap: "o", long_press: { display: "bubble", values: [{ action: commit, value: "o" }, { action: commit, value: "ô" }, { action: commit, value: "ö" }, { action: commit, value: "ò" }, { action: commit, value: "ó" }, { action: commit, value: "œ" }, { action: commit, value: "ø" }, { action: commit, value: "ō" }, { action: commit, value: "õ" }] } }
+      p: { tap: "p" }
+      a: { tap: "a", long_press: { display: "bubble", values: [{ action: commit, value: "a" }, { action: commit, value: "à" }, { action: commit, value: "á" }, { action: commit, value: "â" }, { action: commit, value: "ä" }, { action: commit, value: "æ" }, { action: commit, value: "ã" }, { action: commit, value: "å" }, { action: commit, value: "ā" }] } }
+      s: { tap: "s", long_press: { display: "bubble", values: [{ action: commit, value: "s" }, { action: commit, value: "ß" }, { action: commit, value: "ś" }, { action: commit, value: "š" }] } }
+      d: { tap: "d", long_press: { display: "bubble", values: [{ action: commit, value: "d" }, { action: commit, value: "ď" }, { action: commit, value: "đ" }] } }
+      f: { tap: "f" }
+      g: { tap: "g", long_press: { display: "bubble", values: [{ action: commit, value: "g" }, { action: commit, value: "ğ" }] } }
+      h: { tap: "h", long_press: { display: "bubble", values: [{ action: commit, value: "h" }, { action: commit, value: "ĥ" }] } }
+      j: { tap: "j", long_press: { display: "bubble", values: [{ action: commit, value: "j" }, { action: commit, value: "ĵ" }] } }
+      k: { tap: "k", long_press: { display: "bubble", values: [{ action: commit, value: "k" }, { action: commit, value: "ķ" }] } }
+      l: { tap: "l", long_press: { display: "bubble", values: [{ action: commit, value: "l" }, { action: commit, value: "ł" }, { action: commit, value: "ĺ" }, { action: commit, value: "ľ" }] } }
+      z: { tap: "z", long_press: { display: "bubble", values: [{ action: commit, value: "z" }, { action: commit, value: "ź" }, { action: commit, value: "ž" }, { action: commit, value: "ż" }] } }
+      x: { tap: "x" }
+      c: { tap: "c", long_press: { display: "bubble", values: [{ action: commit, value: "c" }, { action: commit, value: "ç" }, { action: commit, value: "ć" }, { action: commit, value: "č" }] } }
+      v: { tap: "v" }
+      b: { tap: "b" }
+      n: { tap: "n", long_press: { display: "bubble", values: [{ action: commit, value: "n" }, { action: commit, value: "ñ" }, { action: commit, value: "ń" }] } }
+      m: { tap: "m" }
+
+      shift:
+        width: 1.5
+        tap: { action: command, value: shift_single }
+        double_tap: { action: command, value: shift_caps }
+      delete:
+        width: 1.5
+        tap: { action: delete }
+        long_press: { values: [{ action: delete, label: "删除" }] }
+        swipe_up: { action: clear_all, label: "上滑清空" }
+        swipe_down: { action: undo_clear, label: "下滑撤回" }
+        swipe_left: { action: command, value: clear_composition }
+        swipe_right: { action: command, value: clear_composition }
+      # ?123：单击固定进常用符号面板（Gboard 的 ？123 首页第一行就是 1-0）。
+      # 必须写 mode_change_common_symbol，不能写那个做模式切换的 mode_change：后者的
+      # 目标是「上次用过的面板」（SettingsPreferences.getModeChangeTargetIsNumber 会持久化），
+      # 只要长按选过一次「数字」，之后每次点 ?123 都进数字面板，观感就是功能反了。
+      # 长按两项的顺序要与 Xime 固定给的气泡图标对应：第一项恒为 t9（九宫格）图标、
+      # 第二项恒为 t26（全键盘）图标，九宫格对应数字面板，所以「数字」放第一位。
+      mode_change:
+        width: 1.3
+        corner_radius: 40   # 夹到键高一半 → 圆形（Gboard 的 ?123 就是圆键）
+        tap: { label: "?123", action: command, value: mode_change_common_symbol, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "数字", action: command, value: mode_change_number }
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+      # 逗号：上滑进表情面板（Gboard 英文键盘也是这个位置）。
+      # 英文态的手势提示取的是 value（"emoji"）而不是 label，直接把提示画在键面会印出
+      # "emoji" 五个字母，所以这里只绑动作、不显示键面提示（display: bubble + bubble: false）。
+      comma:
+        width: 1.0
+        tap: { label: ",", value: "," }
+        swipe_up: { label: "😊", action: switch_route, value: emoji, display: bubble, bubble: false }
+        long_press: { display: "bubble", values: [{ action: commit, value: "," }, { action: commit, value: "." }] }
+      earth:
+        width: 1.0
+        tap: { label: "@language", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+      space:
+        width: 3.7
+        tap: { action: space }
+        long_press: { label: "语音", action: voice, bubble: false }
+      period:
+        width: 1.0
+        tap: { label: ".", value: "." }
+        long_press:
+          display: bubble
+          values:
+            - { action: commit, value: "." }
+            - { action: commit, value: "," }
+            - { action: commit, value: "?" }
+            - { action: commit, value: "!" }
+      # 换行：与中文键盘一致（主色 + 圆形），颜色/字号理由见上面 qwerty 段。
+      enter:
+        width: 2.0
+        corner_radius: 40
+        background: accent
+        tap: { action: enter, label: "换行↵", bubble: false }
+      shift_left: { width: 1.5 }
+      shift_right: { width: 1.5 }
+  number_tablet:
+    keys:
+      enter:
+        corner_radius: 40
+        background: accent
+  common_symbols_tablet:
+    keys:
+      # 底行权重与 26 键完全同一套，两个面板的标点、空格、回车宽度因此一致：
+      #   ABC 1.3 · ，1.0 · 空格 4.7 · 。1.0 · 回车 2.0（合计 10 列）
+      # 26 键多的那个地球键（1.0）在这里并入空格，所以空格是 3.7 + 1.0。
+      back: { width: 1.3, tap: { label: "ABC" } }
+      ",": { width: 1.0 }
+      space_key: { width: 4.7 }
+      ".": { width: 1.0 }
+      # 回车与 26 键同款：圆形 + 主题强调色 + 同一句文案「换行↵」。
+      # 面板这里字号本来就是 14sp（PanelKeyboardLayout.kt:157 写死的 ctrlFontSize），
+      # 文案与 26 键对齐，切面板时键面不会既有大小差又有字数差。
+      enter:
+        width: 2.0
+        corner_radius: 40
+        background: accent
+        tap: { action: send_rime, value: enter, label: "换行" }
