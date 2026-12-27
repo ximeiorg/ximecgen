@@ -62,8 +62,17 @@ pub struct FieldDescriptor {
     pub default: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub options: Option<Vec<String>>,
+    /// 强制下拉渲染：Select 短枚举默认内联 pills，true = 始终真下拉
+    /// （布局类型等选项含义重、pill 横排读不住的字段）。
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub dropdown: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub validation: Option<ValidationRule>,
+}
+
+/// serde skip 辅助：dropdown 默认 false 不入 JSON。
+fn is_false(v: &bool) -> bool {
+    !v
 }
 
 impl FieldDescriptor {
@@ -83,6 +92,7 @@ impl FieldDescriptor {
             description: description.into(),
             default: default.into(),
             options: None,
+            dropdown: false,
             validation: None,
         }
     }

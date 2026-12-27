@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <!-- Xime Config Generator（xcg）图标：黑色 macOS 圆角底 + 像素/俄罗斯方块风 XG。
+       X 的右上臂与右下臂分别直接并入 G 的上横、下横，中间无分隔竖线。 -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#171719"/>
+      <stop offset="1" stop-color="#000000"/>
+    </linearGradient>
+    <linearGradient id="blk" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#D8DDE6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- macOS 图标底板：824×824 居中，圆角 185（四周留出 100 安全边距） -->
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <rect x="112" y="112" width="800" height="800" rx="173" fill="none"
+        stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="6"/>
+
+  <!-- 像素 XG（7 列 × 5 行网格：步长 92，块 80，间隙 12；起点 196,288）
+       #...###
+       .#.#...
+       ..##.##
+       .#.#..#
+       #...### -->
+    <g transform="translate(196 288)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(564 288)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(656 288)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(748 288)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(288 380)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(472 380)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(380 472)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(472 472)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(656 472)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(748 472)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(288 564)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(472 564)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(748 564)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(196 656)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(564 656)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(656 656)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+    <g transform="translate(748 656)">
+      <rect width="80" height="80" rx="15" fill="url(#blk)"/>
+      <rect x="7" y="6" width="66" height="8" rx="4" fill="#FFFFFF" fill-opacity="0.40"/>
+    </g>
+</svg>

@@ -996,9 +996,9 @@ impl Workspace {
                         let e = self.form_input(path, window, cx);
                         self.sync_input(&e, path, &cur_text, window, cx);
                         div().child(Input::new(&e).small().cleanable(true))
-                    } else if opts.len() > 6 {
-                        // 长枚举（手势动作 30 项等）→ 真下拉；
-                        // 短枚举（2-4 项）保持内联 pills 快捷切换
+                    } else if opts.len() > 6 || d.dropdown {
+                        // 长枚举（手势动作 30 项等）或强制下拉字段
+                        // （布局类型）→ 真下拉；短枚举保持内联 pills 快捷切换
                         let stale = match self.form_selects.get(path) {
                             Some((_, items)) => items != &opts,
                             None => true,
@@ -1030,12 +1030,7 @@ impl Workspace {
                         if stale {
                             entity.update(cx, |s, cx| s.set_items(opts.clone(), window, cx));
                         }
-                        let want = cur.and_then(|v| {
-                            opts.iter().position(|o| {
-                                v.as_str() == Some(o.as_str())
-                                    || v.as_i64() == o.parse::<i64>().ok()
-                            })
-                        });
+                        let want = cur.and_then(|v| opts.iter().position(|o| enum_opt_match(v, o)));
                         let sel = entity.read(cx).selected_index(cx).map(|p| p.row);
                         if sel != want {
                             entity.update(cx, |s, cx| {
@@ -1059,12 +1054,8 @@ impl Workspace {
                             .children(opts.iter().map(|o| {
                                 let weak = weak.clone();
                                 let p = path.to_string();
-                                let active = cur
-                                    .map(|v| {
-                                        v.as_str() == Some(o.as_str())
-                                            || v.as_i64() == o.parse::<i64>().ok()
-                                    })
-                                    .unwrap_or(false);
+                                let active =
+                                    cur.as_ref().map(|v| enum_opt_match(v, o)).unwrap_or(false);
                                 let otxt = o.clone();
                                 div()
                                     .id(gpui_kit::ElementId::from(format!("fs-{path}-{o}")))
@@ -1387,5 +1378,42 @@ impl gpui_kit::IntoElement for SwatchTrigger {
     type Element = gpui_kit::Stateful<gpui_kit::Div>;
     fn into_element(self) -> Self::Element {
         self.0
+    }
+}
+
+/// 枚举值 ↔ 选项匹配：字符串相等，或两侧都解析为整数且相等。
+/// 裸 `v.as_i64() == o.parse::<i64>().ok()` 会让 `None == None` 成立——
+/// 当前值是非数字字符串时全部非数字选项误匹配（行对齐 pill 双选中 quirk）；
+/// 数值分支须 zip 后比相等。
+pub(super) fn enum_opt_match(v: &Value, o: &str) -> bool {
+    v.as_str() == Some(o)
+        || v.as_i64()
+            .zip(o.parse::<i64>().ok())
+            .is_some_and(|(a, b)| a == b)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enum_opt_match_string() {
+        assert!(enum_opt_match(&Value::String("uniform".into()), "uniform"));
+        assert!(!enum_opt_match(&Value::String("uniform".into()), "stretch"));
+    }
+
+    #[test]
+    fn enum_opt_match_quirk_regression() {
+        // 当前值字符串、选项非数字：裸 `== .ok()` 的 None == None 会全匹配
+        let v = Value::String("stretch".into());
+        assert!(enum_opt_match(&v, "stretch"));
+        assert!(!enum_opt_match(&v, "uniform"));
+    }
+
+    #[test]
+    fn enum_opt_match_numeric() {
+        assert!(enum_opt_match(&Value::from(2), "2"));
+        assert!(!enum_opt_match(&Value::from(2), "3"));
+        assert!(!enum_opt_match(&Value::String("2".into()), "3"));
     }
 }

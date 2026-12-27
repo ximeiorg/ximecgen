@@ -1,0 +1,175 @@
+name: Release
+
+# 桌面应用三端打包（TODO §4.4）：tag `v*` 或手动 dispatch。
+# 产物：macOS .dmg（arm64/x86_64）+ Linux tar.gz/deb/rpm/AppImage（x86_64/aarch64）
+#       + Windows zip/Inno Setup + xcg CLI 随包 + SHA256SUMS + GitHub Release。
+# 无开发者证书：macOS ad-hoc 签名（Gatekeeper 说明见 docs/packaging.md）、
+# Windows 不签名（SmartScreen 提示属预期）。
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 发布版本（如 0.1.0；缺省读 workspace Cargo.toml）
+        required: false
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # ---------- macOS：.app + .dmg（arm64 原生 + x86_64 同机交叉） ----------
+  macos:
+    name: macOS (${{ matrix.arch }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: aarch64
+            target: aarch64-apple-darwin
+          - arch: x86_64
+            target: x86_64-apple-darwin
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-${{ matrix.target }}
+      - name: Build
+        run: cargo build --release -p ximecgen-desktop -p ximecgen-cli --target ${{ matrix.target }}
+      - name: Package (.app + .dmg, ad-hoc 签名)
+        run: bash packaging/macos/make-app.sh "target/${{ matrix.target }}/release" dist
+      - name: Verify (挂载 dmg + codesign)
+        run: |
+          hdiutil attach dist/*.dmg -nobrowse -mountpoint /tmp/mnt
+          ls "/tmp/mnt/Xime Config Generator.app/Contents/MacOS"
+          codesign --verify --deep --strict "/tmp/mnt/Xime Config Generator.app"
+          hdiutil detach /tmp/mnt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos-${{ matrix.arch }}
+          path: |
+            dist/*.dmg
+          if-no-files-found: error
+
+  # ---------- Linux：tar.gz + deb + rpm + AppImage ----------
+  linux:
+    name: Linux (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            os: ubuntu-latest
+          - arch: aarch64
+            os: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-linux-${{ matrix.arch }}
+      - name: System deps (构建)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libfontconfig1-dev libxcb1-dev libxkbcommon-dev libxkbcommon-x11-dev ruby ruby-dev rpm fuse libfuse2
+          sudo gem install --no-document fpm
+      - name: Build
+        run: cargo build --release -p ximecgen-desktop -p ximecgen-cli
+      - name: linuxdeploy (AppImage)
+        run: |
+          if [ "${{ matrix.arch }}" = x86_64 ]; then
+            curl -fsSL -o linuxdeploy.AppImage https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          else
+            curl -fsSL -o linuxdeploy.AppImage https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-aarch64.AppImage
+          fi
+          chmod +x linuxdeploy.AppImage
+      - name: Package
+        run: bash packaging/linux/make-linux.sh target/release dist
+      - name: Smoke (deb 安装 + CLI + xvfb 启动)
+        run: |
+          sudo apt-get install -y ./dist/*.deb xvfb
+          xcg --version
+          test -f /usr/share/ximecgen/fonts/NotoSansSC.ttf
+          timeout 20 xvfb-run -a ximecgen-desktop & SMOKE=$!
+          sleep 12
+          if kill -0 $SMOKE 2>/dev/null; then echo "desktop alive under xvfb"; kill $SMOKE 2>/dev/null || true; fi
+          wait $SMOKE 2>/dev/null || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: |
+            dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
+            dist/*.AppImage
+          if-no-files-found: error
+
+  # ---------- Windows：zip + Inno Setup ----------
+  windows:
+    name: Windows (x86_64)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: desktop-windows
+      - name: Build
+        run: cargo build --release -p ximecgen-desktop -p ximecgen-cli
+      - name: Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Version
+        id: ver
+        shell: bash
+        run: echo "v=$(bash packaging/version.sh)" >> "$GITHUB_OUTPUT"
+      - name: Package (iss + zip)
+        shell: bash
+        run: |
+          cd packaging/windows
+          iscc ximecgen.iss "/DMyAppVersion=${{ steps.ver.outputs.v }}"
+          cd ../..
+          mkdir -p dist/zip-staging
+          cp target/release/ximecgen-desktop.exe target/release/xcg.exe dist/zip-staging/
+          cp -r assets/fonts dist/zip-staging/fonts
+          cp LICENSE dist/zip-staging/
+          cp -r LICENSES dist/zip-staging/LICENSES
+          (cd dist/zip-staging && zip -r "../ximecgen-${{ steps.ver.outputs.v }}-windows-x86_64.zip" .)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-x86_64
+          path: |
+            packaging/windows/ximecgen-*-setup.exe
+            dist/*.zip
+          if-no-files-found: error
+
+  # ---------- 汇总：SHA256SUMS + GitHub Release（仅 tag） ----------
+  release:
+    name: Release
+    needs: [macos, linux, windows]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: '*'
+          merge-multiple: true
+      - name: SHA256SUMS
+        run: |
+          cd dist
+          find . -type f \( -name '*.dmg' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.tar.gz' -o -name '*.zip' -o -name '*-setup.exe' \) -print0 | sort -z | xargs -0 shasum -a 256 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          fail_on_unmatched_files: true

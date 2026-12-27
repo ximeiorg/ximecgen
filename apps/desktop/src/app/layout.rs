@@ -710,14 +710,15 @@ impl Workspace {
         let head = if focus.is_some() {
             div()
         } else {
+            // 同行布局（与 fields 行同构：标签左 + 下拉右）
             div()
                 .flex()
-                .flex_col()
-                .gap(px(4.))
+                .flex_row()
+                .items_center()
+                .gap(rems(0.5))
                 // 基线 0.5rem（与正文 fields/行卡片同一条线）
                 .px(rems(0.5))
-                .pt(rems(0.625))
-                .pb(rems(0.5))
+                .py(rems(0.5))
                 .border_b_1()
                 .border_color(colors.border)
                 .child(
@@ -728,13 +729,11 @@ impl Workspace {
                         .child("键盘段"),
                 )
                 .child(
-                    div().flex().flex_row().items_center().gap(px(2.)).child(
-                        div().flex_1().min_w_0().child(
-                            Select::new(&self.layout_section_select)
-                                .id("layout-section")
-                                .small()
-                                .w_full(),
-                        ),
+                    div().flex_1().min_w_0().child(
+                        Select::new(&self.layout_section_select)
+                            .id("layout-section")
+                            .small()
+                            .w_full(),
                     ),
                 )
         };
@@ -815,7 +814,7 @@ impl Workspace {
                             div()
                                 .flex()
                                 .flex_col()
-                                .child(self.form_pointer_row_opts(
+                                .child(self.form_pointer_row_dropdown(
                                     &format!("/keyboard/{sec}/type"),
                                     "布局类型",
                                     "段的渲染形态：全键盘/九键/笔画/手写/面板三列；缺省按段名推断",
@@ -857,8 +856,20 @@ impl Workspace {
                             false,
                             window,
                             cx,
-                        ))
-                        .child(self.form_pointer_row(
+                        ));
+                    // side_symbols 仅 T9/笔画渲染消费（数字面板左列是显式
+                    // layout.left 键列表）；其余类型不出该行
+                    let side_sym = root
+                        .pointer(&format!("/keyboard/{sec}/type"))
+                        .and_then(Value::as_str)
+                        .and_then(xime_config_core::resolved::parse_section_type)
+                        .unwrap_or_else(|| xime_config_core::resolved::infer_section_kind(&sec));
+                    if matches!(
+                        side_sym,
+                        xime_config_core::resolved::SectionKind::T9
+                            | xime_config_core::resolved::SectionKind::Stroke
+                    ) {
+                        fields = fields.child(self.form_pointer_row(
                             &format!("/keyboard/{sec}/side_symbols"),
                             "左侧快捷符号（T9/笔画）",
                             "字符串列表（逗号分隔）；≤4 等分，>4 滚动",
@@ -869,6 +880,7 @@ impl Workspace {
                             window,
                             cx,
                         ));
+                    }
                     col = col.child(div().px(rems(0.25)).child(fields));
                     // 按键检查器上移：预览点键跳过来直接可见（免滚过行列表）
                     col = col.child(self.layout_inspector(colors, &root, &sec, window, cx));
@@ -1032,14 +1044,32 @@ impl Workspace {
                                 &sec,
                                 |rows| {
                                     if let Some(row) = rows.get_mut(ri) {
-                                        if let Some(map) = row.as_object_mut() {
-                                            match &v {
-                                                Some(x) => map.insert(
-                                                    "align".into(),
-                                                    Value::String(x.to_string()),
-                                                ),
-                                                None => map.remove("align"),
-                                            };
+                                        match &v {
+                                            None => {
+                                                if let Some(map) = row.as_object_mut() {
+                                                    map.remove("align");
+                                                }
+                                            }
+                                            Some(x) => {
+                                                // 数组/标量行无对象容器 → 升级对象形态
+                                                // {keys: 原行, align}，否则写入被
+                                                // as_object_mut 静默吞掉
+                                                if !row.is_object() {
+                                                    let keys = std::mem::take(row);
+                                                    let mut map = serde_json::Map::new();
+                                                    map.insert("keys".into(), keys);
+                                                    map.insert(
+                                                        "align".into(),
+                                                        Value::String(x.to_string()),
+                                                    );
+                                                    *row = Value::Object(map);
+                                                } else if let Some(map) = row.as_object_mut() {
+                                                    map.insert(
+                                                        "align".into(),
+                                                        Value::String(x.to_string()),
+                                                    );
+                                                }
+                                            }
                                         }
                                     }
                                 },

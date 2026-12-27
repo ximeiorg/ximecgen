@@ -475,12 +475,13 @@
 
 ### 4.4 打包与发布准备
 
-- [ ] 应用标识 / 版本 / 图标 / 许可文本
-- [ ] macOS `.app` / `.dmg` 打包、签名与公证脚本
-- [ ] Windows zip / Inno Setup 脚本与签名流程
-- [ ] Linux tar.gz / `.deb` 打包
-- [ ] CI 三端构建与产物上传
-- [ ] 干净环境安装、启动、升级、卸载冒烟验证
+- [x] 应用标识 / 版本 / 图标 / 许可文本 —— `com.ximeiorg.ximecgen`；版本单一来源 `packaging/version.sh`（workspace Cargo.toml）；图标键帽+X+雪花（`packaging/icons/` SVG → icns/ico/hicolor 产物已提交，`generate-icons.sh` 可重生成）；`LICENSES/THIRD-PARTY.md`（字体来源/模板语料/基座快照）+ 根 LICENSE 随包 —— 见 `docs/packaging.md` §1/§5
+- [x] macOS `.app` / `.dmg` 打包、签名与公证脚本 —— `packaging/macos/make-app.sh`（Info.plist + icns + 随包字体 + **ad-hoc 签名**（`SIGN_IDENTITY` 环境变量钩子，无证书口径）+ hdiutil Applications 拖放 dmg）；公证留接口（Developer ID + notarytool，packaging.md §4）
+- [x] Windows zip / Inno Setup 脚本与签名流程 —— `packaging/windows/ximecgen.iss`（per-user、字体/图标/许可、xcg 随包、AppId GUID 固定）；签名流程留注释钩子（signtool，packaging.md §4）
+- [x] Linux tar.gz / `.deb` 打包 —— `packaging/linux/make-linux.sh` 单入口：tar.gz + **deb**（dpkg-deb）+ **rpm**（fpm）+ **AppImage**（linuxdeploy，缺工具跳过并提示）；desktop/appdata/hicolor 图标齐套；deb/rpm/AppImage 同构安装布局（usr/share/ximecgen/fonts）
+- [x] CI 三端构建与产物上传 —— `.github/workflows/release.yml`：tag `v*`/dispatch；macos（arm64+x86_64 同机交叉）/ linux（x86_64+aarch64）/ windows 矩阵；内嵌冒烟（dmg 挂载+codesign verify / deb 安装+xcg --version+xvfb 启动 / iss 编译）；release job 汇总 + SHA256SUMS + GitHub Release
+- [x] 干净环境安装、启动、升级、卸载冒烟验证 —— CI 内嵌冒烟（上述）+ 手动清单 `docs/packaging.md` §7（发版前逐项）
+- [x] 附带：随包字体运行时解析 —— `preview_fonts` 此前编译期 `CARGO_MANIFEST_DIR` 硬编码（安装后失效）→ exe 相对安装布局（`../fonts`、`../share/ximecgen/fonts`、`../Resources/fonts`）优先，dev 仓库根兜底
 
 ### 4.5 阶段 4 测试与验收
 

@@ -309,6 +309,32 @@ pub enum SectionKind {
     Columns,
 }
 
+/// 显式 `type` → `SectionKind`；未知 = `None`（调用方警告 + 段名推断）。
+pub fn parse_section_type(t: &str) -> Option<SectionKind> {
+    match t {
+        "full" => Some(SectionKind::Full),
+        "t9" => Some(SectionKind::T9),
+        "stroke" => Some(SectionKind::Stroke),
+        "handwriting" => Some(SectionKind::Handwriting),
+        "columns" => Some(SectionKind::Columns),
+        _ => None,
+    }
+}
+
+/// 段名推断（多 T9/笔画/手写变体按前缀；其余 Full）。
+/// 解析器与桌面检查器共用（side_symbols 行门控等）。
+pub fn infer_section_kind(id: &str) -> SectionKind {
+    if id == "t9" || id.starts_with("t9_") || id.starts_with("t9-") {
+        SectionKind::T9
+    } else if id == "stroke" || id.starts_with("stroke_") || id.starts_with("stroke-") {
+        SectionKind::Stroke
+    } else if id == "handwriting" || id.starts_with("handwriting_") {
+        SectionKind::Handwriting
+    } else {
+        SectionKind::Full
+    }
+}
+
 /// 按键布局模式。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -1055,36 +1081,23 @@ fn parse_section(
 
     // 类型：显式 type ?: 段名推断
     let kind = match m.get("type").and_then(|x| x.as_str()) {
-        Some("full") => Some(SectionKind::Full),
-        Some("t9") => Some(SectionKind::T9),
-        Some("stroke") => Some(SectionKind::Stroke),
-        Some("handwriting") => Some(SectionKind::Handwriting),
-        Some("columns") => Some(SectionKind::Columns),
-        Some(unknown) => {
-            ws.push(
-                ParseWarning::new(
-                    code::UNKNOWN_SECTION_TYPE,
-                    &format!("/keyboard/{id}/type"),
-                    format!("未知 section type `{unknown}`，按段名推断"),
-                )
-                .with_hint("full/t9/stroke/handwriting/columns"),
-            );
-            None
-        }
+        Some(unknown) => match parse_section_type(unknown) {
+            Some(k) => Some(k),
+            None => {
+                ws.push(
+                    ParseWarning::new(
+                        code::UNKNOWN_SECTION_TYPE,
+                        &format!("/keyboard/{id}/type"),
+                        format!("未知 section type `{unknown}`，按段名推断"),
+                    )
+                    .with_hint("full/t9/stroke/handwriting/columns"),
+                );
+                None
+            }
+        },
         None => None,
     };
-    let kind = kind.unwrap_or_else(|| {
-        // 段名推断（多 T9/笔画变体按前缀）
-        if id == "t9" || id.starts_with("t9_") || id.starts_with("t9-") {
-            SectionKind::T9
-        } else if id == "stroke" || id.starts_with("stroke_") || id.starts_with("stroke-") {
-            SectionKind::Stroke
-        } else if id == "handwriting" || id.starts_with("handwriting_") {
-            SectionKind::Handwriting
-        } else {
-            SectionKind::Full
-        }
-    });
+    let kind = kind.unwrap_or_else(|| infer_section_kind(id));
 
     let button_layout = m
         .get("button_layout")
