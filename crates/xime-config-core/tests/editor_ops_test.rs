@@ -168,7 +168,7 @@ fn rows_count_boundary() {
     });
     let r = validator::validate(&five);
     assert!(
-        r.warnings.iter().all(|w| !w.contains("超过 5 行")),
+        r.warnings.iter().all(|w| !w.message.contains("超过 5 行")),
         "5 行不应告警"
     );
 
@@ -178,5 +178,5 @@ fn rows_count_boundary() {
         .unwrap()
         .push(json!(["a"]));
     let r6 = validator::validate(&six);
-    assert!(r6.warnings.iter().any(|w| w.contains("超过 5 行")));
+    assert!(r6.warnings.iter().any(|w| w.message.contains("超过 5 行")));
 }

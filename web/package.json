@@ -9,6 +9,7 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "wasm": "wasm-pack build ../crates/xime-config-core --target web --out-dir ../../web/src/pkg --out-name xime_config_core",
+    "wasm:preview": "wasm-pack build ../crates/xime-preview-wasm --target web --out-dir ../../web/src/pkg-preview --out-name xime_preview",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:e2e": "playwright test"

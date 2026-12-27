@@ -1,5 +1,6 @@
 //! `InteractionMachine::apply_command` 脚本注入测试（`preview interact` 命令级事件）：
-//! 命令入帧 + 状态副作用（输出/删除/清空撤回/候选/Shift/ascii/面板 section/重复空格）。
+//! 命令入帧 + 状态副作用（输出/删除/清空撤回/候选/Shift/ascii/面板 section/重复空格/
+//! 编辑器菜单动作 copy·cut·paste·undo·redo·repeat·select_all）。
 
 use std::collections::BTreeMap;
 
@@ -142,6 +143,78 @@ fn apply_command_panel_sets_section() {
         .commands
         .iter()
         .any(|c| matches!(c, Command::SetPanel { section } if section == "number")));
+}
+
+#[test]
+fn editor_actions_copy_cut_paste() {
+    let mut m = sim();
+    apply(&mut m, Command::CommitText { text: "abc".into() });
+    apply(&mut m, Command::Copy);
+    assert_eq!(m.state().clipboard, "abc");
+    // cut：剪贴板 + 清空
+    let f = apply(&mut m, Command::Cut);
+    assert_eq!(m.state().output, "");
+    assert_eq!(m.state().clipboard, "abc");
+    assert!(f.commands.iter().any(|c| matches!(c, Command::Cut)));
+    // paste：回贴（last_input 同步 → repeat 目标更新）
+    let f = apply(&mut m, Command::Paste);
+    assert_eq!(m.state().output, "abc");
+    assert_eq!(m.state().last_input, "abc");
+    assert!(f.commands.iter().any(|c| matches!(c, Command::Paste)));
+    // 空剪贴板 paste 无操作（命令仍入帧）
+    let mut m2 = sim();
+    let f = apply(&mut m2, Command::Paste);
+    assert_eq!(m2.state().output, "");
+    assert!(f.commands.iter().any(|c| matches!(c, Command::Paste)));
+}
+
+#[test]
+fn editor_actions_undo_redo() {
+    let mut m = sim();
+    apply(&mut m, Command::CommitText { text: "a".into() });
+    apply(&mut m, Command::CommitText { text: "b".into() });
+    apply(&mut m, Command::Delete { count: 1 });
+    assert_eq!(m.state().output, "a");
+    // undo ×2：撤删除 → "ab"，撤 commit b → "a"
+    apply(&mut m, Command::Undo);
+    assert_eq!(m.state().output, "ab");
+    apply(&mut m, Command::Undo);
+    assert_eq!(m.state().output, "a");
+    // redo → "ab"
+    let f = apply(&mut m, Command::Redo);
+    assert_eq!(m.state().output, "ab");
+    assert!(f.commands.iter().any(|c| matches!(c, Command::Redo)));
+    // 新编辑清 redo 栈：commit z → "abz"，undo 回 "ab"（不回 "a"）
+    apply(&mut m, Command::CommitText { text: "z".into() });
+    apply(&mut m, Command::Undo);
+    assert_eq!(m.state().output, "ab");
+    // 空栈 undo 无操作（命令仍入帧）
+    let mut m2 = sim();
+    let f = apply(&mut m2, Command::Undo);
+    assert_eq!(m2.state().output, "");
+    assert!(f.commands.iter().any(|c| matches!(c, Command::Undo)));
+}
+
+#[test]
+fn editor_actions_repeat_and_select_all() {
+    let mut m = sim();
+    apply(&mut m, Command::CommitText { text: "ab".into() });
+    // repeat：重复上一次上屏
+    let f = apply(&mut m, Command::Repeat);
+    assert_eq!(m.state().output, "abab");
+    assert!(f.commands.iter().any(|c| matches!(c, Command::Repeat)));
+    // 无上屏输入时 repeat 无操作
+    let mut m2 = sim();
+    apply(&mut m2, Command::Repeat);
+    assert_eq!(m2.state().output, "");
+    // select_all：空输出不亮；有输出亮；下次编辑清除
+    let f = apply(&mut m2, Command::SelectAll);
+    assert!(!f.select_all);
+    let f = apply(&mut m, Command::SelectAll);
+    assert!(f.select_all);
+    let f = apply(&mut m, Command::CommitText { text: "c".into() });
+    assert!(!f.select_all);
+    assert_eq!(m.state().output, "ababc");
 }
 
 #[test]

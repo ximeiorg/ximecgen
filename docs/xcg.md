@@ -70,7 +70,7 @@ xcg yaml apply $P --ops ops.json --dry-run        # 批量先看 diff
 xcg yaml apply $P --ops ops.json
 
 # ④ 校验（每次改动后的守门员）
-xcg yaml validate $P          # 或 --json 取 data.errors/warnings（带 path）
+xcg yaml validate $P          # 或 --json 取 data.errors/warnings/hints（均带 path 定位）
 
 # ⑤ 资源（音效/图片/字体）
 xcg resource add $P ./sounds ./themes ./fonts
@@ -233,10 +233,14 @@ xcg device pair <二维码图片.png>                          # 解码 + 指纹
 发现：主网卡 /24 + 回环，5000–5099 端口，`GET /config` 指纹验明（`app:"xime"`）。
 推送：预检（不可达 → `device-unreachable`；非 Xime 指纹 → 告警继续）→
 `POST /upload` multipart → 回执（`layout_package`）。缺省推 `<工程名>.xly`。
+**推送前门禁**（`data.gate` / 状态栏「gate N 告警」）：单 yaml 超 Xime 写入上限
+2MiB（`WirelessTextFilePolicy.MAX_WRITE_BYTES`）或 xly 条目越出白名单
+（根级 `xime.custom.yaml` + `themes/ fonts/ sounds/`）→ `build`(1) 硬错；
+目标版本兼容不支持字段 → 告警清单不阻止（工程读 meta `target`，缺省 latest）。
 **扫码配对**：手机 Xime 无线导入页二维码给出 `http://<ip>:<port>`，`--qr`/`pair`
 解码即得地址（免 LAN 扫描/手填；AP 隔离/跨网段时的兜底路）。`pair` 不可达仍 exit 0
 （回执记录地址）；解码失败 → `qr`(1)。桌面：推送对话框开着时拖入二维码 PNG 同效。
-错误码：`device-not-found`(3) / `device-unreachable` / `push-failed` / `qr`。
+错误码：`device-not-found`(3) / `device-unreachable` / `push-failed` / `push-gate` / `qr`。
 详见 `device-push.md`。
 
 ### 5.8 export / import / bundle
@@ -305,16 +309,17 @@ cat ops.json | xcg yaml apply $P --ops -      # stdin
 }
 ```
 
-裸事件数组 = 仅 events。24 种事件（`snake_case`）：
+裸事件数组 = 仅 events。31 种事件（`snake_case`）：
 
 | 类别 | 事件 |
 | --- | --- |
 | 手势合成 | `tap`（300ms 内二次 = double_tap 绑定）/ `double_tap` / `long_press`（`ms`、`item` 气泡项）/ `swipe`（`from`+`direction` 或 `to`）/ `slide`（气泡拖选） |
 | 指针级 | `down` / `move`（`to` 或 x/y）/ `up` / `cancel` / `tick` |
 | 命令级 | `clear_all` / `undo_clear` / `delete`（count）/ `commit`（text）/ `select_candidate`（index）/ `repeat_space`（times）/ `move_cursor`（delta）/ `cycle_schema` / `shift_toggle` / `shift_caps` / `ascii_toggle` |
+| 编辑器动作 | `select_all` / `copy` / `cut` / `paste` / `undo` / `redo` / `repeat`（输出区/预览剪贴板；`repeat` 重复上次上屏，redo 为预览补全对偶） |
 | 场景 | `panel`（section 切段）/ `route`（emoji/symbol/… UI 路由）/ `press_key` |
 
-每步返回完整状态：`output` / `selectedKey` / `bubble` / `shift` / `ascii` / `track` /
+每步返回完整状态：`output` / `selectAll` / `selectedKey` / `bubble` / `shift` / `ascii` / `track` /
 `candidates` / `keyStates` / `sceneHash`；`final` 为终态。`--out-dir` 可落每步
 `step-NN.png` / hitmap / scene JSON。
 

@@ -12,8 +12,7 @@ use serde_json::json;
 use xime_layouts::{builtin::builtin_library, Template};
 use xime_versions::Catalog;
 
-use crate::collect_project_assets;
-use crate::project_cmds::{load_project, ProjectMeta};
+use crate::project_cmds::ProjectMeta;
 use crate::{CliError, Output};
 
 #[derive(Subcommand)]
@@ -429,38 +428,25 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
             title,
             description,
         } => {
-            let project = load_project(&dir)?;
-            let custom_text = project.custom_text()?;
-            let store = xime_layouts::local::store_dir()
-                .ok_or_else(|| CliError::not_found("模板 store 目录未知（HOME/XDG 均缺失）"))?;
-            let assets = collect_project_assets(&project.dir)?;
-            let app_version = xime_config_core::parser::yaml_to_value(&custom_text)
-                .ok()
-                .and_then(|v| {
-                    v.pointer("/metadata/app_version")
-                        .and_then(|x| x.as_str())
-                        .map(str::to_string)
-                });
-            let meta = xime_layouts::LocalMeta {
-                id: id.clone(),
-                title: title.unwrap_or_else(|| id.clone()),
-                description: description.unwrap_or_default(),
-                derived_from: project.meta.template.clone(),
-                app_version,
-            };
-            let refs: Vec<(&str, &[u8])> = assets
-                .iter()
-                .map(|(p, b)| (p.as_str(), b.as_slice()))
-                .collect();
-            xime_layouts::save_local(&store, &meta, &custom_text, &refs)
-                .map_err(|e| CliError::new("templates", e))?;
+            // 共享编排（xime-workspace::templates）：与桌面菜单同源
+            let report = xime_workspace::templates::save_as_template(
+                std::path::Path::new(&dir),
+                &id,
+                title.as_deref(),
+                description.as_deref(),
+            )
+            .map_err(|e| CliError::new("templates", e.message()))?;
             Ok(Output {
                 data: json!({
-                    "store": store.display().to_string(),
-                    "id": id,
-                    "assets": refs.len(),
+                    "store": report.store.display().to_string(),
+                    "id": report.id,
+                    "assets": report.assets,
                 }),
-                text: format!("已另存为本地模板 {id} → {}", store.join(&id).display()),
+                text: format!(
+                    "已另存为本地模板 {} → {}",
+                    report.id,
+                    report.store.join(&report.id).display()
+                ),
             })
         }
         TemplateCommand::Sync {
@@ -496,6 +482,9 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
                         (code, message.clone())
                     }
                     xime_workspace::templates::TemplatesError::Io { .. } => ("io", e.message()),
+                    xime_workspace::templates::TemplatesError::Store(_) => {
+                        ("templates", e.message())
+                    }
                 };
                 CliError::new(code, message)
             })?;

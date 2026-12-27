@@ -253,6 +253,14 @@ fn build_render_env(tgt: &Target, fonts: &[PathBuf]) -> RenderEnv {
         roots.push(PathBuf::from("assets/fonts"));
     }
     for root in &roots {
+        // `--font` 显式传**文件**（可重复）；自动扫描根为目录
+        if root.is_file() {
+            let ext = root.extension().and_then(|e| e.to_str()).unwrap_or("");
+            if matches!(ext, "ttf" | "otf" | "ttc") {
+                let _ = env.fonts.load_font_file(root);
+            }
+            continue;
+        }
         if let Ok(entries) = std::fs::read_dir(root) {
             for e in entries.flatten() {
                 let p = e.path();
@@ -291,9 +299,12 @@ fn build_and_render(kind: &str, shared: &Shared) -> Result<Built, CliError> {
     let (ctx, tablet) = shared.context();
     let loaded = load_config(&shared.target, shared.base.as_deref(), tablet)?;
     let mut scene = build_scene(&loaded.cfg, &ctx);
+    // 统一规则（与桌面/WASM 同）：显式版本 ?: 快照版本——`latest` 是请求
+    // 记号非版本号，进场景会让同配置跨端哈希不一致
     scene.target_version = loaded
         .target_version
         .clone()
+        .filter(|t| t != "latest")
         .or_else(|| loaded.base_version.clone());
 
     let mut env = build_render_env(&loaded.tgt, &shared.fonts);
@@ -632,9 +643,13 @@ fn default_script_schema() -> String {
 #[serde(tag = "type", rename_all = "snake_case")]
 enum ScriptEvent {
     /// 点按（down+up；300ms 窗口内同键二次 tap 走 double_tap 绑定）。
-    Tap { key: String },
+    Tap {
+        key: String,
+    },
     /// 双击。
-    DoubleTap { key: String },
+    DoubleTap {
+        key: String,
+    },
     /// 长按（缺省 420ms 触发；`item` 抬考前滑选气泡项）。
     LongPress {
         key: String,
@@ -653,9 +668,14 @@ enum ScriptEvent {
         direction: Option<String>,
     },
     /// 拖曳至 `to` 键中心（气泡选中语义）。
-    Slide { from: String, to: String },
+    Slide {
+        from: String,
+        to: String,
+    },
     /// 仅按压（观察按压态/动画）。
-    Down { key: String },
+    Down {
+        key: String,
+    },
     /// 按压中移动（`to` 键中心或显式 x/y）。
     Move {
         #[serde(default)]
@@ -670,7 +690,9 @@ enum ScriptEvent {
     /// 取消按压。
     Cancel,
     /// 推进长按计时。
-    Tick { ms: u64 },
+    Tick {
+        ms: u64,
+    },
     /// 清空输出（撤回缓冲）。
     ClearAll,
     /// 撤回清空。
@@ -681,16 +703,22 @@ enum ScriptEvent {
         count: Option<u32>,
     },
     /// 上屏文本。
-    Commit { text: String },
+    Commit {
+        text: String,
+    },
     /// 候选选择（0 起；越界退化空格）。
-    SelectCandidate { index: usize },
+    SelectCandidate {
+        index: usize,
+    },
     /// 重复空格（缺省 5）。
     RepeatSpace {
         #[serde(default)]
         times: Option<u32>,
     },
     /// 光标移动。
-    MoveCursor { delta: i32 },
+    MoveCursor {
+        delta: i32,
+    },
     /// 循环方案。
     CycleSchema,
     /// Shift 单击切换。
@@ -700,11 +728,25 @@ enum ScriptEvent {
     /// ascii 切换。
     AsciiToggle,
     /// 切面板（场景重建）。
-    Panel { section: String },
+    Panel {
+        section: String,
+    },
     /// UI 路由（emoji/symbol/voice/ime_picker）。
-    Route { route: String },
+    Route {
+        route: String,
+    },
     /// 仅发 PressKey 命令（编辑态选中）。
-    PressKey { key: String },
+    PressKey {
+        key: String,
+    },
+    /// 编辑器菜单动作（输出区/预览剪贴板；select_all/copy/cut/paste/undo/redo/repeat）。
+    SelectAll,
+    Copy,
+    Cut,
+    Paste,
+    Undo,
+    Redo,
+    Repeat,
 }
 
 /// 已知事件类型（错误提示用；与 [`ScriptEvent`] 变体一致）。
@@ -733,6 +775,13 @@ const EVENT_TYPES: &[&str] = &[
     "panel",
     "route",
     "press_key",
+    "select_all",
+    "copy",
+    "cut",
+    "paste",
+    "undo",
+    "redo",
+    "repeat",
 ];
 
 /// 事件逐个解析：type 白名单 + 结构校验，错误 path 指到事件下标。
@@ -1264,6 +1313,13 @@ impl InteractRunner {
             ScriptEvent::PressKey { key } => self.machine.apply_command(&Command::PressKey {
                 key_id: key.clone(),
             }),
+            ScriptEvent::SelectAll => self.machine.apply_command(&Command::SelectAll),
+            ScriptEvent::Copy => self.machine.apply_command(&Command::Copy),
+            ScriptEvent::Cut => self.machine.apply_command(&Command::Cut),
+            ScriptEvent::Paste => self.machine.apply_command(&Command::Paste),
+            ScriptEvent::Undo => self.machine.apply_command(&Command::Undo),
+            ScriptEvent::Redo => self.machine.apply_command(&Command::Redo),
+            ScriptEvent::Repeat => self.machine.apply_command(&Command::Repeat),
         }
         Ok(())
     }
@@ -1287,6 +1343,7 @@ impl InteractRunner {
             "ascii": state.is_ascii,
             "candidates": self.candidates,
             "output": state.output,
+            "selectAll": state.select_all,
             "selectedKey": state.selected_key,
             "pressing": self.machine.pressing(),
             "pressedKey": frame.key_states.iter()
@@ -1394,6 +1451,13 @@ fn event_label(ev: &ScriptEvent) -> String {
         ScriptEvent::Panel { section } => format!("panel({section})"),
         ScriptEvent::Route { route } => format!("route({route})"),
         ScriptEvent::PressKey { key } => format!("press_key({key})"),
+        ScriptEvent::SelectAll => "select_all".into(),
+        ScriptEvent::Copy => "copy".into(),
+        ScriptEvent::Cut => "cut".into(),
+        ScriptEvent::Paste => "paste".into(),
+        ScriptEvent::Undo => "undo".into(),
+        ScriptEvent::Redo => "redo".into(),
+        ScriptEvent::Repeat => "repeat".into(),
     }
 }
 

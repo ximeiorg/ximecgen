@@ -54,26 +54,26 @@ impl Workspace {
         let Some(dir) = self.project.dir.clone() else {
             return;
         };
+        self.reveal_path(&dir, cx);
+    }
+
+    /// 在 Finder/资源管理器中显示任意目录（当前工程 + 最近列表右键共用）。
+    pub(super) fn reveal_path(&mut self, dir: &std::path::Path, cx: &mut Context<Self>) {
         let r = if cfg!(target_os = "macos") {
             std::process::Command::new("open")
                 .arg("-R")
-                .arg(&dir)
+                .arg(dir)
                 .status()
         } else {
-            std::process::Command::new("xdg-open").arg(&dir).status()
+            std::process::Command::new("xdg-open").arg(dir).status()
         };
-        match r {
-            Ok(s) if s.success() => {}
-            other => {
-                self.status = format!(
-                    "打开文件夹失败：{}",
-                    other
-                        .map(|s| s.to_string())
-                        .unwrap_or_else(|e| e.to_string())
-                )
-                .into();
-                cx.notify();
-            }
+        if !matches!(r, Ok(s) if s.success()) {
+            self.status = format!(
+                "打开文件夹失败：{}",
+                r.map(|s| s.to_string()).unwrap_or_else(|e| e.to_string())
+            )
+            .into();
+            cx.notify();
         }
     }
 
@@ -195,6 +195,58 @@ impl Workspace {
     }
 
     /// 导入一个文件（菜单/拖放共用）：xly 嗅探分流。
+    /// 导入详情报告：校验摘要（刚 revalidate）+ 目标版本兼容 + 资源数。
+    pub(super) fn build_import_report(
+        &mut self,
+        name: &str,
+        format: &'static str,
+        written: usize,
+        skipped: usize,
+    ) -> ImportReport {
+        let (errors, warnings, hints) = self
+            .validation
+            .as_ref()
+            .map(|v| (v.errors, v.warnings, v.hints))
+            .unwrap_or((0, 0, 0));
+        let catalog = Catalog::builtin();
+        let target = if self.target == "latest" {
+            catalog
+                .latest_version()
+                .map(|v| v.version.clone())
+                .unwrap_or_else(|| "latest".into())
+        } else {
+            self.target.clone()
+        };
+        let report = compat::compat_report(&self.cfg_value(), &catalog, &target);
+        ImportReport {
+            name: name.to_string(),
+            format,
+            target,
+            errors,
+            warnings,
+            hints,
+            written,
+            skipped,
+            unsupported: report
+                .unsupported
+                .iter()
+                .map(|u| format!("{} ≥ {}", u.feature_id, u.introduced_in))
+                .collect(),
+        }
+    }
+
+    /// 导入成功：详情报告 → 结果对话框（原状态栏单行的展开）。
+    pub(super) fn show_import_result(
+        &mut self,
+        name: &str,
+        format: &'static str,
+        written: usize,
+        skipped: usize,
+    ) {
+        self.import_report = Some(self.build_import_report(name, format, written, skipped));
+        self.router.open(Overlay::ImportResult);
+    }
+
     pub(super) fn import_path(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
         let name = path
             .file_name()
@@ -242,6 +294,7 @@ impl Workspace {
         self.sync_preview(cx);
         self.schedule_save(cx);
         self.status = format!("已导入 {name}").into();
+        self.show_import_result(&name, "yaml", 0, 0);
         cx.notify();
     }
 
@@ -322,6 +375,7 @@ impl Workspace {
                 self.revalidate();
                 self.sync_preview(cx);
                 self.schedule_save(cx);
+                self.show_import_result(name, "xly", written, skipped);
                 cx.notify();
             }
             // 无目录 → 输名建解包目录（新工程）
@@ -384,6 +438,7 @@ impl Workspace {
                     }
                 )
                 .into();
+                self.show_import_result(&name, "xly", assets.len(), skipped);
             }
             Err(e) => self.status = format!("导入失败：{e}").into(),
         }

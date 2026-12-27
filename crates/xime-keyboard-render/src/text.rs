@@ -17,6 +17,10 @@ pub struct FontStore {
     fs: FontSystem,
     /// 载入纪元（每次 load 递增；shaping 缓存随之失效）。
     epoch: u64,
+    /// 文件名干（小写）→ 族名：配置 `key_font: "fonts/JellyPop.ttf"` 是
+    /// **路径**，整形按族名匹配——载入时登记新增 family，渲染时反查
+    /// （TODO 4.3 `PreviewContext.fonts` 族名映射）。
+    by_stem: HashMap<String, String>,
 }
 
 impl FontStore {
@@ -32,6 +36,7 @@ impl Default for FontStore {
         Self {
             fs: FontSystem::new_with_locale_and_db("und".into(), fontdb::Database::new()),
             epoch: 0,
+            by_stem: HashMap::new(),
         }
     }
 }
@@ -47,11 +52,54 @@ impl FontStore {
         self.epoch += 1;
     }
 
-    /// 载入字体文件（路径规则见 `docs/font-policy.md` §2）。
+    /// 载入字体文件（路径规则见 `docs/font-policy.md` §2）；新增 family
+    /// 按文件名干登记（路径值 → 族名反查表）。
     pub fn load_font_file(&mut self, path: &Path) -> std::io::Result<()> {
+        let before: std::collections::HashSet<String> = self.face_families();
         self.fs.db_mut().load_font_file(path)?;
+        if let Some(stem) = path
+            .file_stem()
+            .map(|s| s.to_string_lossy().to_lowercase())
+            .filter(|s| !s.is_empty())
+        {
+            for name in self.face_families() {
+                if !before.contains(&name) {
+                    self.by_stem.entry(stem.clone()).or_insert(name);
+                }
+            }
+        }
         self.epoch += 1;
         Ok(())
+    }
+
+    /// 当前库内全部族名（载入前后差分用）。
+    fn face_families(&self) -> std::collections::HashSet<String> {
+        self.fs
+            .db()
+            .faces()
+            .flat_map(|f| f.families.iter())
+            .map(|(n, _)| n.clone())
+            .collect()
+    }
+
+    /// 节点字体字段 → `Family`：族名直用；**路径形**（含 `/` 或字体扩展名）
+    /// 按文件名干反查载入时登记的族名，未命中回退原名（cosmic 内部再回退）。
+    pub fn family_for(&self, node: Option<&str>) -> Family<'static> {
+        let raw = node.map(str::trim).filter(|s| !s.is_empty());
+        match raw {
+            Some(s) if looks_like_font_path(s) => {
+                let stem = Path::new(s)
+                    .file_stem()
+                    .map(|s| s.to_string_lossy().to_lowercase())
+                    .unwrap_or_default();
+                match self.by_stem.get(&stem) {
+                    Some(f) => Family::Name(leak_name(f)),
+                    None => Family::Name(leak_name(s)),
+                }
+            }
+            Some(s) => Family::Name(leak_name(s)),
+            None => Family::SansSerif,
+        }
     }
 
     /// 字体族名 → 字体 id（回退链由 cosmic-text 内部处理）。
@@ -77,6 +125,16 @@ impl FontStore {
             _ => Family::SansSerif,
         }
     }
+}
+
+/// 路径形判定：含分隔符或以字体扩展名结尾（配置 `key_font` 等按
+/// `docs/font-policy.md` §2 为路径写法）。
+fn looks_like_font_path(s: &str) -> bool {
+    s.contains('/')
+        || s.contains('\\')
+        || [".ttf", ".otf", ".ttc", ".woff", ".woff2"]
+            .iter()
+            .any(|e| s.len() > e.len() && s[s.len() - e.len()..].eq_ignore_ascii_case(e))
 }
 
 /// 族名常驻（整形按名匹配；场景字体族数量有限，常驻可接受）。
@@ -249,6 +307,43 @@ mod tests {
     fn empty_store_resolves_nothing() {
         let mut store = FontStore::new();
         assert!(store.is_empty());
+    }
+
+    /// 路径形字体值 → 文件名干反查载入族名（jelly 模板真字体）。
+    #[test]
+    fn font_path_maps_to_family_by_stem() {
+        let mut store = FontStore::new();
+        let font = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fixtures/xime-layouts/jelly/fonts/JellyPop.ttf");
+        store.load_font_file(&font).unwrap();
+        // 载入登记：文件名干（小写）→ 真实族名（"Jelly Pop"）
+        assert_eq!(
+            store.by_stem.get("jellypop").map(String::as_str),
+            Some("Jelly Pop")
+        );
+        // 路径值命中 → Name（非 SansSerif 回退）
+        assert!(matches!(
+            store.family_for(Some("fonts/JellyPop.ttf")),
+            Family::Name(_)
+        ));
+        // 未命中干 → 原值兜底（仍是 Name）
+        assert!(matches!(
+            store.family_for(Some("fonts/Missing.ttf")),
+            Family::Name(_)
+        ));
+        // 空/None → SansSerif
+        assert!(matches!(store.family_for(None), Family::SansSerif));
+        assert!(matches!(store.family_for(Some("  ")), Family::SansSerif));
+    }
+
+    #[test]
+    fn looks_like_font_path_cases() {
+        assert!(looks_like_font_path("fonts/JellyPop.ttf"));
+        assert!(looks_like_font_path("rime/fonts/x.otf"));
+        assert!(looks_like_font_path("X.TTF"));
+        assert!(looks_like_font_path("a\\b.woff2"));
+        assert!(!looks_like_font_path("Noto Sans SC"));
+        assert!(!looks_like_font_path(".ttf")); // 只有扩展名无干
     }
 
     #[test]

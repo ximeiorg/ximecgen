@@ -19,6 +19,8 @@ pub enum Page {
 pub enum OverlayKind {
     Confirm,
     TemplateDetail,
+    TemplateSaveAs,
+    ImportResult,
     Palette,
     Settings,
     Export,
@@ -36,6 +38,10 @@ pub enum Overlay {
     Confirm,
     /// 模板详情（templates 下标）。
     TemplateDetail(usize),
+    /// 另存为本地模板（输入 id/标题/描述）。
+    TemplateSaveAs,
+    /// 导入结果详情（数据在 `import_report`）。
+    ImportResult,
     /// 命令面板（⌘P）。
     Palette,
     /// 设置对话框（⌘,）。
@@ -59,6 +65,8 @@ impl Overlay {
         match self {
             Overlay::Confirm => OverlayKind::Confirm,
             Overlay::TemplateDetail(_) => OverlayKind::TemplateDetail,
+            Overlay::TemplateSaveAs => OverlayKind::TemplateSaveAs,
+            Overlay::ImportResult => OverlayKind::ImportResult,
             Overlay::Palette => OverlayKind::Palette,
             Overlay::Settings => OverlayKind::Settings,
             Overlay::Export => OverlayKind::Export,

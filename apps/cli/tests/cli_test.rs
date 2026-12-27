@@ -676,7 +676,7 @@ fn tools_info_and_shortcuts() {
     assert!(out.status.success());
     let data = &stdout_json(&out)["data"];
     let entries = data["shortcuts"].as_array().unwrap();
-    assert_eq!(entries.len(), 15, "{entries:?}");
+    assert_eq!(entries.len(), 20, "{entries:?}");
     assert!(entries
         .iter()
         .any(|e| e["keys"] == "cmd-n" && e["cli"] == "xcg project init <dir>"));

@@ -199,7 +199,7 @@ fn validate_xime30_features() {
     let real: Vec<_> = result
         .warnings
         .iter()
-        .filter(|w| !w.contains("color_schemes"))
+        .filter(|w| !w.message.contains("color_schemes"))
         .collect();
     assert!(real.is_empty(), "3.0 内置键/命令不应告警: {:?}", real);
 
@@ -212,7 +212,10 @@ fn validate_xime30_features() {
         }}}
     });
     let r2 = validator::validate(&legacy);
-    assert!(r2.warnings.iter().any(|w| w.contains("when_composing")));
+    assert!(r2
+        .warnings
+        .iter()
+        .any(|w| w.message.contains("when_composing")));
     assert!(!r2.valid, "width=0 应报错");
 }
 
@@ -270,13 +273,16 @@ fn validate_catches_schema_violations() {
     assert!(result
         .warnings
         .iter()
-        .any(|w| w.contains("fly_to_moon") && w.contains("只显示不执行")));
+        .any(|w| w.message.contains("fly_to_moon") && w.message.contains("只显示不执行")));
     // URL 末尾斜杠是警告；行内未定义的键走内置默认，是正常用法不告警
     assert!(!result
         .warnings
         .iter()
-        .any(|w| w.contains("未在 keys 中定义")));
-    assert!(result.warnings.iter().any(|w| w.contains("末尾建议带 /")));
+        .any(|w| w.message.contains("未在 keys 中定义")));
+    assert!(result
+        .warnings
+        .iter()
+        .any(|w| w.message.contains("末尾建议带 /")));
     // ARGB 颜色（带 alpha）不应被判为非法
     let ok_config = serde_json::json!({
         "metadata": {"app_name": "Xime"},
@@ -334,7 +340,7 @@ fn validate_xime30_presets_and_label_array() {
     let real: Vec<_> = r
         .warnings
         .iter()
-        .filter(|w| !w.contains("color_schemes"))
+        .filter(|w| !w.message.contains("color_schemes"))
         .collect();
     assert!(r.valid, "label 数组/use/repeat 不应报错: {:?}", r.errors);
     assert!(real.is_empty(), "合法写法不应告警: {:?}", real);
@@ -348,7 +354,7 @@ fn validate_xime30_presets_and_label_array() {
     assert!(rb
         .warnings
         .iter()
-        .any(|w| w.contains("未知动作预设") && w.contains("ghost")));
+        .any(|w| w.message.contains("未知动作预设") && w.message.contains("ghost")));
 
     // repeat 非布尔 → 错误
     let bad2: Value = serde_json::json!({

@@ -60,6 +60,12 @@
 
 - 路径解析兼容 Xime 四种写法（按 §2 映射到工程目录）；失败/缺失记录校验警告并回退默认，不阻塞渲染。
 - 字体加载异步（不阻塞 UI）；就绪后触发受影响场景重光栅化（invalidate 字体集缓存）。
+- **路径 → 族名**：配置 `key_font` 等值为路径，整形按族名匹配——共享渲染器
+  `FontStore` 载入字体文件时按**文件名干**（小写）登记新增 family，渲染文本时
+  `family_for` 反查（未命中回退原名，cosmic-text 内部再回退）；多字体库下
+  模板字体确定性生效（回归 `corpus_render_test.rs::template_font_applies_over_multiple_faces`）。
+- CLI `preview render --font <path>` 显式传字体**文件**（可重复，直接载入）；
+  缺省扫工程根/文件同级/cwd 的 `fonts` 与 `assets/fonts` 目录。
 
 ### 4.3 文本规则（core 决定，渲染器执行）
 

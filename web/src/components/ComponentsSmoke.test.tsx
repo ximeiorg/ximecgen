@@ -19,14 +19,14 @@ describe('ValidationPanel', () => {
         validation={{
           valid: false,
           errors: [{ path: '/keyboard/qwerty/button_layout', message: '未知布局模式' }],
-          warnings: ['配置中没有 color_schemes'],
+          warnings: [{ path: 'color_schemes', message: '配置中没有 color_schemes' }],
         }}
       />,
     )
-    // 默认折叠：点标题展开后可见明细
+    // 默认折叠：点标题展开后可见明细（path 代码 + message 文本）
     await userEvent.click(screen.getByRole('button'))
     expect(screen.getByText(/未知布局模式/)).toBeInTheDocument()
-    expect(screen.getByText(/color_schemes/)).toBeInTheDocument()
+    expect(screen.getAllByText(/color_schemes/).length).toBeGreaterThanOrEqual(2)
   })
 })
 

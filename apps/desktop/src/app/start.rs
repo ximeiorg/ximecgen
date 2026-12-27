@@ -656,7 +656,8 @@ impl Workspace {
             )
     }
 
-    /// 最近工程列表（启动屏 + 左栏共用）。
+    /// 最近工程列表（启动屏 + 左栏共用）：名称 + 路径/版本/模板来源/打开时间；
+    /// 右键菜单（打开 / 在文件夹中显示 / 从列表移除）。
     pub(super) fn render_recents(&self, colors: &ThemeColor, cx: &mut Context<Self>) -> Div {
         let weak = cx.entity().downgrade();
         div()
@@ -667,6 +668,21 @@ impl Workspace {
                 let weak_row = weak.clone();
                 let dir_open = std::path::PathBuf::from(&e.dir);
                 let dir_remove = std::path::PathBuf::from(&e.dir);
+                let mut meta = format!(
+                    "{} · Xime {}",
+                    shorten_home(&e.dir),
+                    if e.target == "latest" {
+                        "最新"
+                    } else {
+                        &e.target
+                    }
+                );
+                if let Some(t) = &e.template {
+                    meta.push_str(&format!(" · 模板 {t}"));
+                }
+                if e.opened.len() >= 10 {
+                    meta.push_str(&format!(" · {}", &e.opened[..10]));
+                }
                 div()
                     .id(("recent", i))
                     .flex()
@@ -682,6 +698,40 @@ impl Workspace {
                         let dir = dir_open.clone();
                         if let Some(this) = weak_row.upgrade() {
                             this.update(cx, |this, cx| this.request_open(dir, cx));
+                        }
+                    })
+                    .context_menu({
+                        // 右键菜单：打开 / 在文件夹中显示 / 从列表移除
+                        let w_menu = weak.clone();
+                        let dir_menu = std::path::PathBuf::from(&e.dir);
+                        move |menu: PopupMenu, _window, _cx| {
+                            let mk = |label: &'static str,
+                                      act: fn(
+                                &mut Workspace,
+                                &mut Context<Workspace>,
+                                std::path::PathBuf,
+                            )| {
+                                let w = w_menu.clone();
+                                let dir = dir_menu.clone();
+                                PopupMenuItem::new(label).on_click(move |_, _, cx| {
+                                    if let Some(this) = w.upgrade() {
+                                        this.update(cx, |t, cx| act(t, cx, dir.clone()));
+                                    }
+                                })
+                            };
+                            menu.item(mk("打开", |t, cx, dir| {
+                                t.request_open(dir, cx);
+                            }))
+                            .item(mk("在文件夹中显示", |t, cx, dir| {
+                                t.reveal_path(&dir, cx);
+                            }))
+                            .item(PopupMenuItem::separator())
+                            .item(mk(
+                                "从列表移除",
+                                |t, _cx, dir| {
+                                    t.remove_recent_dir(&dir);
+                                },
+                            ))
                         }
                     })
                     .child(lucide(Lucide::FolderClock, 16., colors.muted_foreground))
@@ -704,15 +754,7 @@ impl Workspace {
                                     .text_color(colors.muted_foreground)
                                     .overflow_hidden()
                                     .text_ellipsis()
-                                    .child(format!(
-                                        "{} · Xime {}",
-                                        shorten_home(&e.dir),
-                                        if e.target == "latest" {
-                                            "最新"
-                                        } else {
-                                            &e.target
-                                        }
-                                    )),
+                                    .child(meta),
                             ),
                     )
                     .child({

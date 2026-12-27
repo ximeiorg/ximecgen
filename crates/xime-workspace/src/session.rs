@@ -56,7 +56,7 @@ pub enum SessionError {
     /// 校验失败（保存前拦截）。
     Validate {
         errors: Vec<ValidationError>,
-        warnings: Vec<String>,
+        warnings: Vec<ValidationError>,
     },
     /// 工程/目标不存在。
     NotFound(String),

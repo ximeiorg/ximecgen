@@ -64,6 +64,11 @@ impl Workspace {
                     });
                 }
             }
+            // 定位消费（校验行「源码」/面板定位）：选中键 token + 滚动
+            if let Some(range) = self.yaml_reveal_pending.take() {
+                self.yaml_editor
+                    .update(cx, |e, cx| e.set_selected_range(range, cx));
+            }
             let issues = self
                 .validation
                 .as_ref()

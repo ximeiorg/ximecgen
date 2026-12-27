@@ -368,43 +368,22 @@ pub fn run(command: ProjectCommand) -> Result<Output, CliError> {
         ProjectCommand::Format { dir } => save_or_format(&dir, SaveMode::Format),
         ProjectCommand::Save { dir } => save_or_format(&dir, SaveMode::Checked),
         ProjectCommand::ResetTemplate { dir, yes } => {
-            let project = load_project(&dir)?;
-            let template_id = project.meta.template.clone().ok_or_else(|| {
-                CliError::new("project", format!("{dir} 非模板派生工程"))
-                    .with_hint("无 project.toml.template 记录（template use / import 派生）")
-            })?;
             if !yes {
                 return Err(CliError::new(
                     "usage",
                     "重置为模板将丢弃编辑，需 --yes 确认（非交互）",
                 ));
             }
-            let files = crate::template_cmds::resolve_files(&template_id)?;
-            // 配置恢复（原样）
-            std::fs::write(&project.custom_path, &files.config_text).map_err(|e| {
-                CliError::new("io", format!("{}: {e}", project.custom_path.display()))
-            })?;
-            // 资源恢复（白名单覆盖写；模板无的资源不删——多余走 resource remove）
-            let prefix = format!("{}/", files.template.id);
-            let mut restored = 0usize;
-            for (rel, bytes) in &files.assets {
-                let rel_dst = rel.strip_prefix(&prefix).unwrap_or(rel);
-                let dst = project.dir.join(rel_dst);
-                if let Some(parent) = dst.parent() {
-                    std::fs::create_dir_all(parent)
-                        .map_err(|e| CliError::new("io", format!("{}: {e}", parent.display())))?;
-                }
-                std::fs::write(&dst, bytes)
-                    .map_err(|e| CliError::new("io", format!("{}: {e}", dst.display())))?;
-                restored += 1;
-            }
+            // 共享编排（xime-workspace::templates）：与桌面菜单同源
+            let report = xime_workspace::templates::reset_from_template(std::path::Path::new(&dir))
+                .map_err(|e| CliError::new("templates", e.message()))?;
             Ok(Output {
                 data: json!({
                     "dir": dir,
-                    "template": template_id,
-                    "assetsRestored": restored,
+                    "template": report.template,
+                    "assetsRestored": report.assets,
                 }),
-                text: format!("已重置为模板 {template_id}（资源 {restored}）"),
+                text: format!("已重置为模板 {}（资源 {}）", report.template, report.assets),
             })
         }
         ProjectCommand::SaveAs { from, to } => {
@@ -479,32 +458,6 @@ fn save_or_format(dir: &str, mode: SaveMode) -> Result<Output, CliError> {
 }
 
 pub(crate) fn now_iso() -> String {
-    // 无 chrono 依赖：UTC 时间戳（秒级，Howard Hinnant civil 日期）
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs())
-        .unwrap_or(0);
-    let days = (secs / 86400) as i64;
-    let rem = secs % 86400;
-    let (y, m, d) = civil_from_days(days);
-    format!(
-        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
-        rem / 3600,
-        (rem % 3600) / 60,
-        rem % 60
-    )
-}
-
-/// 天数 → civil 日期（Howard Hinnant 算法）。
-fn civil_from_days(z: i64) -> (i64, u32, u32) {
-    let z = z + 719468;
-    let era = if z >= 0 { z } else { z - 146096 } / 146097;
-    let doe = (z - era * 146097) as u64;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
-    let y = yoe as i64 + era * 400;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let d = (doy - (153 * mp + 2) / 5 + 1) as u32;
-    let m = if mp < 10 { mp + 3 } else { mp - 9 } as u32;
-    (if m <= 2 { y + 1 } else { y }, m, d)
+    // 共享实现（xime-workspace::time）：桌面最近工程时间戳同源
+    xime_workspace::time::now_iso()
 }

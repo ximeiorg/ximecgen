@@ -1259,7 +1259,39 @@ impl Workspace {
     // ―― YAML 页签（4.3）：代码编辑器 + 格式化 + 诊断计数 ――
 
     /// 点击定位：path → 分区页签 + 高亮 + 布局选中（键路径）。
+    /// YAML 画板已开时追加编辑器定位（滚动选中键 token）。
     pub(super) fn jump_to_path(&mut self, path: &str, cx: &mut Context<Self>) {
+        let yaml_open = self.stage_yaml;
+        self.jump_to_panel(path, cx);
+        if yaml_open {
+            self.yaml_reveal(path, cx);
+        }
+    }
+
+    /// YAML 画板定位：键路径 → 文本字节区间 → 编辑器滚动选中（TODO 4.3）。
+    /// 画板未开先切换；选中在 stage render 消费（`yaml_reveal_pending`，
+    /// 等编辑器内容与布局就绪后 `set_selected_range` 自带滚动）。
+    pub(super) fn yaml_reveal(&mut self, path: &str, cx: &mut Context<Self>) {
+        let norm = if path.is_empty() || path.starts_with('/') {
+            path.to_string()
+        } else {
+            format!("/{path}")
+        };
+        match yaml_key_range(&self.project.custom_text, &norm) {
+            Some(range) => {
+                self.stage_yaml = true;
+                self.yaml_reveal_pending = Some(range);
+                self.status = format!("定位 {norm}").into();
+            }
+            None => {
+                self.status = format!("定位 {norm}：源码无文本位置（流式/基座键？）").into();
+            }
+        }
+        cx.notify();
+    }
+
+    /// 内层定位（分区页签 + 高亮 + 布局选中）。
+    fn jump_to_panel(&mut self, path: &str, cx: &mut Context<Self>) {
         // validator 路径兼容无前导斜杠的旧格式（`metadata/app_name` → `/metadata/app_name`）
         let norm = if path.is_empty() || path.starts_with('/') {
             path.to_string()
@@ -1381,6 +1413,118 @@ impl gpui_kit::IntoElement for SwatchTrigger {
     }
 }
 
+/// 键路径 → `custom_text` 中键 token 的字节区间（YAML 编辑器定位用）。
+///
+/// - 走查：块映射/列表键行 + 缩进栈跟踪当前路径；路径中的数字/`*` 段
+///   （数组下标/通配）透明跳过（走查器不产出下标段）。
+/// - 回退：末行含 `leaf:` 的行（流式映射/走查错位时兜底）。
+pub(super) fn yaml_key_range(text: &str, path: &str) -> Option<std::ops::Range<usize>> {
+    let segs: Vec<&str> = path
+        .trim_matches('/')
+        .split('/')
+        .filter(|s| !s.is_empty())
+        .collect();
+    if segs.is_empty() {
+        return None;
+    }
+    let leaf = *segs.last().unwrap();
+    // 数组下标/通配段：走查器不产出，比较时透明跳过
+    let opaque = |s: &str| s.parse::<usize>().is_ok() || s == "*";
+
+    // ―― 走查 ――
+    let mut stack: Vec<(usize, usize)> = Vec::new(); // (键缩进, 已消费段数)
+    let mut j = 0usize; // segs 游标
+    let mut off = 0usize; // 行起始字节偏移
+    for line in text.split_inclusive('\n') {
+        let len = line.len();
+        let body = line.trim_end_matches(['\n', '\r']);
+        let mut indent = body.len() - body.trim_start().len();
+        let mut rest = &body[indent..];
+        if rest.starts_with('#') {
+            off += len;
+            continue;
+        }
+        // 列表 dash 透明剥离（`- key: v`；纯 `- v` 随后被键解析拒掉）
+        while rest.starts_with('-')
+            && (rest.len() == 1 || rest.as_bytes()[1] == b' ' || rest.as_bytes()[1] == b'\t')
+        {
+            let t = rest[1..].trim_start_matches([' ', '\t']);
+            indent += rest.len() - t.len();
+            rest = t;
+        }
+        if rest.is_empty() {
+            off += len;
+            continue;
+        }
+        let (kname, _, kend) = match parse_yaml_key(rest) {
+            Some(t) => t,
+            None => {
+                off += len;
+                continue;
+            }
+        };
+        while let Some(&(ind, _)) = stack.last() {
+            if ind >= indent {
+                stack.pop();
+            }
+        }
+        while j < segs.len() && opaque(segs[j]) {
+            j += 1;
+        }
+        let matched = j < segs.len() && kname == segs[j];
+        if matched {
+            j += 1;
+        }
+        stack.push((indent, j));
+        if matched && j == segs.len() {
+            let base = off + indent; // 行首 + 键缩进 = rest 起点
+            return Some(base..base + kend);
+        }
+        off += len;
+    }
+
+    // ―― 回退：最后一个 `leaf:` 行（流式映射等走查不到的形态）――
+    let mut off = 0usize;
+    let mut hit: Option<(usize, usize)> = None;
+    for line in text.split_inclusive('\n') {
+        let len = line.len();
+        let body = line.trim_end_matches(['\n', '\r']);
+        let start = body.len() - body.trim_start().len();
+        if let Some((n, _, kend)) = parse_yaml_key(&body[start..]) {
+            if n == leaf {
+                hit = Some((off + start, off + start + kend));
+            }
+        }
+        off += len;
+    }
+    hit.map(|(a, b)| a..b)
+}
+
+/// 键行解析：`rest` 起始处的 `key:` token → (键名去引号, token 起=0, token 止)。
+/// 裸键不允许空白（`http://x` 值、`12:30` 等不误判）；引号键允许；冒号前允许空白。
+fn parse_yaml_key(rest: &str) -> Option<(String, usize, usize)> {
+    let (name, after) = match rest.as_bytes().first() {
+        Some(&q @ (b'"' | b'\'')) => {
+            let close = rest[1..].find(q as char)? + 1; // 闭引号下标
+            (rest[1..close].to_string(), close + 1)
+        }
+        _ => {
+            let colon = rest.find(':')?;
+            let key = &rest[..colon];
+            if key.is_empty() || key.contains(char::is_whitespace) {
+                return None;
+            }
+            (key.to_string(), colon)
+        }
+    };
+    let tail = &rest[after..];
+    let pad = tail.len() - tail.trim_start().len();
+    if !tail.trim_start().starts_with(':') {
+        return None;
+    }
+    Some((name, 0, after + pad))
+}
+
 /// 枚举值 ↔ 选项匹配：字符串相等，或两侧都解析为整数且相等。
 /// 裸 `v.as_i64() == o.parse::<i64>().ok()` 会让 `None == None` 成立——
 /// 当前值是非数字字符串时全部非数字选项误匹配（行对齐 pill 双选中 quirk）；
@@ -1415,5 +1559,74 @@ mod tests {
         assert!(enum_opt_match(&Value::from(2), "2"));
         assert!(!enum_opt_match(&Value::from(2), "3"));
         assert!(!enum_opt_match(&Value::String("2".into()), "3"));
+    }
+
+    // ―― yaml_key_range（YAML 编辑器定位）――
+
+    fn range_at<'t>(text: &'t str, path: &str) -> &'t str {
+        let r = yaml_key_range(text, path).unwrap_or_else(|| panic!("{path} 未定位"));
+        &text[r]
+    }
+
+    #[test]
+    fn yaml_range_simple_nested() {
+        let t = "metadata:\n  author: me\n  app_name: T\n";
+        assert_eq!(range_at(t, "/metadata/app_name"), "app_name");
+        assert_eq!(range_at(t, "/metadata"), "metadata");
+        // 无前导斜杠等价
+        assert_eq!(range_at(t, "metadata/app_name"), "app_name");
+    }
+
+    #[test]
+    fn yaml_range_list_and_numeric_seg() {
+        let t = "keyboard:\n  qwerty:\n    layout:\n      rows:\n        - width: 15\n          keys: 3\n        - width: 10\n          keys: 4\n";
+        // 数字下标段透明跳过（走查器不产出下标）
+        assert_eq!(range_at(t, "/keyboard/qwerty/layout/rows/1/width"), "width");
+        assert_eq!(range_at(t, "/keyboard/qwerty/layout/rows/1/keys"), "keys");
+        // 容器段（无下标）
+        assert_eq!(range_at(t, "/keyboard/qwerty/layout/rows"), "rows");
+    }
+
+    #[test]
+    fn yaml_range_sibling_shadowing() {
+        // 无关子树（colors）夹在中间，缩进栈须正确弹出
+        let t = "keyboard:\n  qwerty:\n    colors:\n      background: red\n      rim: blue\n  number:\n    keys:\n      a:\n        corner_radius: 8\n";
+        assert_eq!(
+            range_at(t, "/keyboard/number/keys/a/corner_radius"),
+            "corner_radius"
+        );
+    }
+
+    #[test]
+    fn yaml_range_quoted_key() {
+        let t = "color_schemes:\n  \"我的 方案\":\n    key_back_color: red\n";
+        assert_eq!(
+            range_at(t, "/color_schemes/我的 方案/key_back_color"),
+            "key_back_color"
+        );
+    }
+
+    #[test]
+    fn yaml_range_colon_values_not_key() {
+        // `url: http://x` 值含冒号不误判；`12:30` 值不影响键 `time`
+        let t = "meta:\n  url: http://x\n  time: 12:30\n  ok: true\n";
+        assert_eq!(range_at(t, "/meta/url"), "url");
+        assert_eq!(range_at(t, "/meta/time"), "time");
+    }
+
+    #[test]
+    fn yaml_range_comments_skipped() {
+        let t = "# keyboard: fake\nmetadata:\n  # note: x\n  app_name: T\n";
+        assert_eq!(range_at(t, "/metadata/app_name"), "app_name");
+    }
+
+    #[test]
+    fn yaml_range_fallback_and_miss() {
+        // 流式映射（走查不中）→ 末行 leaf 回退
+        let t = "metadata: {app_name: T, author: me}\nextra:\n  author: other\n";
+        assert_eq!(range_at(t, "/metadata/author"), "author");
+        // 完全缺失 → None
+        assert!(yaml_key_range(t, "/metadata/nope").is_none());
+        assert!(yaml_key_range(t, "").is_none());
     }
 }

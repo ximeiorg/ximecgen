@@ -9,6 +9,8 @@ pub(super) enum PaletteCmd {
     OpenProject,
     Save,
     SaveAs,
+    TemplateSaveAs,
+    TemplateReset,
     Import,
     ExportYaml,
     ExportXly,
@@ -48,6 +50,8 @@ pub(super) fn palette_commands() -> Vec<(&'static str, &'static str, PaletteCmd)
         ("文件", "打开工程…", PaletteCmd::OpenProject),
         ("文件", "保存", PaletteCmd::Save),
         ("文件", "另存为…", PaletteCmd::SaveAs),
+        ("文件", "另存为本地模板…", PaletteCmd::TemplateSaveAs),
+        ("文件", "重置为模板", PaletteCmd::TemplateReset),
         ("文件", "导入…", PaletteCmd::Import),
         ("文件", "导出 YAML…", PaletteCmd::ExportYaml),
         ("文件", "导出 .xly…", PaletteCmd::ExportXly),
@@ -112,6 +116,8 @@ impl Workspace {
             PaletteCmd::OpenProject => self.open_project(cx),
             PaletteCmd::Save => self.save(cx),
             PaletteCmd::SaveAs => self.save_as_dialog(cx),
+            PaletteCmd::TemplateSaveAs => self.template_saveas_dialog(cx),
+            PaletteCmd::TemplateReset => self.template_reset_request(cx),
             PaletteCmd::Import => self.import_dialog(cx),
             PaletteCmd::ExportYaml => {
                 self.export_xly = false;

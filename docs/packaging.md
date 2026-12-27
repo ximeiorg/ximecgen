@@ -1,6 +1,6 @@
 # 打包与发布（packaging）
 
-> 对应 TODO §4.4。脚本在 `packaging/`，CI 在 `.github/workflows/release.yml`。
+> 对应 TODO §4.4（该节 2026-12-27 审计随完成归档，TODO 只留未完成项）。脚本在 `packaging/`，CI 在 `.github/workflows/release.yml`。
 > 现状：**无开发者证书**（macOS 无 Developer ID/公证、Windows 无代码签名）——
 > 全文以 ad-hoc/未签名口径为准，证书到位后的切换点单独标注。
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseLayoutsIndex } from './templates'
+import { parseLayoutsIndex, templateFontUrls, type TemplateEntry } from './templates'
 
 /** 与 Android 端 TemplatesParserTest 共用同一份真实 index.yaml 结构快照。 */
 const REAL_INDEX = `
@@ -81,5 +81,42 @@ describe('parseLayoutsIndex', () => {
   it('blank and malformed input yield empty list', () => {
     expect(parseLayoutsIndex('')).toHaveLength(0)
     expect(parseLayoutsIndex('just: some: yaml')).toHaveLength(0)
+  })
+})
+
+describe('templateFontUrls', () => {
+  const entry: TemplateEntry = {
+    id: 'adcd',
+    title: '字母顺序',
+    description: '',
+    downloadUrl: 'https://x.example.org/a.xly',
+    repo: 'https://github.com/ximeiorg/xime-layouts',
+    currentVersion: '20261226',
+  }
+
+  it('keyboard.fonts 路径 → jsDelivr raw（前导斜杠/rime 前缀归一，去重）', () => {
+    const cfg = {
+      keyboard: {
+        fonts: {
+          main: 'fonts/JellyPop.ttf',
+          alt: '/rime/fonts/Extra.otf',
+          dup: 'fonts/JellyPop.ttf',
+          bg: 'image.png',
+          table: { not: 'a string' },
+        },
+      },
+    }
+    expect(templateFontUrls(cfg, entry)).toEqual([
+      'https://cdn.jsdelivr.net/gh/ximeiorg/xime-layouts@20261226/fonts/JellyPop.ttf',
+      'https://cdn.jsdelivr.net/gh/ximeiorg/xime-layouts@20261226/fonts/Extra.otf',
+    ])
+  })
+
+  it('无 repo/版本或无字体配置 → 空', () => {
+    const cfg = { keyboard: { fonts: { main: 'fonts/x.ttf' } } }
+    expect(templateFontUrls(cfg, { ...entry, repo: undefined })).toEqual([])
+    expect(templateFontUrls(cfg, { ...entry, currentVersion: undefined })).toEqual([])
+    expect(templateFontUrls({ keyboard: {} }, entry)).toEqual([])
+    expect(templateFontUrls(null, entry)).toEqual([])
   })
 })

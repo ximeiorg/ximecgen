@@ -120,6 +120,9 @@ impl Workspace {
             ("⇧⌘Z", "重做"),
             ("⌘P", "命令面板"),
             ("⌘⇧P", "独立预览窗口"),
+            ("⌘1/2/3", "设备：竖屏/横屏/平板"),
+            ("⇧⌘D", "舞台明暗循环"),
+            ("⇧⌘M", "预览模式循环"),
             ("⌘,", "设置…"),
             ("⌘/", "键盘快捷键"),
             ("⌘Q", "退出"),
@@ -795,6 +798,14 @@ impl Workspace {
                 "保存并套用",
                 "不保存套用",
             ),
+            Some(PendingAction::TemplateReset) => {
+                let tpl = self.project.meta.template.clone().unwrap_or_default();
+                (
+                    format!("「{name}」重置为模板「{tpl}」？编辑将被模板文件覆盖。"),
+                    "重置",
+                    "重置",
+                )
+            }
             Some(PendingAction::DeleteProject(dir)) => {
                 let n = dir
                     .file_name()
@@ -810,7 +821,10 @@ impl Workspace {
             None => return div(),
         };
         let can_save = self.project.dir.is_some()
-            && !matches!(self.pending, Some(PendingAction::DeleteProject(_)));
+            && !matches!(
+                self.pending,
+                Some(PendingAction::DeleteProject(_) | PendingAction::TemplateReset)
+            );
 
         let cancel = {
             let weak = weak.clone();
@@ -869,6 +883,8 @@ impl Workspace {
                         colors,
                         if matches!(self.pending, Some(PendingAction::DeleteProject(_))) {
                             "删除工程"
+                        } else if matches!(self.pending, Some(PendingAction::TemplateReset)) {
+                            "重置为模板"
                         } else {
                             "未保存"
                         },
@@ -890,6 +906,104 @@ impl Workspace {
                             .child(cancel)
                             .children(save)
                             .child(discard),
+                    ),
+            )
+    }
+
+    /// 导入结果详情：格式/版本 + 校验计数 + 资源 + 不支持字段。
+    pub(super) fn render_import_result(
+        &mut self,
+        colors: &ThemeColor,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let weak = cx.entity().downgrade();
+        let Some(rep) = self.import_report.clone() else {
+            return div();
+        };
+        let close = {
+            let w = weak.clone();
+            Button::new("impres-close")
+                .label("好")
+                .small()
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = w.upgrade() {
+                        this.update(cx, |t, cx| {
+                            t.router.close(OverlayKind::ImportResult);
+                            t.import_report = None;
+                            cx.notify();
+                        });
+                    }
+                })
+        };
+        let row = |label: &'static str, value: String| {
+            div()
+                .flex()
+                .flex_row()
+                .justify_between()
+                .text_sm()
+                .child(div().text_color(colors.muted_foreground).child(label))
+                .child(div().child(value))
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
+            .child(
+                div()
+                    .w(px(400.))
+                    .flex()
+                    .flex_col()
+                    .gap(rems(0.5))
+                    .p(rems(1.25))
+                    .rounded_xl()
+                    .shadow_lg()
+                    .bg(colors.background)
+                    .border_1()
+                    .border_color(colors.border)
+                    .child(dialog_header(colors, "导入结果", &rep.name))
+                    .child(row(
+                        "格式",
+                        if rep.format == "xly" {
+                            ".xly → 工程".to_string()
+                        } else {
+                            "YAML（整份替换）".into()
+                        },
+                    ))
+                    .child(row("目标版本", rep.target.clone()))
+                    .child(row(
+                        "校验",
+                        format!(
+                            "{} 错误 · {} 警告 · {} 提示",
+                            rep.errors, rep.warnings, rep.hints
+                        ),
+                    ))
+                    .when(rep.format == "xly", |d| {
+                        d.child(row(
+                            "资源",
+                            format!("写入 {} · 拒绝 {} 条目", rep.written, rep.skipped),
+                        ))
+                    })
+                    .children(rep.unsupported.iter().map(|u| {
+                        div()
+                            .flex()
+                            .flex_row()
+                            .items_center()
+                            .gap(rems(0.375))
+                            .text_xs()
+                            .text_color(colors.muted_foreground)
+                            .child(lucide(Lucide::TriangleAlert, 12., colors.warning))
+                            .child(format!("目标版本不支持：{u}"))
+                    }))
+                    .child(
+                        div()
+                            .pt(rems(0.5))
+                            .flex()
+                            .flex_row()
+                            .justify_end()
+                            .child(close),
                     ),
             )
     }

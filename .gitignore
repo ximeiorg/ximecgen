@@ -17,6 +17,7 @@ local.properties
 /.idea
 /target
 /web/src/pkg/
+/web/src/pkg-preview/
 /*/node_modules/
 /web/dist/
 # 打包产物（§4.4：make-app/make-linux 输出）

@@ -185,6 +185,61 @@ fn template_to_xly_e2e() {
     assert!(sound.contains("c4.ogg"), "sound 修改应保留: {sound}");
 }
 
+/// `--font` 显式传字体**文件**：直接载入（曾按目录 `read_dir` 静默丢弃）。
+/// 空库渲染（无文字）vs 载入 JellyPop 后渲染 → PNG 必不同。
+#[test]
+fn preview_font_file_arg_loads() {
+    let root = tmp_root("fontarg");
+    let proj = root.join("proj");
+    std::fs::create_dir_all(proj.join(".ximecgen")).unwrap();
+    std::fs::write(proj.join("xime.custom.yaml"), "metadata:\n  app_name: T\n").unwrap();
+    std::fs::write(
+        proj.join(".ximecgen/project.toml"),
+        "schemaVersion = \"ximecgen.project/1\"\ntarget = \"latest\"\ncustom = \"xime.custom.yaml\"\n",
+    )
+    .unwrap();
+    let font = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/xime-layouts/jelly/fonts/JellyPop.ttf");
+    assert!(font.is_file(), "fixture 字体缺失: {}", font.display());
+
+    // A：库空（工程无 fonts 目录；cwd `assets/fonts` 不存在）→ 文本全跳过
+    let a = root.join("a.png");
+    let out = run(&[
+        "preview",
+        "render",
+        proj.to_str().unwrap(),
+        "-o",
+        a.to_str().unwrap(),
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    // B：--font 文件参数载入 JellyPop → 键帽文字出现
+    let b = root.join("b.png");
+    let out = run(&[
+        "preview",
+        "render",
+        proj.to_str().unwrap(),
+        "--font",
+        font.to_str().unwrap(),
+        "-o",
+        b.to_str().unwrap(),
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+
+    assert_ne!(
+        std::fs::read(&a).unwrap(),
+        std::fs::read(&b).unwrap(),
+        "--font 文件应载入（否则两图一致）"
+    );
+}
+
 /// validate 资源引用报告：piano 工程缺一个 sound 文件 → missing 提示。
 #[test]
 fn validate_resource_refs() {

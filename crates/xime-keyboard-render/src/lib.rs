@@ -788,6 +788,8 @@ impl<'e> R<'e> {
         let runs: Vec<ShapedRun> = match self.env.shaping.get(&key, epoch) {
             Some(v) => v.clone(),
             None => {
+                // 路径形字体值（`fonts/X.ttf`）反查载入登记的族名
+                let family = self.env.fonts.family_for(t.font_family.as_deref());
                 let fs = self.env.fonts.system_mut();
                 let mut buffer = Buffer::new(fs, Metrics::new(size_px, line_h));
                 buffer.set_size(Some(w), Some(h));
@@ -801,7 +803,6 @@ impl<'e> R<'e> {
                         cosmic_text::EllipsizeHeightLimit::Lines(t.max_lines.max(1) as usize),
                     ));
                 }
-                let family = text::FontStore::default_family(t.font_family.as_deref());
                 let attrs = Attrs::new()
                     .family(family)
                     .weight(cosmic_text::Weight(if t.bold { 700 } else { 400 }));

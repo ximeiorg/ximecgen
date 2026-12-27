@@ -238,6 +238,16 @@ impl KeyboardPreview {
         self.request_render(cx);
     }
 
+    /// 渲染缩放便捷入口（窗口 `scale_factor` 接入；不变则 no-op，
+    /// 变化走 `set_props` 的 16ms 防抖全分辨率重绘）。
+    pub fn set_scale(&mut self, scale: f32, cx: &mut Context<Self>) {
+        if (scale - self.props.scale).abs() > 1e-3 && scale > 0. {
+            let mut props = self.props.clone();
+            props.scale = scale;
+            self.set_props(props, cx);
+        }
+    }
+
     /// 配置便捷入口（文本 + 目标版本）。
     pub fn set_config(&mut self, custom: String, target: Option<String>, cx: &mut Context<Self>) {
         let mut props = self.props.clone();

@@ -69,6 +69,9 @@ pub(crate) fn device_err(e: DeviceError) -> CliError {
         DeviceError::Build(m) => {
             CliError::new("build", m).with_hint("yaml/xly 解析或打包失败（yaml validate 检查配置）")
         }
+        DeviceError::Gate(m) => CliError::new("push-gate", m).with_hint(
+            "Xime 端必拒的门禁（2MiB 写入上限 / 布局包条目白名单）；兼容告警看 data.gate",
+        ),
         DeviceError::Push(m) => CliError::new("push-failed", m),
         DeviceError::Qr(m) => CliError::new("qr", m)
             .with_hint("含 Xime 无线导入二维码的 PNG 图片（手机：Xime 设置 → 无线导入）"),
@@ -142,6 +145,14 @@ pub fn run(command: DeviceCommand) -> Result<Output, CliError> {
             };
             let source = std::path::Path::new(&input);
             let payload = device::build_payload(source, fmt).map_err(device_err)?;
+            // 推送前门禁（7.2）：硬失败（2MiB 写入上限 / 条目白名单）即错，
+            // 软告警（目标版本兼容）随 data 透出
+            let gate = device::push_gate(Some(source), &payload).map_err(device_err)?;
+            let gate_note = if gate.is_empty() {
+                String::new()
+            } else {
+                format!("；gate {} 告警", gate.len())
+            };
             let mut precheck = json!({ "ok": true, "xime": true, "mode": null });
             let mut warning: Option<String> = None;
             let tuning = ScanTuning::default();
@@ -179,6 +190,7 @@ pub fn run(command: DeviceCommand) -> Result<Output, CliError> {
                     "dryRun": false,
                     "precheck": precheck,
                     "warning": warning,
+                    "gate": gate,
                     "receipt": {
                         "ok": receipt.ok,
                         "deviceId": receipt.device_id,
@@ -187,7 +199,7 @@ pub fn run(command: DeviceCommand) -> Result<Output, CliError> {
                     },
                 });
                 let text = format!(
-                    "已推送 {} → {}（{}，{} B{}）",
+                    "已推送 {} → {}（{}，{} B{}{}）",
                     input,
                     address,
                     payload.file_name(),
@@ -197,6 +209,7 @@ pub fn run(command: DeviceCommand) -> Result<Output, CliError> {
                         .as_deref()
                         .map(|k| format!("，{k}"))
                         .unwrap_or_default(),
+                    gate_note,
                 );
                 return Ok(Output { data, text });
             }
@@ -211,9 +224,10 @@ pub fn run(command: DeviceCommand) -> Result<Output, CliError> {
                     "dryRun": true,
                     "precheck": precheck,
                     "warning": warning,
+                    "gate": gate,
                 }),
                 text: format!(
-                    "将推送 {} → {}（{}，{} B）",
+                    "将推送 {} → {}（{}，{} B{gate_note}）",
                     input,
                     address,
                     payload.file_name(),

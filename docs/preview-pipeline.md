@@ -43,7 +43,11 @@
 
 - 桌面：GPUI `background_spawn` 或独立线程 + channel；UI 只收纹理/交互帧补丁；同时最多一个渲染任务。
 - Web（统一 GPUI）：重活进 Worker（OffscreenCanvas 或回位图）。
-- Web（React fallback）：Worker 内 core+render WASM，主线程 `ImageBitmap`。
+- Web（React fallback）：~~Worker 内 core+render WASM，主线程 `ImageBitmap`~~ 已落地
+  （2026-12-27，方案 B）：`xime-preview-wasm` 主线程编排（配置编辑场景构建百 ms 级，
+  Worker 收益不抵序列化/往返成本，留待实测超标再迁）；双 canvas `putImageData` 直贴
+  （base 帧缓存 + overlay 透明层；tick 30ms 只重绘 overlay 层）；工作台复刻后引擎
+  生命周期归 `StagePanel`（画布在几何条件分支下延迟挂载，`status`/几何变化补画）。
 - 交互状态与文档解耦：编辑不重置设备/明暗/面板/输入缓冲。
 
 ## 6. 性能目标（验收）
