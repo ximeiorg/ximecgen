@@ -11,6 +11,7 @@ pub mod paths;
 pub mod session;
 pub mod settings;
 pub mod templates;
+pub mod time;
 
 #[cfg(test)]
 pub(crate) mod testutil {
@@ -28,8 +29,12 @@ pub(crate) mod testutil {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         std::env::set_var("XIMECGEN_HOME", &dir);
+        // `local::store_dir()` 读 XIMECGEN_TEMPLATES（不看 XIMECGEN_HOME）：
+        // 一并隔离，模板 store 测试不写穿真实 HOME
+        std::env::set_var("XIMECGEN_TEMPLATES", dir.join("templates"));
         let result = f(&dir);
         std::env::remove_var("XIMECGEN_HOME");
+        std::env::remove_var("XIMECGEN_TEMPLATES");
         let _ = std::fs::remove_dir_all(&dir);
         result
     }

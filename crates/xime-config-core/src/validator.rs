@@ -1,6 +1,7 @@
 //! 对配置 JSON 树做结构校验。这里是 xime.yaml schema 知识的唯一存放点：
 //! 新增/修改字段时只需要改这个文件与 UI 层。
 use crate::gesture::STYLE_FIELDS;
+use crate::legacy;
 use crate::model::{ValidationError, ValidationResult};
 use serde_json::Value;
 
@@ -97,7 +98,7 @@ pub fn validate(config: &Value) -> ValidationResult {
 
     if !config.is_object() {
         errors.push(err("", "根节点必须是映射"));
-        return finish(errors, warnings);
+        return finish(errors, warnings, Vec::new());
     }
 
     validate_metadata(config, &mut errors, &mut warnings);
@@ -107,14 +108,15 @@ pub fn validate(config: &Value) -> ValidationResult {
     validate_keyboard(config, &mut errors, &mut warnings);
     validate_generic_schemas(config, &mut errors, &mut warnings);
 
-    finish(errors, warnings)
+    let hints = legacy::legacy_hints(config);
+    finish(errors, warnings, hints)
 }
 
 /// 顶层 `correction.schemas` / `fuzzy_pinyin.schemas`（并集追加语义；仅结构校验）。
 fn validate_generic_schemas(
     config: &Value,
     errors: &mut Vec<ValidationError>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<ValidationError>,
 ) {
     for section in ["correction", "fuzzy_pinyin"] {
         let Some(v) = config.get(section) else {
@@ -148,6 +150,7 @@ fn validate_generic_schemas(
             if k != "schemas" {
                 warn(
                     warnings,
+                    &format!("{section}/{k}"),
                     format!("{section}/{k} 是未知字段（仅 schemas 有效）"),
                 );
             }
@@ -155,14 +158,20 @@ fn validate_generic_schemas(
     }
 }
 
-fn finish(mut errors: Vec<ValidationError>, mut warnings: Vec<String>) -> ValidationResult {
+fn finish(
+    mut errors: Vec<ValidationError>,
+    mut warnings: Vec<ValidationError>,
+    mut hints: Vec<ValidationError>,
+) -> ValidationResult {
     errors.sort_by(|a, b| a.path.cmp(&b.path));
-    warnings.sort();
-    warnings.dedup();
+    warnings.sort_by(|a, b| (&a.path, &a.message).cmp(&(&b.path, &b.message)));
+    warnings.dedup_by(|a, b| a.path == b.path && a.message == b.message);
+    hints.sort_by(|a, b| a.path.cmp(&b.path));
     ValidationResult {
         valid: errors.is_empty(),
         errors,
         warnings,
+        hints,
     }
 }
 
@@ -174,18 +183,26 @@ fn err(path: &str, message: impl Into<String>) -> ValidationError {
     }
 }
 
-fn warn(warnings: &mut Vec<String>, message: impl Into<String>) {
-    warnings.push(message.into());
+fn warn(warnings: &mut Vec<ValidationError>, path: &str, message: impl Into<String>) {
+    warnings.push(ValidationError {
+        path: path.to_string(),
+        message: message.into(),
+        severity: "warning".into(),
+    });
 }
 
 fn validate_metadata(
     config: &Value,
     errors: &mut Vec<ValidationError>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<ValidationError>,
 ) {
     let Some(meta) = config.get("metadata") else {
         // xime.custom.yaml 常常只覆盖部分段，缺失时 Xime 走内置默认值
-        warn(warnings, "配置中没有 metadata 段，将使用内置默认值");
+        warn(
+            warnings,
+            "metadata",
+            "配置中没有 metadata 段，将使用内置默认值",
+        );
         return;
     };
     if !meta.is_object() {
@@ -224,6 +241,7 @@ fn validate_metadata(
         if !unknown.is_empty() {
             warn(
                 warnings,
+                "metadata/platform",
                 format!(
                     "metadata/platform 通常为 android / harmonyos，当前含 {}",
                     unknown.join(", ")
@@ -242,6 +260,7 @@ fn validate_metadata(
         if !t.is_empty() && !is_date(t) {
             warn(
                 warnings,
+                "metadata/modified_time",
                 format!("metadata/modified_time 建议 YYYY-MM-DD 格式，当前为 {}", t),
             );
         }
@@ -271,7 +290,11 @@ fn is_date(s: &str) -> bool {
         && s.chars().filter(|c| *c != '-').all(|c| c.is_ascii_digit())
 }
 
-fn validate_index(config: &Value, errors: &mut Vec<ValidationError>, warnings: &mut Vec<String>) {
+fn validate_index(
+    config: &Value,
+    errors: &mut Vec<ValidationError>,
+    warnings: &mut Vec<ValidationError>,
+) {
     let Some(index) = config.get("xime_index") else {
         return;
     };
@@ -283,13 +306,18 @@ fn validate_index(config: &Value, errors: &mut Vec<ValidationError>, warnings: &
         return;
     };
     if list.is_empty() {
-        warn(warnings, "xime_index/base_urls 为空，市场下载将不可用");
+        warn(
+            warnings,
+            "xime_index/base_urls",
+            "xime_index/base_urls 为空，市场下载将不可用",
+        );
     }
     for (i, url) in list.iter().enumerate() {
         match url.as_str() {
             Some("") => errors.push(err(&format!("xime_index/base_urls/{}", i), "URL 不能为空")),
             Some(s) if !s.ends_with('/') => warn(
                 warnings,
+                &format!("xime_index/base_urls/{i}"),
                 format!("xime_index/base_urls/{} 末尾建议带 /：{}", i, s),
             ),
             Some(_) => {}
@@ -298,7 +326,11 @@ fn validate_index(config: &Value, errors: &mut Vec<ValidationError>, warnings: &
     }
 }
 
-fn validate_style(config: &Value, errors: &mut Vec<ValidationError>, warnings: &mut Vec<String>) {
+fn validate_style(
+    config: &Value,
+    errors: &mut Vec<ValidationError>,
+    warnings: &mut Vec<ValidationError>,
+) {
     let Some(style) = config.get("style") else {
         return;
     };
@@ -321,7 +353,8 @@ fn validate_style(config: &Value, errors: &mut Vec<ValidationError>, warnings: &
             } else {
                 warn(
                     warnings,
-                    "style/color_scheme 建议改用 {light, dark} 对象写法以区分深浅模式".to_string(),
+                    "style/color_scheme",
+                    "style/color_scheme 建议改用 {light, dark} 对象写法以区分深浅模式",
                 );
             }
         }
@@ -356,10 +389,14 @@ fn validate_style(config: &Value, errors: &mut Vec<ValidationError>, warnings: &
 fn validate_color_schemes(
     config: &Value,
     errors: &mut Vec<ValidationError>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<ValidationError>,
 ) {
     let Some(schemes) = config.get("color_schemes") else {
-        warn(warnings, "配置中没有 color_schemes，将全部使用内置主题");
+        warn(
+            warnings,
+            "color_schemes",
+            "配置中没有 color_schemes，将全部使用内置主题",
+        );
         return;
     };
     let Some(map) = schemes.as_object() else {
@@ -367,7 +404,7 @@ fn validate_color_schemes(
         return;
     };
     if map.is_empty() {
-        warn(warnings, "color_schemes 为空");
+        warn(warnings, "color_schemes", "color_schemes 为空");
     }
 
     for (id, entry) in map {
@@ -432,7 +469,7 @@ fn validate_background(
     path: &str,
     bg: &Value,
     errors: &mut Vec<ValidationError>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<ValidationError>,
 ) {
     let Some(obj) = bg.as_object() else {
         errors.push(err(path, "背景配置必须是映射"));
@@ -458,6 +495,7 @@ fn validate_background(
         if dark_key != expected_dark_key(kind) && obj.get(dark_key).is_some() {
             warn(
                 warnings,
+                &format!("{path}/{dark_key}"),
                 format!("{}/{} 对当前背景类型无效果", path, dark_key),
             );
         }
@@ -495,6 +533,7 @@ fn validate_background(
                     if !(0.0..=360.0).contains(&a) {
                         warn(
                             warnings,
+                            &format!("{path}/angle"),
                             format!("{}/angle 建议取 0~360，当前为 {}", path, a),
                         );
                     }
@@ -549,10 +588,14 @@ fn expected_dark_key(kind: &str) -> &'static str {
 fn validate_keyboard(
     config: &Value,
     errors: &mut Vec<ValidationError>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<ValidationError>,
 ) {
     let Some(keyboard) = config.get("keyboard") else {
-        warn(warnings, "配置中没有 keyboard 段，将使用内置默认值");
+        warn(
+            warnings,
+            "keyboard",
+            "配置中没有 keyboard 段，将使用内置默认值",
+        );
         return;
     };
     let Some(kb) = keyboard.as_object() else {
@@ -577,6 +620,7 @@ fn validate_keyboard(
                     {
                         warn(
                             warnings,
+                            &path,
                             format!("{path}：动作预设内不能再用 use 引用其他预设（解析时 presets 为空）"),
                         );
                     }
@@ -616,9 +660,8 @@ fn validate_keyboard(
                     .and_then(Value::as_str)
                 {
                     if !presets.iter().any(|n| n == use_name) {
-                        warn(warnings, format!(
-                            "keyboard/{}/keys/{}/{}：引用了未知动作预设 \"{}\"（keyboard.actions 未定义），该手势将不生效",
-                            layout_name, key_id, slot, use_name
+                        warn(warnings, &format!("keyboard/{layout_name}/keys/{key_id}/{slot}"), format!(
+                            "keyboard/{layout_name}/keys/{key_id}/{slot}：引用了未知动作预设 \"{use_name}\"（keyboard.actions 未定义），该手势将不生效"
                         ));
                     }
                 }
@@ -627,9 +670,8 @@ fn validate_keyboard(
             if let Some(lp) = bind_obj.get("long_press") {
                 if let Some(use_name) = lp.get("use").and_then(Value::as_str) {
                     if !presets.iter().any(|n| n == use_name) {
-                        warn(warnings, format!(
-                            "keyboard/{}/keys/{}/long_press：引用了未知动作预设 \"{}\"，该动作不生效",
-                            layout_name, key_id, use_name
+                        warn(warnings, &format!("keyboard/{layout_name}/keys/{key_id}/long_press"), format!(
+                            "keyboard/{layout_name}/keys/{key_id}/long_press：引用了未知动作预设 \"{use_name}\"，该动作不生效"
                         ));
                     }
                 }
@@ -637,9 +679,8 @@ fn validate_keyboard(
                     for (i, item) in values.iter().enumerate() {
                         if let Some(use_name) = item.get("use").and_then(Value::as_str) {
                             if !presets.iter().any(|n| n == use_name) {
-                                warn(warnings, format!(
-                                    "keyboard/{}/keys/{}/long_press/values/{}：引用了未知动作预设 \"{}\"，该项不生效",
-                                    layout_name, key_id, i, use_name
+                                warn(warnings, &format!("keyboard/{layout_name}/keys/{key_id}/long_press/values/{i}"), format!(
+                                    "keyboard/{layout_name}/keys/{key_id}/long_press/values/{i}：引用了未知动作预设 \"{use_name}\"，该项不生效"
                                 ));
                             }
                         }
@@ -657,7 +698,7 @@ fn validate_keyboard(
                     "alpha" | "alpha_dark" => check_number_in(&path, v, 10.0, 100.0, errors),
                     "blur_radius" => check_number_in(&path, v, 0.0, 150.0, errors),
                     "corner_radius" => check_number_in(&path, v, 0.0, 96.0, errors),
-                    other => warn(warnings, format!("{path} 是未知字段（{other}）")),
+                    other => warn(warnings, &path, format!("{path} 是未知字段（{other}）")),
                 }
             }
         } else if !glass.is_null() {
@@ -719,6 +760,7 @@ fn validate_keyboard(
                                     ),
                                     other => warn(
                                         warnings,
+                                        &format!("{path}/{other}"),
                                         format!("{}/{} 是未知的键覆盖字段", path, other),
                                     ),
                                 }
@@ -727,7 +769,11 @@ fn validate_keyboard(
                             errors.push(err(&path, "键覆盖必须是映射"));
                         }
                     }
-                    other => warn(warnings, format!("keyboard/key/{} 是未知字段", other)),
+                    other => warn(
+                        warnings,
+                        &format!("keyboard/key/{other}"),
+                        format!("keyboard/key/{other} 是未知字段"),
+                    ),
                 }
             }
         } else if !key.is_null() {
@@ -780,7 +826,11 @@ fn validate_keyboard(
         );
     }
     if kb.get("qwerty").is_none() && kb.get("qwerty_en").is_none() {
-        warn(warnings, "keyboard 未定义 qwerty / qwerty_en 布局");
+        warn(
+            warnings,
+            "keyboard",
+            "keyboard 未定义 qwerty / qwerty_en 布局",
+        );
     }
 }
 
@@ -817,7 +867,7 @@ fn validate_layout(
     prefix: &str,
     layout: &Value,
     errors: &mut Vec<ValidationError>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<ValidationError>,
 ) {
     let Some(obj) = layout.as_object() else {
         errors.push(err(prefix, "布局必须是映射"));
@@ -922,6 +972,7 @@ fn validate_layout(
             Some(n) if n > 0.0 => {}
             Some(_) => warn(
                 warnings,
+                &format!("{prefix}/layout/columns"),
                 format!("{}/layout/columns ≤ 0，按未配置忽略", prefix),
             ),
             None => errors.push(err(
@@ -987,6 +1038,7 @@ fn validate_layout(
     if rows.len() > 5 {
         warn(
             warnings,
+            &format!("{prefix}/layout/rows"),
             format!("{}/layout/rows 超过 5 行，多出的行会被忽略", prefix),
         );
     }
@@ -1015,6 +1067,7 @@ fn validate_layout(
                     Some(n) if (0.0..=1.0).contains(&n) => {}
                     _ => warn(
                         warnings,
+                        &format!("{prefix}/layout/rows/{ri}/width"),
                         format!("{}/layout/rows/{}/width 超出 0..1，将夹取", prefix, ri),
                     ),
                 }
@@ -1083,7 +1136,7 @@ fn validate_key_binding(
     prefix: &str,
     binding: &Value,
     errors: &mut Vec<ValidationError>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<ValidationError>,
 ) {
     let Some(obj) = binding.as_object() else {
         errors.push(err(prefix, "按键定义必须是映射"));
@@ -1113,6 +1166,7 @@ fn validate_key_binding(
             Value::Array(_) => {
                 warn(
                     warnings,
+                    &format!("{prefix}/long_press"),
                     format!(
                         "{}：long_press 建议使用 {{display, values}} 对象写法",
                         prefix
@@ -1180,7 +1234,7 @@ fn validate_key_binding(
             && k != "width"
             && !STYLE_FIELDS.contains(&k.as_str())
         {
-            warn(warnings, format!("{}/{} 是未知的按键字段（Xime 3.0 已移除 when_composing/sticky/repeat 等旧字段）", prefix, k));
+            warn(warnings, &format!("{prefix}/{k}"), format!("{}/{} 是未知的按键字段（Xime 3.0 已移除 when_composing/sticky/repeat 等旧字段）", prefix, k));
         }
     }
 }
@@ -1189,7 +1243,7 @@ fn validate_long_press_values(
     prefix: &str,
     lp: &Value,
     errors: &mut Vec<ValidationError>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<ValidationError>,
 ) {
     if let Some(d) = lp.get("display") {
         match d.as_str() {
@@ -1208,6 +1262,7 @@ fn validate_long_press_values(
         if values.len() > 10 {
             warn(
                 warnings,
+                &format!("{prefix}/long_press/values"),
                 format!("{}/long_press/values 超过 10 项，超出部分会被忽略", prefix),
             );
         }
@@ -1226,7 +1281,7 @@ fn validate_gesture(
     path: &str,
     gesture: &Value,
     errors: &mut Vec<ValidationError>,
-    warnings: &mut Vec<String>,
+    warnings: &mut Vec<ValidationError>,
 ) {
     match gesture {
         // 简单字符串 = 按槽位默认动作（tap 为 send_rime，swipe/长按为 commit），显示也是它
@@ -1268,6 +1323,7 @@ fn validate_gesture(
                                 Some(v) if COMMAND_VALUES.contains(&v) => {}
                                 Some(v) => warn(
                                     warnings,
+                                    &format!("{path}/value"),
                                     format!(
                                         "{}：未知 command 值 {}（内置命令: {}）",
                                         path,
@@ -1283,6 +1339,7 @@ fn validate_gesture(
                                 Some(v) if SWITCH_ROUTE_VALUES.contains(&v) => {}
                                 Some(v) => warn(
                                     warnings,
+                                    &format!("{path}/value"),
                                     format!(
                                         "{}：未知 switch_route 值 {}（可选 {}）",
                                         path,
@@ -1292,6 +1349,7 @@ fn validate_gesture(
                                 ),
                                 None => warn(
                                     warnings,
+                                    path,
                                     format!("{}：switch_route 未指定 value 面板", path),
                                 ),
                             },
@@ -1313,6 +1371,7 @@ fn validate_gesture(
                         // Xime 对未知动作按“仅显示不执行”降级处理，因此这里给警告而非错误
                         Some(a) => warn(
                             warnings,
+                            &format!("{path}/action"),
                             format!(
                                 "{}：未知动作 {}（可选 {}），该手势将只显示不执行",
                                 path,
@@ -1361,7 +1420,7 @@ mod tests {
             validate(&cfg)
                 .warnings
                 .into_iter()
-                .filter(|w| w.contains("metadata/platform"))
+                .filter(|w| w.message.contains("metadata/platform"))
                 .collect::<Vec<_>>()
         };
         assert!(platform_warns(json!("android")).is_empty());
@@ -1369,6 +1428,6 @@ mod tests {
         assert!(platform_warns(json!(["android", "harmonyos"])).is_empty());
         assert_eq!(platform_warns(json!("ios")).len(), 1);
         let w = platform_warns(json!(["android", "ios"]));
-        assert!(w.iter().any(|x| x.contains("ios")), "{w:?}");
+        assert!(w.iter().any(|x| x.message.contains("ios")), "{w:?}");
     }
 }

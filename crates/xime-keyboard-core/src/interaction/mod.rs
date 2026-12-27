@@ -70,6 +70,15 @@ pub enum Command {
     SwitchRoute {
         route: String,
     },
+    /// 编辑器菜单动作（`select_all`/`copy`/`cut`/`paste`/`undo`/`redo`/`repeat`；
+    /// 输出区与预览剪贴板语义，redo 为预览补全的 undo 对偶——Xime 闭集无此项）。
+    SelectAll,
+    Copy,
+    Cut,
+    Paste,
+    Undo,
+    Redo,
+    Repeat,
 }
 
 /// 方向（四向滑动）。
@@ -105,6 +114,9 @@ pub struct InteractionFrame {
     /// 预览输出区文本（状态机维护）。
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub output: String,
+    /// 输出区全选高亮（`select_all` 动作；下次编辑清除）。
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub select_all: bool,
     /// Shift 状态（宿主据此重建场景）。
     #[serde(default, skip_serializing_if = "is_shift_off")]
     pub shift: Option<ShiftState>,

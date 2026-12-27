@@ -84,6 +84,24 @@ impl Workspace {
                 return;
             }
         };
+        // 推送前门禁（7.2，与 CLI `device push` 同源）：硬失败即错；软告警并入状态
+        let gate = match device::push_gate(
+            self.project.dir.as_deref().map(std::path::Path::new),
+            &payload,
+        ) {
+            Ok(w) => w,
+            Err(e) => {
+                self.status = format!("推送失败：{e}").into();
+                self.device_push = Some(DevicePushState::Err(e.to_string()));
+                cx.notify();
+                return;
+            }
+        };
+        let gate_note = if gate.is_empty() {
+            String::new()
+        } else {
+            format!("；gate {} 告警", gate.len())
+        };
         self.device_push = Some(DevicePushState::Pushing);
         cx.notify();
         let weak = cx.entity().downgrade();
@@ -103,7 +121,7 @@ impl Workspace {
                         t.device_push = Some(match result {
                             Ok((_mode, r)) => {
                                 t.status = format!(
-                                    "已推送 {}（{}）",
+                                    "已推送 {}（{}{gate_note}）",
                                     device,
                                     r.detail.as_deref().unwrap_or("导入成功")
                                 )

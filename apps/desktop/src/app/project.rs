@@ -46,7 +46,7 @@ impl Workspace {
                     this.tree_selected = None;
                     // 最近列表同步：旧路径移除、新路径记录
                     recent_remove(&old);
-                    recent_record(&new, &this.target);
+                    recent_record(&new, &this.target, this.project.meta.template.as_deref());
                     this.recents = recent_load();
                     let n = new
                         .file_name()
@@ -149,6 +149,157 @@ impl Workspace {
         self.prompt_directory("选择保存目录", cx, |this, dir, cx| {
             this.apply_save_as(dir, cx)
         });
+    }
+
+    /// 另存为本地模板：输入对话框（需工程已落盘）。
+    pub(super) fn template_saveas_dialog(&mut self, cx: &mut Context<Self>) {
+        if self.project.dir.is_none() {
+            self.status = "另存为模板需工程已落盘（先「另存为…」选目录）".into();
+            cx.notify();
+            return;
+        }
+        self.router.open(Overlay::TemplateSaveAs);
+        cx.notify();
+    }
+
+    /// 重置为模板：须有模板来源记录；必确认（重置本身就丢弃编辑）。
+    pub(super) fn template_reset_request(&mut self, cx: &mut Context<Self>) {
+        if self.project.dir.is_none() || self.project.meta.template.is_none() {
+            self.status = "非模板派生工程（无 project.toml.template 记录）".into();
+            cx.notify();
+            return;
+        }
+        self.ask_confirm(PendingAction::TemplateReset);
+        cx.notify();
+    }
+
+    /// 执行重置（确认卡「重置」路径）：模板原样落盘 → `apply_open` 重读。
+    pub(super) fn run_template_reset(&mut self, cx: &mut Context<Self>) {
+        let Some(dir) = self.project.dir.clone() else {
+            cx.notify();
+            return;
+        };
+        match xime_workspace::templates::reset_from_template(&dir) {
+            Ok(r) => {
+                self.apply_open(dir, cx);
+                self.status = format!("已重置为模板 {}（资源 {}）", r.template, r.assets).into();
+            }
+            Err(e) => {
+                self.status = format!("重置失败：{}", e.message()).into();
+                cx.notify();
+            }
+        }
+    }
+
+    /// 对话框「另存」：读三输入 → 本地 store（与 CLI `template save-as` 同源）。
+    pub(super) fn run_template_saveas(&mut self, cx: &mut Context<Self>) {
+        let id = self.tpl_saveas_id.read(cx).value().trim().to_string();
+        if id.is_empty() {
+            self.status = "请输入模板 id".into();
+            cx.notify();
+            return;
+        }
+        let Some(dir) = self.project.dir.clone() else {
+            cx.notify();
+            return;
+        };
+        let title = self.tpl_saveas_title.read(cx).value().trim().to_string();
+        let desc = self.tpl_saveas_desc.read(cx).value().trim().to_string();
+        self.router.close(OverlayKind::TemplateSaveAs);
+        match xime_workspace::templates::save_as_template(
+            &dir,
+            &id,
+            (!title.is_empty()).then_some(title.as_str()),
+            (!desc.is_empty()).then_some(desc.as_str()),
+        ) {
+            Ok(r) => {
+                self.status = format!(
+                    "已另存为本地模板 {}（资源 {}）→ {}",
+                    r.id,
+                    r.assets,
+                    r.store.display()
+                )
+                .into()
+            }
+            Err(e) => self.status = format!("另存为模板失败：{}", e.message()).into(),
+        }
+        cx.notify();
+    }
+
+    /// 另存为本地模板对话框：id / 标题 / 描述 + 取消/另存。
+    pub(super) fn render_template_saveas(
+        &self,
+        colors: &ThemeColor,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let weak = cx.entity().downgrade();
+        let cancel = {
+            let w = weak.clone();
+            Button::new("tpl-saveas-cancel")
+                .label("取消")
+                .small()
+                .ghost()
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = w.upgrade() {
+                        this.update(cx, |t, cx| {
+                            t.router.close(OverlayKind::TemplateSaveAs);
+                            cx.notify();
+                        });
+                    }
+                })
+        };
+        let save = {
+            let w = weak.clone();
+            Button::new("tpl-saveas-ok")
+                .label("另存")
+                .small()
+                .on_click(move |_, _, cx| {
+                    if let Some(this) = w.upgrade() {
+                        this.update(cx, |t, cx| t.run_template_saveas(cx));
+                    }
+                })
+        };
+        let input = |id: &'static str, state: &Entity<InputState>| {
+            div().flex_1().child(
+                Input::new(state)
+                    .id(gpui_kit::ElementId::from(id))
+                    .cleanable(true),
+            )
+        };
+        div()
+            .absolute()
+            .inset_0()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(gpui_kit::black().opacity(scrim_opacity()))
+            .child(
+                div()
+                    .w(px(420.))
+                    .flex()
+                    .flex_col()
+                    .gap(rems(0.5))
+                    .p(rems(1.25))
+                    .rounded_xl()
+                    .shadow_lg()
+                    .bg(colors.background)
+                    .border_1()
+                    .border_color(colors.border)
+                    .child(dialog_header(colors, "另存为本地模板", ""))
+                    .child(input("tpl-saveas-id", &self.tpl_saveas_id))
+                    .child(input("tpl-saveas-title", &self.tpl_saveas_title))
+                    .child(input("tpl-saveas-desc", &self.tpl_saveas_desc))
+                    .child(
+                        div()
+                            .pt(rems(0.5))
+                            .flex()
+                            .flex_row()
+                            .justify_end()
+                            .gap(rems(0.5))
+                            .child(cancel)
+                            .child(save),
+                    ),
+            )
     }
 
     pub(super) fn save(&mut self, cx: &mut Context<Self>) {

@@ -128,6 +128,36 @@ pub const SHORTCUTS: &[ShortcutEntry] = &[
         action: "独立预览窗口",
         cli: "",
     },
+    ShortcutEntry {
+        keys: "cmd-1",
+        display: "⌘1",
+        action: "设备：手机竖屏",
+        cli: "",
+    },
+    ShortcutEntry {
+        keys: "cmd-2",
+        display: "⌘2",
+        action: "设备：手机横屏",
+        cli: "",
+    },
+    ShortcutEntry {
+        keys: "cmd-3",
+        display: "⌘3",
+        action: "设备：平板",
+        cli: "",
+    },
+    ShortcutEntry {
+        keys: "cmd-shift-d",
+        display: "⇧⌘D",
+        action: "舞台明暗循环",
+        cli: "",
+    },
+    ShortcutEntry {
+        keys: "cmd-shift-m",
+        display: "⇧⌘M",
+        action: "预览模式循环",
+        cli: "",
+    },
 ];
 
 /// 映射清单（计划 §1.2 + §4.1–§4.8 顺序）。

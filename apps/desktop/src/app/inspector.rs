@@ -250,6 +250,7 @@ impl Workspace {
                          colors: &ThemeColor,
                          dot: Hsla| {
             let w = weak.clone();
+            let src_id = format!("val-src-{path}-{label}");
             div()
                 .id(gpui_kit::ElementId::from(format!("val-{path}-{label}")))
                 .flex()
@@ -273,6 +274,7 @@ impl Workspace {
                     div()
                         .flex()
                         .flex_col()
+                        .flex_1()
                         .gap(rems(0.125))
                         .child(div().text_xs().child(label))
                         .child(
@@ -282,6 +284,29 @@ impl Workspace {
                                 .child(path.clone()),
                         ),
                 )
+                .child({
+                    // 源码定位：YAML 画板滚动选中该键
+                    let w2 = weak.clone();
+                    let p2 = path.clone();
+                    div()
+                        .id(gpui_kit::ElementId::from(src_id))
+                        .flex_shrink_0()
+                        .mt(px(2.))
+                        .px(rems(0.25))
+                        .rounded_sm()
+                        .text_color(colors.muted_foreground)
+                        .hover(|s| {
+                            s.bg(colors.accent.opacity(0.25))
+                                .text_color(colors.foreground)
+                        })
+                        .on_mouse_down(MouseButton::Left, move |_, _, cx| {
+                            cx.stop_propagation();
+                            if let Some(this) = w2.upgrade() {
+                                this.update(cx, |t, cx| t.yaml_reveal(&p2, cx));
+                            }
+                        })
+                        .child(lucide(Lucide::FileCode, 12., colors.muted_foreground))
+                })
                 .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                     if let Some(this) = w.upgrade() {
                         this.update(cx, |t, cx| t.jump_to_path(&path, cx));
@@ -352,16 +377,28 @@ impl Workspace {
                 )
             }
         }
-        if let Some(v) = summary.as_ref().filter(|v| !v.notes.is_empty()) {
+        if let Some(v) = summary.as_ref().filter(|v| v.warnings > 0) {
             col = col.child(head("警告", v.warnings, colors));
-            for note in &v.notes {
-                col = col.child(
-                    div()
-                        .px(rems(0.25))
-                        .text_xs()
-                        .text_color(colors.muted_foreground)
-                        .child(note.clone()),
-                );
+            for issue in &v.warn_items {
+                col = col.child(issue_row(
+                    issue.message.clone(),
+                    issue.path.clone(),
+                    &weak,
+                    colors,
+                    warn_color(),
+                ));
+            }
+        }
+        if let Some(v) = summary.as_ref().filter(|v| v.hints > 0) {
+            col = col.child(head("旧 schema 提示（Q-18/Q-22）", v.hints, colors));
+            for issue in &v.hint_items {
+                col = col.child(issue_row(
+                    issue.message.clone(),
+                    issue.path.clone(),
+                    &weak,
+                    colors,
+                    hint_color(),
+                ));
             }
         }
 

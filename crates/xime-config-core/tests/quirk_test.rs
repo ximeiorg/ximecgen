@@ -499,7 +499,7 @@ fn validator_accepts_full_action_and_command_sets() {
     let hits: Vec<_> = r
         .warnings
         .iter()
-        .filter(|w| w.contains("未知动作") || w.contains("未知 command"))
+        .filter(|w| w.message.contains("未知动作") || w.message.contains("未知 command"))
         .collect();
     assert!(hits.is_empty(), "误报: {hits:?}");
 }
@@ -514,7 +514,7 @@ fn validator_base_has_no_unknown_field_warnings() {
     let unknown: Vec<_> = r
         .warnings
         .iter()
-        .filter(|w| w.contains("未知字段") || w.contains("未知的"))
+        .filter(|w| w.message.contains("未知字段") || w.message.contains("未知的"))
         .collect();
     assert!(unknown.is_empty(), "基座误报未知字段: {unknown:?}");
 }
@@ -569,7 +569,11 @@ fn validator_sections_and_glass() {
     });
     let r = validator::validate(&ok);
     assert!(r.valid, "{:?}", r.errors);
-    let bad: Vec<_> = r.warnings.iter().filter(|w| w.contains("未知")).collect();
+    let bad: Vec<_> = r
+        .warnings
+        .iter()
+        .filter(|w| w.message.contains("未知"))
+        .collect();
     assert!(bad.is_empty(), "误报: {bad:?}");
 
     let err_cfg = json!({

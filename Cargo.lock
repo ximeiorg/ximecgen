@@ -8656,6 +8656,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "xime-preview-wasm"
+version = "0.1.0"
+dependencies = [
+ "console_error_panic_hook",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+ "xime-config-core",
+ "xime-keyboard-core",
+ "xime-keyboard-render",
+ "xime-versions",
+]
+
+[[package]]
 name = "xime-versions"
 version = "0.1.0"
 dependencies = [

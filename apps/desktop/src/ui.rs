@@ -50,6 +50,11 @@ pub fn err_color() -> Hsla {
     rgb(0xE0_4F4F).into()
 }
 
+/// 语义色：旧 schema 提示（蓝）。
+pub fn hint_color() -> Hsla {
+    rgb(0x3B_82F6).into()
+}
+
 /// kbd 提示小键帽（⌘K / ↑↓ / ↵ 风格）。
 pub fn kbd_chip(colors: &ThemeColor, label: &str) -> Div {
     div()

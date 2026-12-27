@@ -111,6 +111,7 @@ xcg
 - 缺口（阶段 3 后续+）：
   - `xcg mcp` 包装（计划明确「不在首版承诺」）
 - 审查修正（2026-12 第二批）：已补 `tools completions bash|zsh|fish`、`project format/save`、`bundle <dir> --out <dir|.xly>`（目录→各 `<id>.xly`+manifest / 文件→单 zip：`manifest.json`+`<id>/...`）；`yaml validate` 输出带 `resources`（工程目录：missing/unreferenced/invalid/totalBytes）与 `compat`（unsupported/appVersion）；`template show` 输出 `requiredFeatures`（含目标是否支持）。
+- 校验通道结构化（2026-12-27）：`ValidationResult` 三通道同构 `Vec<ValidationError{path, message, severity}>`——errors（`"error"`）/ warnings（`"warning"`，原 `Vec<String>`，30 处产点补 path）/ hints（`"hint"`，`legacy.rs` 旧 schema 对照：`'`→`comma`、数组绑定、3 行 rows，Q-18/Q-22，不影响 valid/strict）；`yaml validate --json` 三通道齐发，桌面校验面板 warnings/hints 行均可点击定位（`jump_to_path`），web `ValidationPanel` 渲染 path+message。
 - 共享核心与领域能力对齐（M0–M6，2026-12；见 `xcg-gui-parity-plan.md`）：
   - 共享 crate：`xime-workspace`（session 工程文件操作 / paths 状态目录 / settings 共享设置 / templates 索引缓存 / device 推送编排 / parity 清单），CLI 与桌面同源；桌面会话状态不进 CLI。
   - 工程生命周期：`project save-as|rename|duplicate|delete --yes`；`settings get/set/reset`（`$XIMECGEN_HOME/settings.json` 与桌面同源）。
@@ -120,7 +121,7 @@ xcg
   - 导出：`export --prune [--apply-app-version] [--target <v>]`（compat 报告 + 清理 + app_version 建议，只作用导出值不回写工程；warnings 随 data）。
   - 版本：`version compare <a> <b>`（能力集 added/removed/changed_in 区间 + 基座快照差异）；`version matrix --query <q> [--category <c>]`。
   - 预览：`preview interact --events <file|->`（事件脚本 `ximecgen.preview/1` 驱动状态机；默认设备读 `settings.default_device`）。
-  - 设备（阶段 7 / M5）：`device scan [--host <ip>] [--timeout <ms>] [--read-timeout <ms>]`（主网卡 /24 + 回环，5000–5099，`/config` 指纹）；`device push <dir|file> --address <addr> [--format xly|yaml] [--dry-run]`（`xime-workspace::device` 编排：预检不可达 → `device-unreachable` exit 1、非 Xime 指纹告警继续、multipart 上传 + 回执；mock HTTP 全链路测试 `device_cli_test.rs`）；桌面 `device_push.rs` 复用同一编排。
+  - 设备（阶段 7 / M5）：`device scan [--host <ip>] [--timeout <ms>] [--read-timeout <ms>]`（主网卡 /24 + 回环，5000–5099，`/config` 指纹）；`device push <dir|file> --address <addr> [--format xly|yaml] [--dry-run]`（`xime-workspace::device` 编排：`push_gate` 门禁——yaml 超 2MiB / xly 条目越 Xime 白名单硬错 + 目标版本兼容软告警 `data.gate` → 预检不可达 → `device-unreachable` exit 1、非 Xime 指纹告警继续 → multipart 上传 + 回执；mock HTTP 全链路测试 `device_cli_test.rs`）；桌面 `device_push.rs` 复用同一编排。
   - 设备·二维码配对（2026-12-27）：`xime_device_link::qr` 解码（rqrr 灰度 capstone + 导入 URL 规范化）→ `device pair <image>`（解码 + 指纹预检回执）/ `device push --qr <image>`（与 `--address` 二选一）；桌面推送对话框拖入二维码 PNG → `device_qr_drop` 同源解码落地址。详见 `device-push.md` §4.1。
   - 自描述（M6）：`tools parity`（GUI↔CLI 映射清单，PLANNED 清零）；`tools info`（版本/平台/状态目录/版本目录规模）；`tools shortcuts`（桌面菜单快捷键 ↔ CLI 映射，menu.rs 同源）；`tools commands` 命令树 + completions 全面同步。
   - 测试加固：`cli_e2e_test.rs` tmp_root 加 pid 后缀（并发/重跑不互删）。

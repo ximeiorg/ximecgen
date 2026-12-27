@@ -95,8 +95,12 @@ pub struct ValidationSummary {
     pub warnings: usize,
     /// 错误明细（点击定位；4.3 校验面板）
     pub issues: Vec<ConfigIssue>,
-    /// 警告明细
-    pub notes: Vec<String>,
+    /// 警告明细（点击定位；validator severity "warning"）
+    pub warn_items: Vec<ConfigIssue>,
+    /// 旧 schema 迁移提示数（validator legacy，Q-18/Q-22）
+    pub hints: usize,
+    /// 旧 schema 提示明细（点击定位）
+    pub hint_items: Vec<ConfigIssue>,
 }
 
 /// 校验错误明细（path = JSON Pointer）。
@@ -147,6 +151,12 @@ pub struct RecentEntry {
     pub dir: String,
     pub name: String,
     pub target: String,
+    /// 模板派生来源（有则显示）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub template: Option<String>,
+    /// 打开时间（ISO；旧记录缺省不显示时间）。
+    #[serde(default)]
+    pub opened: String,
 }
 
 /// 最近工程文件（`~/.local/share/ximecgen/recent.json`，上限 12 条）。
@@ -154,6 +164,26 @@ pub struct RecentEntry {
 struct RecentFile {
     version: u32,
     entries: Vec<RecentEntry>,
+}
+
+/// 导入结果详情（导入成功弹窗；原状态栏单行的展开）。
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportReport {
+    /// 导入文件名。
+    pub name: String,
+    /// `yaml` / `xly`。
+    pub format: &'static str,
+    /// 目标版本（latest 已解析为具体号）。
+    pub target: String,
+    pub errors: usize,
+    pub warnings: usize,
+    pub hints: usize,
+    /// xly 落盘资源数（yaml 恒 0）。
+    pub written: usize,
+    /// xly 解包拒绝条目数。
+    pub skipped: usize,
+    /// 目标版本不支持字段（`id ≥ 引入版本`）。
+    pub unsupported: Vec<String>,
 }
 
 const RECENT_MAX: usize = 12;
@@ -180,7 +210,7 @@ pub fn recent_load() -> Vec<RecentEntry> {
 }
 
 /// 记录一条（存在则提升到最前；超出上限截断）。
-pub fn recent_record(dir: &Path, target: &str) {
+pub fn recent_record(dir: &Path, target: &str, template: Option<&str>) {
     let Some(path) = recent_path() else {
         return;
     };
@@ -197,6 +227,8 @@ pub fn recent_record(dir: &Path, target: &str) {
             dir: dir_s,
             name,
             target: target.to_string(),
+            template: template.map(str::to_string),
+            opened: xime_workspace::time::now_iso(),
         },
     );
     entries.truncate(RECENT_MAX);

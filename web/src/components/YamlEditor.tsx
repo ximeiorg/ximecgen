@@ -50,9 +50,13 @@ interface Props {
   parseError: string | null
   onFormat: () => void
   dirty: boolean
+  /** 标题栏左题（缺省通用标签；舞台 YAML 视图传「文件名 · 行数」） */
+  title?: string
+  /** 标题栏右侧补充（错警计数等） */
+  meta?: string
 }
 
-export function YamlEditor({ value, onChange, parseError, onFormat, dirty }: Props) {
+export function YamlEditor({ value, onChange, parseError, onFormat, dirty, title, meta }: Props) {
   const [ready, setReady] = useState(false)
   useEffect(() => {
     if (!themeDefined) {
@@ -72,9 +76,10 @@ export function YamlEditor({ value, onChange, parseError, onFormat, dirty }: Pro
         padding: '8px 12px', fontSize: 12, color: '#6c7086', borderBottom: '1px solid #313244',
         display: 'flex', alignItems: 'center', gap: 12,
       }}>
-        <span>YAML 源码（VS Code 编辑器内核）</span>
+        <span style={{ fontWeight: 500 }}>{title ?? 'YAML 源码（VS Code 编辑器内核）'}</span>
         {dirty && <span style={{ color: '#f9e2af' }}>存在解析错误，表单与预览停留在上一个有效配置</span>}
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>
+        {meta && <span style={{ marginLeft: 'auto', marginRight: 8 }}>{meta}</span>}
+        <div style={{ marginLeft: meta ? 0 : 'auto', display: 'flex', gap: 8 }}>
           <button onClick={onFormat} style={btnStyle}>格式化</button>
         </div>
       </div>

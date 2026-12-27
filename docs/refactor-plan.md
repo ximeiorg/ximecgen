@@ -813,6 +813,17 @@ xcg
 - **Android 方案 B：冻结（spike 未通过）**
   - 不投入 JNI/Compose 预览改造；现有 `app/` 保持现状，仅保留设备推送目标（手机 Xime 输入法）。
 
+> 2026-12-27 落地注记：**6.1 Web 走方案 B 收口、6.2 Android 维持冻结**——编排宿主
+> `xime-preview-wasm`（`Preview` 结构：基座/env/字体跨重建复用；`new`/`setConfigJson`/
+> `setView`/`step`/`baseRgba`/`overlayRgba`/`hitRegions` 出口，与 GPUI `build.rs` +
+> `KeyboardPreview` 同语义移植：调色板提取、机器状态承接、section/shift/ascii 视图
+> 联动重建）。React 侧 **工作台复刻**：`StagePanel`（桌面舞台 1:1——顶栏/画布手势
+> 缩放平移/取景裁切/缩放条/输出区/键盘｜YAML 视图）+ `PreviewSettings`（预览设置
+> 全控件）+ 三栏工作台（`StageViewState` 同 Workspace 归属）+ ⌘1/2/3·⌘⇧D·⌘⇧M；
+> `keyboard_crop_rect` 下沉 core 共用；黄金哈希三端一致（CLI 同步修 `latest` 请求
+> 记号不进场景 `target_version`）。字体 JS fetch → `loadFont`（wasm 无 fs）。
+> 余 W2 检查器页签、W3 顶栏 chrome。细节见 `docs/TODO.md` §6.1。
+
 ### 阶段 7：设备推送（后续，按 §3.6 预留实现）
 
 - 先交付兼容当前 Xime 的 HTTP 上传路径：桌面端发现/输入地址或扫码 → 检查模式 → 选择 `.yaml`/`.xly` → 上传 → 展示结果；CLI 提供 `device scan` / `device push <yaml|xly> --address <url> [--json]`。

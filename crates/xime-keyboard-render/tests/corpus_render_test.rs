@@ -108,6 +108,36 @@ fn nonblank_stats(img: &RgbaImage) -> (f64, usize) {
     (covered as f64 / sampled as f64, colors.len())
 }
 
+/// 模板自带字体在多字体库中生效：配置 `key_font: "fonts/JellyPop.ttf"` 是
+/// 路径值，`FontStore` 按文件名干反查载入族名（"Jelly Pop"）——若映射失效
+/// 回退首库字体（Noto），像素与「仅 Noto」环境一致。
+#[test]
+fn template_font_applies_over_multiple_faces() {
+    let dir = fixtures_root().join("jelly");
+    let cfg = resolve_template("jelly");
+    let scene = build_scene(&cfg, &ctx(DarkMode::Light));
+
+    // A：仅 Noto（模板字体缺席 → 回退）
+    let mut env_a = RenderEnv::default();
+    let noto = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts/NotoSansSC.ttf");
+    env_a.fonts.load_font_file(&noto).expect("NotoSansSC");
+    let a = render_scene_with(&scene, None, &mut env_a);
+
+    // B：Noto + 模板字体（Bloom 路径命中 → Jelly Pop 字形）
+    let mut env_b = RenderEnv::default();
+    env_b.fonts.load_font_file(&noto).expect("NotoSansSC");
+    env_b
+        .fonts
+        .load_font_file(&dir.join("fonts/JellyPop.ttf"))
+        .expect("JellyPop");
+    let b = render_scene_with(&scene, None, &mut env_b);
+
+    assert_ne!(
+        a, b,
+        "JellyPop 应改变像素（族名映射失效时会与仅 Noto 相同）"
+    );
+}
+
 #[test]
 fn corpus_render_all_templates() {
     let root = fixtures_root();

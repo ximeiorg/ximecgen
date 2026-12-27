@@ -71,7 +71,7 @@
    `export --prune --apply-app-version`。
 8. **模板远端缓存**：桌面已用本地索引缓存，CLI 每次重新拉取，需统一缓存文件与离线模式。
 9. **资源替换语义**：GUI 支持替换，CLI 需明确 `--overwrite`/`resource replace`。
-10. **设备推送**：`device scan` / `device push`（阶段 7，TODO 7.2 未完成），与桌面同用 `xime-device-link`，默认载荷 `.xly`。
+10. **设备推送**：`device scan` / `device push`（阶段 7，TODO 7.2 未完成——2026-12-27 已落 LAN 首版 + 扫码配对，余兼容门禁/失败提示两条），与桌面同用 `xime-device-link`，默认载荷 `.xly`。
 11. **parity 清单**：缺 GUI 操作 ↔ CLI 命令映射表/门禁，GUI 新增操作容易漏 CLI。
 
 ## 3. 总体设计

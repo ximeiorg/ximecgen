@@ -79,6 +79,16 @@ pub struct InteractionState {
     pub panel_target: PanelTarget,
     /// 上次清空前内容（下滑撤回）。
     pub last_cleared: String,
+    /// 预览剪贴板（copy/cut/paste）。
+    pub clipboard: String,
+    /// 输出撤销栈（文本变更前快照，上限 50）。
+    pub undo_stack: Vec<String>,
+    /// 输出重做栈（新编辑清空）。
+    pub redo_stack: Vec<String>,
+    /// 上次上屏文本（repeat 目标）。
+    pub last_input: String,
+    /// 输出区全选高亮（select_all；下次编辑清除）。
+    pub select_all: bool,
 }
 
 impl InteractionState {
@@ -91,6 +101,11 @@ impl InteractionState {
             selected_key: None,
             panel_target: PanelTarget::Number,
             last_cleared: String::new(),
+            clipboard: String::new(),
+            undo_stack: Vec::new(),
+            redo_stack: Vec::new(),
+            last_input: String::new(),
+            select_all: false,
         }
     }
 }
@@ -674,8 +689,17 @@ impl InteractionMachine {
             "voice" => cmds.push(Command::SwitchRoute {
                 route: "voice".into(),
             }),
+            // 编辑器菜单动作（GESTURE_ACTIONS 闭集内；输出区/预览剪贴板语义）
+            "select_all" => cmds.push(Command::SelectAll),
+            "copy" => cmds.push(Command::Copy),
+            "cut" => cmds.push(Command::Cut),
+            "paste" => cmds.push(Command::Paste),
+            "undo" => cmds.push(Command::Undo),
+            // redo 不在 Xime 闭集（注册表无此项），预览补全 undo 对偶
+            "redo" => cmds.push(Command::Redo),
+            "repeat" => cmds.push(Command::Repeat),
             _ => {
-                let _ = key; // 编辑器菜单/none/未知 → 预览无操作
+                let _ = key; // none/未知 → 预览无操作
             }
         }
         self.apply_side_effects(cmds);
@@ -688,11 +712,25 @@ impl InteractionMachine {
         self.state.section = section.to_string();
     }
 
+    /// 编辑快照（输出文本变更前调用）：压 undo 栈（上限 50）+ 清 redo 栈。
+    fn push_undo(&mut self) {
+        self.state.undo_stack.push(self.state.output.clone());
+        if self.state.undo_stack.len() > 50 {
+            self.state.undo_stack.remove(0);
+        }
+        self.state.redo_stack.clear();
+    }
+
     /// 命令 → 状态机内部状态（输出区/shift/ascii）。
     fn apply_side_effects(&mut self, cmds: &[Command]) {
         for c in cmds {
             match c {
-                Command::CommitText { text } => self.state.output.push_str(text),
+                Command::CommitText { text } => {
+                    self.push_undo();
+                    self.state.output.push_str(text);
+                    self.state.last_input = text.clone();
+                    self.state.select_all = false;
+                }
                 Command::Delete { count } => {
                     let n = self
                         .state
@@ -700,17 +738,27 @@ impl InteractionMachine {
                         .chars()
                         .count()
                         .saturating_sub(*count as usize);
+                    self.push_undo();
                     self.state.output = self.state.output.chars().take(n).collect();
+                    self.state.select_all = false;
                 }
                 Command::ClearAll => {
                     self.state.last_cleared = self.state.output.clone();
+                    self.push_undo();
                     self.state.output.clear();
+                    self.state.select_all = false;
                 }
                 Command::UndoClear => {
+                    self.push_undo();
                     self.state.output = self.state.last_cleared.clone();
+                    self.state.select_all = false;
                 }
                 Command::RepeatSpace { times } => {
-                    self.state.output.push_str(&" ".repeat(*times as usize));
+                    let text = " ".repeat(*times as usize);
+                    self.push_undo();
+                    self.state.output.push_str(&text);
+                    self.state.last_input = text;
+                    self.state.select_all = false;
                 }
                 Command::SelectCandidate { index } => {
                     let text = self
@@ -719,7 +767,50 @@ impl InteractionMachine {
                         .get(*index)
                         .cloned()
                         .unwrap_or_else(|| " ".to_string());
+                    self.push_undo();
                     self.state.output.push_str(&text);
+                    self.state.last_input = text;
+                    self.state.select_all = false;
+                }
+                // 编辑器菜单动作（输出区/预览剪贴板；手势与脚本注入同路）
+                Command::SelectAll => {
+                    self.state.select_all = !self.state.output.is_empty();
+                }
+                Command::Copy => self.state.clipboard = self.state.output.clone(),
+                Command::Cut => {
+                    self.state.clipboard = self.state.output.clone();
+                    self.push_undo();
+                    self.state.output.clear();
+                    self.state.select_all = false;
+                }
+                Command::Paste => {
+                    if !self.state.clipboard.is_empty() {
+                        self.push_undo();
+                        self.state.output.push_str(&self.state.clipboard);
+                        self.state.last_input = self.state.clipboard.clone();
+                        self.state.select_all = false;
+                    }
+                }
+                Command::Undo => {
+                    if let Some(prev) = self.state.undo_stack.pop() {
+                        self.state.redo_stack.push(self.state.output.clone());
+                        self.state.output = prev;
+                        self.state.select_all = false;
+                    }
+                }
+                Command::Redo => {
+                    if let Some(next) = self.state.redo_stack.pop() {
+                        self.state.undo_stack.push(self.state.output.clone());
+                        self.state.output = next;
+                        self.state.select_all = false;
+                    }
+                }
+                Command::Repeat => {
+                    if !self.state.last_input.is_empty() {
+                        self.push_undo();
+                        self.state.output.push_str(&self.state.last_input);
+                        self.state.select_all = false;
+                    }
                 }
                 Command::ShiftSingle => {
                     self.state.shift = if self.state.shift == crate::ShiftState::Off {
@@ -849,6 +940,7 @@ impl InteractionMachine {
             overlays,
             animation,
             output: self.state.output.clone(),
+            select_all: self.state.select_all,
             shift: Some(self.state.shift),
             is_ascii: self.state.is_ascii,
             section: Some(self.state.section.clone()),

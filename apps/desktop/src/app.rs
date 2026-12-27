@@ -66,8 +66,8 @@ use xime_versions::pattern_matches;
 use self::router::{Overlay, OverlayKind, Page, Router};
 use crate::form;
 use crate::ui::{
-    brand_gradient, brand_mark, dialog_header, err_color, form_section_title, kbd_chip, ok_color,
-    scrim_opacity, warn_color,
+    brand_gradient, brand_mark, dialog_header, err_color, form_section_title, hint_color, kbd_chip,
+    ok_color, scrim_opacity, warn_color,
 };
 use xime_keyboard_core::{DarkMode, DeviceProfile, PreviewBackdrop, PreviewMode};
 use xime_keyboard_gpui::{
@@ -78,15 +78,16 @@ use xime_versions::catalog::Catalog;
 
 use crate::menu::{
     AppAbout, AppQuit, EditRedo, EditUndo, FileDevicePush, FileExportXly, FileExportYaml,
-    FileImport, FileNewProject, FileOpenProject, FileSave, FileSaveAs, FileTemplates,
-    HelpShortcuts, PaletteDown, PaletteEnter, PaletteEscape, PaletteUp, Settings, ViewMatrix,
-    ViewPalette, ViewPreviewWindow,
+    FileImport, FileNewProject, FileOpenProject, FileSave, FileSaveAs, FileTemplateReset,
+    FileTemplateSaveAs, FileTemplates, HelpShortcuts, PaletteDown, PaletteEnter, PaletteEscape,
+    PaletteUp, Settings, ViewDeviceLandscape, ViewDevicePhone, ViewDeviceTablet, ViewMatrix,
+    ViewModeCycle, ViewPalette, ViewPreviewWindow, ViewStageDarkCycle,
 };
 use crate::state::{
     load_project, recent_load, recent_record, recent_remove, recovery_load, recovery_remove,
     recovery_write, save_project, settings_load, settings_save, template_index_cache_load,
-    AppSettings, ConfigIssue, InspectorTab, LeftTab, OpenProject, ProjectMeta, RecentEntry,
-    TemplateCard, ValidationSummary,
+    AppSettings, ConfigIssue, ImportReport, InspectorTab, LeftTab, OpenProject, ProjectMeta,
+    RecentEntry, TemplateCard, ValidationSummary,
 };
 use xime_versions::catalog::{Feature, FeatureCategory, XimeVersion};
 use xime_versions::compare_versions;
@@ -149,6 +150,8 @@ enum PendingAction {
     DropImport(PathBuf),
     /// 套用模板（脏时确认；带资源模板确认后还要选目录）。
     Template(String),
+    /// 重置为模板派生原样（必确认——重置本身就丢弃编辑）。
+    TemplateReset,
     /// 删除当前工程目录（必确认，不论脏否）。
     DeleteProject(PathBuf),
     /// 退出（菜单 ⌘Q / 交通灯关闭拦截）。
@@ -334,7 +337,10 @@ impl PreviewWindowRoot {
 }
 
 impl Render for PreviewWindowRoot {
-    fn render(&mut self, _window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        // 独立窗口自带 DPI（可与主窗不同显示器）；同值 no-op
+        self.preview
+            .update(cx, |p, cx| p.set_scale(window.scale_factor(), cx));
         div()
             .size_full()
             .overflow_hidden()
@@ -584,6 +590,12 @@ pub struct Workspace {
     settings_font: Entity<SelectState<Vec<String>>>,
     /// 设置对话框模板源输入（远端索引 URL/路径）
     template_source_input: Entity<InputState>,
+    /// 另存为本地模板对话框：id / 标题 / 描述输入
+    tpl_saveas_id: Entity<InputState>,
+    tpl_saveas_title: Entity<InputState>,
+    tpl_saveas_desc: Entity<InputState>,
+    /// 导入结果详情（ImportResult 覆盖层数据）
+    import_report: Option<ImportReport>,
     /// 模板源同步状态文本
     template_sync_status: SharedString,
     /// 模板源同步中（防重入）
@@ -594,6 +606,8 @@ pub struct Workspace {
     version_sync_pending: bool,
     /// 资源版本（资源增删改/替换后递增 → 预览重置 env/缓存）
     asset_rev: u64,
+    /// 主窗口渲染缩放（窗口 `scale_factor`；DPI 变化 → 全分辨率重绘）
+    window_scale: f32,
     /// 命令面板选中行
     palette_selected: usize,
     /// 面板打开后待聚焦输入（render 有 Window 时消费）
@@ -674,6 +688,8 @@ pub struct Workspace {
     save_gen: u64,
     /// 格式化待执行（on_mouse_down 无 Window；render 有 Window 时消费）
     yaml_format_pending: bool,
+    /// YAML 编辑器定位待定（键路径字节区间；stage render 消费后选中+滚动）
+    yaml_reveal_pending: Option<std::ops::Range<usize>>,
     /// 最近有效 custom（解析失败时预览保留上一有效帧）
     last_valid_custom: Option<String>,
     /// 通用表单描述符（构造期取一次）
@@ -777,6 +793,11 @@ impl Workspace {
                 .placeholder("远端索引 URL 或本地路径")
                 .default_value(init_settings.template_source.clone())
         });
+        let tpl_saveas_id =
+            cx.new(|cx| InputState::new(window, cx).placeholder("模板 id（小写字母/数字/下划线）"));
+        let tpl_saveas_title =
+            cx.new(|cx| InputState::new(window, cx).placeholder("标题（缺省 id）"));
+        let tpl_saveas_desc = cx.new(|cx| InputState::new(window, cx).placeholder("描述（可选）"));
         let template_sync_status: SharedString = match template_index_cache_load() {
             Some(text) => match xime_layouts::remote::parse_remote_index_yaml(&text) {
                 Ok(idx) => format!(
@@ -1067,15 +1088,21 @@ impl Workspace {
             yaml_last_edit: None,
             save_gen: 0,
             yaml_format_pending: false,
+            yaml_reveal_pending: None,
             last_valid_custom: None,
             descriptors: parser::get_field_descriptors(),
             settings_font,
             template_source_input,
+            tpl_saveas_id,
+            tpl_saveas_title,
+            tpl_saveas_desc,
+            import_report: None,
             template_sync_status,
             template_sync_busy: false,
             font_sync_pending: false,
             version_sync_pending: false,
             asset_rev: 0,
+            window_scale: 2.,
             settings: init_settings,
             export_xly: false,
             export_prune: false,
@@ -1233,8 +1260,40 @@ impl Workspace {
         });
         self.on::<EditUndo>(cx, |t, cx| t.undo(cx));
         self.on::<EditRedo>(cx, |t, cx| t.redo(cx));
+        // 视图：设备三向 / 舞台明暗循环 / 预览模式循环（⌘1/2/3、⇧⌘D、⇧⌘M）
+        self.on::<ViewDevicePhone>(cx, |t, cx| t.apply_tool_pick(ToolPick::Device(0), cx));
+        self.on::<ViewDeviceLandscape>(cx, |t, cx| t.apply_tool_pick(ToolPick::Device(1), cx));
+        self.on::<ViewDeviceTablet>(cx, |t, cx| t.apply_tool_pick(ToolPick::Device(2), cx));
+        self.on::<ViewStageDarkCycle>(cx, |t, cx| {
+            // 跟随系统 → 浅 → 深 → 跟随系统（ToolPick::Dark 下标同序）
+            let next = match t.stage_dark {
+                DarkMode::FollowSystem => 1,
+                DarkMode::Light => 2,
+                DarkMode::Dark => 0,
+            };
+            t.apply_tool_pick(ToolPick::Dark(next), cx);
+        });
+        self.on::<ViewModeCycle>(cx, |t, cx| {
+            t.mode = match t.mode {
+                PreviewMode::Select => PreviewMode::Interactive,
+                PreviewMode::Interactive => PreviewMode::Static,
+                PreviewMode::Static => PreviewMode::Select,
+            };
+            t.status = format!(
+                "预览模式：{}",
+                match t.mode {
+                    PreviewMode::Static => "静态",
+                    PreviewMode::Select => "选择",
+                    PreviewMode::Interactive => "模拟",
+                }
+            )
+            .into();
+            t.sync_preview(cx);
+        });
         self.on::<FileSave>(cx, |t, cx| t.save(cx));
         self.on::<FileSaveAs>(cx, |t, cx| t.save_as_dialog(cx));
+        self.on::<FileTemplateSaveAs>(cx, |t, cx| t.template_saveas_dialog(cx));
+        self.on::<FileTemplateReset>(cx, |t, cx| t.template_reset_request(cx));
         self.on::<AppQuit>(cx, |t, cx| t.request_quit(cx));
         self.on::<ViewPalette>(cx, |t, cx| t.open_palette(cx));
         self.on::<Settings>(cx, |t, cx| {
@@ -1374,6 +1433,7 @@ impl Workspace {
             zoom: self.stage_zoom,
             mode: self.mode,
             backdrop: self.stage_backdrop,
+            scale: self.window_scale,
             asset_root: self.project.dir.clone(),
             asset_rev: self.asset_rev,
             // 候选栏静态示例（不接真实引擎；后续开放配置 + 可编辑）；
@@ -1416,7 +1476,9 @@ impl Workspace {
                         message: format!("YAML 解析失败：{}", e.summary()),
                         severity: "error".into(),
                     }],
-                    notes: Vec::new(),
+                    warn_items: Vec::new(),
+                    hints: 0,
+                    hint_items: Vec::new(),
                 });
                 return;
             }
@@ -1435,7 +1497,25 @@ impl Workspace {
                         severity: e.severity.clone(),
                     })
                     .collect(),
-                notes: r.warnings.clone(),
+                warn_items: r
+                    .warnings
+                    .iter()
+                    .map(|e| ConfigIssue {
+                        path: e.path.clone(),
+                        message: e.message.clone(),
+                        severity: e.severity.clone(),
+                    })
+                    .collect(),
+                hints: r.hints.len(),
+                hint_items: r
+                    .hints
+                    .iter()
+                    .map(|e| ConfigIssue {
+                        path: e.path.clone(),
+                        message: e.message.clone(),
+                        severity: e.severity.clone(),
+                    })
+                    .collect(),
             }
         });
         // 键盘页：基座段（t9/number/common_symbols/tablet 等）+ custom 新增/覆盖段
@@ -1525,7 +1605,7 @@ impl Workspace {
                 self.redo.clear();
                 self.status = format!("已打开工程 {}", self.project.name()).into();
                 if let Some(d) = self.project.dir.as_deref() {
-                    recent_record(d, &self.target);
+                    recent_record(d, &self.target, self.project.meta.template.as_deref());
                     self.recents = recent_load();
                 }
             }
@@ -1586,7 +1666,7 @@ impl Workspace {
                 self.project.dirty = false;
                 self.status = "工程已另存".into();
                 if let Some(d) = self.project.dir.as_deref() {
-                    recent_record(d, &self.target);
+                    recent_record(d, &self.target, self.project.meta.template.as_deref());
                     self.recents = recent_load();
                 }
             }
@@ -1674,6 +1754,7 @@ impl Workspace {
             Some(PendingAction::NewDir(dir)) => self.apply_new_project(dir, cx),
             Some(PendingAction::DropImport(path)) => self.import_path(&path, cx),
             Some(PendingAction::Template(id)) => self.apply_template(&id, cx),
+            Some(PendingAction::TemplateReset) => self.run_template_reset(cx),
             Some(PendingAction::DeleteProject(dir)) => self.delete_project(&dir, cx),
             Some(PendingAction::Quit) => {
                 self.force_quit = true;
@@ -1695,6 +1776,7 @@ impl Workspace {
             Some(PendingAction::NewDir(dir)) => self.apply_new_project(dir, cx),
             Some(PendingAction::DropImport(path)) => self.import_path(&path, cx),
             Some(PendingAction::Template(id)) => self.apply_template(&id, cx),
+            Some(PendingAction::TemplateReset) => self.run_template_reset(cx),
             Some(PendingAction::DeleteProject(dir)) => self.delete_project(&dir, cx),
             Some(PendingAction::Quit) => {
                 let app: &mut App = cx;
@@ -1980,6 +2062,13 @@ impl Workspace {
 impl Render for Workspace {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let colors = Theme::global(cx).colors;
+        // DPI：窗口 scale_factor 变化（跨显示器）→ 全分辨率重绘
+        // （16ms 防抖在 KeyboardPreview 组件侧；同值 no-op）
+        let sf = window.scale_factor();
+        if (sf - self.window_scale).abs() > 1e-3 {
+            self.window_scale = sf;
+            self.preview.update(cx, |p, cx| p.set_scale(sf, cx));
+        }
         // 命令面板聚焦消费（on_action 无 Window；set_value/focus 需 Window）
         if self.palette_focus_pending {
             self.palette_focus_pending = false;
@@ -2083,6 +2172,14 @@ impl Render for Workspace {
                     }
                 }
                 Overlay::TemplateDetail(_) => root.child(self.render_template_detail(&colors, cx)),
+                Overlay::TemplateSaveAs => root.child(self.render_template_saveas(&colors, cx)),
+                Overlay::ImportResult => {
+                    if self.import_report.is_some() {
+                        root.child(self.render_import_result(&colors, cx))
+                    } else {
+                        root
+                    }
+                }
                 Overlay::Palette => root.child(self.render_palette(&colors, cx)),
                 Overlay::Settings => root.child(self.render_settings(&colors, cx)),
                 Overlay::Export => root.child(self.render_export_dialog(&colors, cx)),

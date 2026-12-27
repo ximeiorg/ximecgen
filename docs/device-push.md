@@ -29,7 +29,7 @@
 - 导入类型（`ImportKind`）：LEXICON / LAYOUT_PACKAGE / SCHEME_PACKAGE / CONFIG / GRAMMAR / SOUND / FONT / IMAGE / PLUGIN；回执 `kind` + `message`（kindHint 按类型给提示文案）。
 - 桌面端客户端流程：发现/输入地址或扫码 → 预检 `/config` 模式与 `/tree` → 上传 → 展示导入结果回执。
 
-### 2.2 设备互联 P2P（后续，需协议扩展）
+### 2.2 设备互联 P2P（调研存档；2026-12-27 降级——LAN scan + 扫码配对 + 手填已覆盖地址获取，重启需 Xime 侧扩 topic/配对流程）
 
 - `libximep2p`（Rust，`~/vscode/libximep2p`；SPAKE2（6 位码零填充 ASCII 作密码）+ Ed25519Group + ChaCha20Poly1305 帧加密；配对码 60s 有效、`MAX_ATTEMPTS` 限制），模块：`app/code/error/frame/identity/node/pair_session/pairing/proto/random/session/store/transport`。
 - 帧层通用：`send_message(topic, payload)`（`TopicMessage {topic, ...}`），剪贴板同步即 `topic = "clipboard"` 的 JSON——**新增布局推送只需定义新 topic，不必扩展帧层**（proto.rs 注释明确）。
@@ -68,11 +68,21 @@ enum LayoutPayload { YamlFile { … }, XlyPackage { manifest: … } }
 | `device-unreachable` | 1 | TCP 连接失败/超时（预检或上传；实推致命，`--dry-run` 仅告警） |
 | `push-failed` | 1 | HTTP 层失败（无响应/非 200） |
 | `build` | 1 | 载荷构建失败（yaml/xly 解析或打包） |
+| `push-gate` | 1 | 门禁硬失败：yaml 超 2MiB 写入上限 / xly 条目越 Xime 白名单 |
 | `qr` | 1 | 二维码解码失败（图像损坏/无码/内容非导入 URL） |
 | `usage` | 1 | 地址非法 / 未知 `--format` / `--address` 与 `--qr` 未二选一 |
 
 非 Xime 指纹（`/config` 200 但无 `mode`/`app:"xime"`）：告警继续推送（`data.warning` /
-`precheck.xime=false`）。版本不兼容 / 包过大 / 资源非法等门禁归后续（`yaml compat` 可先行核查）。
+`precheck.xime=false`）。**推送前门禁** `device::push_gate`（`build_payload` 之后、
+`push_checked` 之前，双端同源）：
+
+- 硬失败（`build`(1)）：单 yaml 载荷超 Xime 写入上限 2MiB（真源
+  `WirelessTextFilePolicy.MAX_WRITE_BYTES`，Xime CONFIG 导入逐文件写）；xly 条目越出
+  Xime 白名单（真源 `XimeIndexSource.validateLayoutPackage`：仅根级
+  `xime.custom.yaml` 与 `themes/`、`fonts/`、`sounds/`，段内不得为空 / `.` / `..`——
+  越界条目 Xime 整包拒绝，预检提前拦截）。
+- 软告警（`data.gate` 数组 / 桌面状态栏「gate N 告警」）：目标版本兼容不支持字段
+  （工程读 meta `target`，单 yaml / 缺省回退 latest；`source=None` 跳过）。
 
 ### 4.1 二维码配对（扫码获取地址）
 

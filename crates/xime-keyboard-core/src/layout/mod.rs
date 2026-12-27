@@ -787,7 +787,8 @@ impl<'a> FontRoles<'a> {
                 Some(path)
             }
         };
-        // 工程字体表覆盖（族名 → 路径；此处以路径为准）
+        // 工程字体表覆盖（族名 → 路径；此处以路径为准；路径形值在渲染层
+        // 按文件名干反查载入族名——`FontStore::family_for`）
         let _ = ctx.fonts.len();
         FontRoles {
             key: pick(&f.key_font),

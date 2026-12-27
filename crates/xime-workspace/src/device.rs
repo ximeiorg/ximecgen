@@ -8,12 +8,13 @@ use std::net::ToSocketAddrs;
 use std::path::Path;
 use std::time::Duration;
 
-use xime_config_core::parser;
+use xime_config_core::{compat, parser};
 use xime_device_link::{
     self, DeviceCandidate, DeviceLink, LanHttpLink, LayoutPayload, LinkError, PushReceipt,
     ScanOptions,
 };
 use xime_layouts::{export_xly, looks_like_xly, unpack_xly, XlyLimits};
+use xime_versions::Catalog as VersionsCatalog;
 
 use crate::session::ProjectMeta;
 
@@ -38,6 +39,8 @@ pub enum DeviceError {
     Unreachable(String),
     /// 载荷构建失败（解析/打包）。
     Build(String),
+    /// 推送前门禁硬失败（Xime 端必拒：yaml 超写入上限 / xly 条目越白名单）。
+    Gate(String),
     /// 推送失败（HTTP 层）。
     Push(String),
     /// 二维码解码失败（图像/无码/非导入 URL）。
@@ -51,6 +54,7 @@ impl DeviceError {
             DeviceError::Address(m) => m.clone(),
             DeviceError::Unreachable(m) => m.clone(),
             DeviceError::Build(m) => m.clone(),
+            DeviceError::Gate(m) => m.clone(),
             DeviceError::Push(m) => m.clone(),
             DeviceError::Qr(m) => m.clone(),
         }
@@ -218,6 +222,99 @@ fn build_project_payload(dir: &Path, format: PushFormat) -> Result<LayoutPayload
     })
 }
 
+/// Xime 端无线导入单文件写入上限（真源：`WirelessTextFilePolicy.MAX_WRITE_BYTES`）。
+const XIME_MAX_WRITE_BYTES: usize = 2 * 1024 * 1024;
+
+/// 布局包条目是否在 Xime 端白名单内（真源：`XimeIndexSource.validateLayoutPackage`：
+/// 仅根级 `xime.custom.yaml` 与 `themes/`、`fonts/`、`sounds/`；段内不得为空 / `.` / `..`）。
+fn xime_entry_allowed(rel: &str) -> bool {
+    if rel
+        .split('/')
+        .any(|p| p.is_empty() || p == "." || p == "..")
+    {
+        return false;
+    }
+    rel == "xime.custom.yaml"
+        || rel.starts_with("themes/")
+        || rel.starts_with("fonts/")
+        || rel.starts_with("sounds/")
+}
+
+/// 推送前门禁（`build_payload` → `push_checked` 之间，CLI/desktop 同源）：
+///
+/// - 硬失败（Xime 端必拒，`DeviceError::Build`）：单 yaml 超 2MiB 写入上限；
+///   xly 条目越出 Xime 白名单（上传后 `validateLayoutPackage` 整包拒绝）。
+/// - 软告警：目标版本兼容不支持字段清单（不阻止推送）。工程读 meta `target`，
+///   单 yaml 回退 latest；`source` 为 None（桌面未落盘）跳过兼容检查。
+pub fn push_gate(
+    source: Option<&Path>,
+    payload: &LayoutPayload,
+) -> Result<Vec<String>, DeviceError> {
+    if matches!(payload, LayoutPayload::YamlFile { .. })
+        && payload.byte_len() > XIME_MAX_WRITE_BYTES
+    {
+        return Err(DeviceError::Gate(format!(
+            "{}：{} B 超 Xime 无线导入写入上限 {} B（WirelessTextFilePolicy.MAX_WRITE_BYTES）",
+            payload.file_name(),
+            payload.byte_len(),
+            XIME_MAX_WRITE_BYTES
+        )));
+    }
+    if let LayoutPayload::XlyPackage { manifest, .. } = payload {
+        if let Some(rel) = manifest.iter().find(|r| !xime_entry_allowed(r)) {
+            return Err(DeviceError::Gate(format!(
+                "布局包条目 `{rel}` 越出 Xime 白名单（仅根级 xime.custom.yaml 与 themes/ fonts/ sounds/）"
+            )));
+        }
+    }
+    Ok(compat_gate_warnings(source))
+}
+
+/// 版本兼容软门禁：custom yaml × 目标版本 → 不支持字段提示。
+fn compat_gate_warnings(source: Option<&Path>) -> Vec<String> {
+    let Some(source) = source else {
+        return Vec::new();
+    };
+    // 工程：meta target + meta.custom；单文件：文件自身 + latest 回退
+    let (cfg_path, target) = if source.join(".ximecgen/project.toml").is_file() {
+        let meta = std::fs::read_to_string(source.join(".ximecgen/project.toml"))
+            .ok()
+            .and_then(|t| toml::from_str::<ProjectMeta>(&t).ok());
+        let custom = meta
+            .as_ref()
+            .map(|m| source.join(&m.custom))
+            .unwrap_or_else(|| source.join("xime.custom.yaml"));
+        (custom, meta.map(|m| m.target).unwrap_or_default())
+    } else {
+        (source.to_path_buf(), String::new())
+    };
+    let Ok(raw) = std::fs::read_to_string(&cfg_path) else {
+        return Vec::new();
+    };
+    let Ok(value) = parser::yaml_to_value(&raw) else {
+        return Vec::new();
+    };
+    let catalog = VersionsCatalog::builtin();
+    let version = if target.is_empty() {
+        catalog.latest_version().map(|v| v.version.clone())
+    } else {
+        Some(target)
+    };
+    let Some(version) = version else {
+        return Vec::new();
+    };
+    compat::compat_report(&value, &catalog, &version)
+        .unsupported
+        .iter()
+        .map(|u| {
+            format!(
+                "`{}` 需 ≥ {}（目标 {version}）",
+                u.feature_id, u.introduced_in
+            )
+        })
+        .collect()
+}
+
 /// 推送（LanHttp multipart 上传 + 回执解析）。
 pub fn push(address: &str, payload: &LayoutPayload) -> Result<PushReceipt, DeviceError> {
     let mut link = LanHttpLink {
@@ -293,4 +390,103 @@ fn walk_assets(
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn yaml_payload(bytes: usize) -> LayoutPayload {
+        LayoutPayload::YamlFile {
+            file_name: "xime.custom.yaml".into(),
+            yaml: vec![b'#'; bytes],
+        }
+    }
+
+    fn xly_payload(manifest: &[&str]) -> LayoutPayload {
+        LayoutPayload::XlyPackage {
+            file_name: "p.xly".into(),
+            package: vec![0; 8],
+            manifest: manifest.iter().map(|s| s.to_string()).collect(),
+        }
+    }
+
+    #[test]
+    fn gate_yaml_size_limit() {
+        // Xime WirelessTextFilePolicy.MAX_WRITE_BYTES = 2MiB：超限硬错、限内放行
+        let err = push_gate(None, &yaml_payload(XIME_MAX_WRITE_BYTES + 1)).unwrap_err();
+        assert!(
+            matches!(&err, DeviceError::Gate(m) if m.contains("写入上限")),
+            "{}",
+            err.message()
+        );
+        assert!(push_gate(None, &yaml_payload(XIME_MAX_WRITE_BYTES))
+            .unwrap()
+            .is_empty());
+        // xly 包不受单文件写限（Xime 解包后逐条落盘）
+        let pkg = LayoutPayload::XlyPackage {
+            file_name: "p.xly".into(),
+            package: vec![0; XIME_MAX_WRITE_BYTES + 1],
+            manifest: vec!["xime.custom.yaml".into()],
+        };
+        assert!(push_gate(None, &pkg).unwrap().is_empty());
+    }
+
+    #[test]
+    fn gate_entry_whitelist() {
+        // Xime validateLayoutPackage 白名单：越界条目整包拒绝 → 预检硬错
+        for bad in [
+            "../evil.yaml",
+            "assets/a.png",
+            "themes",
+            "./xime.custom.yaml",
+            "sounds/../x",
+        ] {
+            let err = push_gate(None, &xly_payload(&[bad])).unwrap_err();
+            assert!(
+                matches!(&err, DeviceError::Gate(m) if m.contains("白名单")),
+                "{bad}: {}",
+                err.message()
+            );
+        }
+        for ok in [
+            "xime.custom.yaml",
+            "themes/a.css",
+            "fonts/f.ttf",
+            "sounds/s.ogg",
+        ] {
+            assert!(push_gate(None, &xly_payload(&[ok])).unwrap().is_empty());
+        }
+        // 无尾斜杠目录 / 尾斜杠形态：manifest 条目恒为文件，从严拒绝（Xime startsWith 对后者放行，无实际分歧）
+        assert!(!xime_entry_allowed("themes") && !xime_entry_allowed("themes/"));
+    }
+
+    #[test]
+    fn gate_compat_warnings_from_project() {
+        // 工程 meta target=3.4.1 + corner_radius（key.appearance-override ≥3.5.0）→ 软告警
+        let dir = std::env::temp_dir().join(format!("ximecgen-push-gate-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join(".ximecgen")).unwrap();
+        std::fs::write(
+            dir.join(".ximecgen/project.toml"),
+            "schemaVersion = \"ximecgen.project/1\"\ntarget = \"3.4.1\"\n",
+        )
+        .unwrap();
+        std::fs::write(
+            dir.join("xime.custom.yaml"),
+            "keyboard:\n  qwerty:\n    keys:\n      q:\n        corner_radius: 8\n",
+        )
+        .unwrap();
+        let warnings = push_gate(Some(&dir), &xly_payload(&["xime.custom.yaml"])).unwrap();
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(warnings.len(), 1, "{warnings:?}");
+        assert!(
+            warnings[0].contains("key.appearance-override"),
+            "{warnings:?}"
+        );
+        assert!(warnings[0].contains("3.5.0"));
+        // source None → 跳过兼容检查
+        assert!(push_gate(None, &xly_payload(&["xime.custom.yaml"]))
+            .unwrap()
+            .is_empty());
+    }
 }

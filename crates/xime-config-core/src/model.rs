@@ -36,7 +36,10 @@ impl ApiResult {
 pub struct ValidationResult {
     pub valid: bool,
     pub errors: Vec<ValidationError>,
-    pub warnings: Vec<String>,
+    /// 警告（severity `"warning"`；带 path 可定位，4.3 校验面板）。
+    pub warnings: Vec<ValidationError>,
+    /// 旧 schema 迁移提示（Q-18/Q-22，severity `"hint"`；不影响 valid/strict）。
+    pub hints: Vec<ValidationError>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

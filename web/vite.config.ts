@@ -12,6 +12,8 @@ export default defineConfig({
   server: {
     port: 3000,
     open: false,
+    // 随包字体在仓库根 assets/fonts（`?url` 引用越过 web/ root）
+    fs: { allow: ['..'] },
   },
   test: {
     environment: 'jsdom',

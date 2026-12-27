@@ -12,6 +12,12 @@ pub struct FileNewProject;
 pub struct FileOpenProject;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
 pub struct FileTemplates;
+/// 工程另存为本地模板（store）。
+#[derive(Clone, Copy, Debug, PartialEq, Action)]
+pub struct FileTemplateSaveAs;
+/// 工程重置为模板派生原样（丢弃编辑）。
+#[derive(Clone, Copy, Debug, PartialEq, Action)]
+pub struct FileTemplateReset;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
 pub struct FileImport;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
@@ -42,6 +48,19 @@ pub struct ViewPalette;
 pub struct ViewMatrix;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
 pub struct ViewPreviewWindow;
+/// 视图：设备三向（⌘1/2/3）。
+#[derive(Clone, Copy, Debug, PartialEq, Action)]
+pub struct ViewDevicePhone;
+#[derive(Clone, Copy, Debug, PartialEq, Action)]
+pub struct ViewDeviceLandscape;
+#[derive(Clone, Copy, Debug, PartialEq, Action)]
+pub struct ViewDeviceTablet;
+/// 视图：舞台明暗循环（跟随系统 → 浅 → 深）。
+#[derive(Clone, Copy, Debug, PartialEq, Action)]
+pub struct ViewStageDarkCycle;
+/// 视图：预览模式循环（选择 → 模拟 → 静态）。
+#[derive(Clone, Copy, Debug, PartialEq, Action)]
+pub struct ViewModeCycle;
 #[derive(Clone, Copy, Debug, PartialEq, Action)]
 pub struct HelpShortcuts;
 /// 命令面板内导航（仅面板打开时生效）
@@ -74,6 +93,11 @@ pub fn install(cx: &mut App) {
     bind(cx, "cmd-slash", HelpShortcuts);
     bind(cx, "cmd-p", ViewPalette);
     bind(cx, "cmd-shift-p", ViewPreviewWindow);
+    bind(cx, "cmd-1", ViewDevicePhone);
+    bind(cx, "cmd-2", ViewDeviceLandscape);
+    bind(cx, "cmd-3", ViewDeviceTablet);
+    bind(cx, "cmd-shift-d", ViewStageDarkCycle);
+    bind(cx, "cmd-shift-m", ViewModeCycle);
     bind(cx, "enter", PaletteEnter);
     bind(cx, "up", PaletteUp);
     bind(cx, "down", PaletteDown);
@@ -89,6 +113,8 @@ pub fn install(cx: &mut App) {
         ]),
         Menu::new("文件").items([
             MenuItem::action("模板库…", FileTemplates),
+            MenuItem::action("另存为本地模板…", FileTemplateSaveAs),
+            MenuItem::action("重置为模板", FileTemplateReset),
             MenuItem::separator(),
             MenuItem::action("新建工程", FileNewProject),
             MenuItem::action("打开工程…", FileOpenProject),
@@ -116,6 +142,11 @@ pub fn install(cx: &mut App) {
             MenuItem::action("版本矩阵…", ViewMatrix),
             MenuItem::action("独立预览窗口", ViewPreviewWindow),
             MenuItem::separator(),
+            MenuItem::action("设备：手机竖屏", ViewDevicePhone),
+            MenuItem::action("设备：手机横屏", ViewDeviceLandscape),
+            MenuItem::action("设备：平板", ViewDeviceTablet),
+            MenuItem::action("明暗循环", ViewStageDarkCycle),
+            MenuItem::action("预览模式循环", ViewModeCycle),
         ]),
     ]);
 }

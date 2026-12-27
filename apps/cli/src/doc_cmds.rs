@@ -476,15 +476,22 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
                 "valid": result.valid,
                 "errors": result.errors,
                 "warnings": result.warnings,
+                "hints": result.hints,
                 "resources": resources,
                 "compat": compat,
             });
+            let hints_note = if result.hints.is_empty() {
+                String::new()
+            } else {
+                format!("，hints {}", result.hints.len())
+            };
             let text = format!(
-                "{}：{}（errors {}，warnings {}）",
+                "{}：{}（errors {}，warnings {}{}）",
                 if result.valid { "OK" } else { "INVALID" },
                 target,
                 result.errors.len(),
-                result.warnings.len()
+                result.warnings.len(),
+                hints_note
             );
             if result.valid && !(strict && !result.warnings.is_empty()) {
                 Ok(Output { data, text })

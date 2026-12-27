@@ -4,6 +4,7 @@ pub mod compat;
 pub mod fieldcommit;
 pub mod gesture;
 pub mod keypath;
+pub mod legacy;
 pub mod merge;
 pub mod model;
 pub mod ops;

@@ -1,17 +1,16 @@
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react'
-import { YamlEditor } from './components/YamlEditor'
+import { useState, useCallback, useEffect, useRef } from 'react'
+import { StagePanel } from './components/StagePanel'
+import { PreviewSettings } from './components/PreviewSettings'
 import { EditorPanel } from './components/EditorPanel'
-import { PreviewPanel } from './components/PreviewPanel'
 import { TemplatePicker } from './components/TemplatePicker'
-import { SchemeRadioGroup } from './components/SchemeSwatches'
 import { ValidationPanel } from './components/ValidationPanel'
-import { fetchLayoutIndex, fetchTemplate, type TemplateEntry } from './data/templates'
+import { fetchLayoutIndex, fetchTemplate, templateFontUrls, type TemplateEntry } from './data/templates'
 import {
   loadWasm, wasmReady, error as wasmError,
   parseYaml, toYaml, validateConfig, getDescriptors, applyOps,
 } from './wasm'
-
-type EditorTab = 'form' | 'raw' | 'preview'
+import { loadPreview } from './previewWasm'
+import { STAGE_VIEW_DEFAULT, type StageViewState } from './stageData'
 
 const FALLBACK_YAML = `metadata:
   app_name: Xime
@@ -21,30 +20,54 @@ const FALLBACK_YAML = `metadata:
   modified_time: "2026-07-05"
 `
 
+/**
+ * 工作台（桌面 Workspace 的 Web 复刻骨架）：
+ * 顶栏（品牌/模板/目标版本/校验/导出）+ 三栏——左表单 288 ｜ 预览舞台 ｜
+ * 右预览设置 360。舞台状态 `StageViewState` 在此持有（同桌面字段归属）。
+ */
 export default function App() {
-  const [tab, setTab] = useState<EditorTab>('form')
   const [ready, setReady] = useState(false)
   const [config, setConfig] = useState<any>(null)
   const [yamlText, setYamlText] = useState(FALLBACK_YAML)
   const [parseError, setParseError] = useState<string | null>(null)
   const [validation, setValidation] = useState<any>({ valid: true, errors: [], warnings: [] })
   const [descriptors, setDescriptors] = useState<any[]>([])
-  const [darkPreview, setDarkPreview] = useState(false)
-  const [previewScheme, setPreviewScheme] = useState('')
   const [showTemplates, setShowTemplates] = useState(false)
   const [loadingTemplate, setLoadingTemplate] = useState<string | null>(null)
   const [templateError, setTemplateError] = useState<string | null>(null)
   const [templates, setTemplates] = useState<TemplateEntry[] | null>(null)
   const [showValidation, setShowValidation] = useState(false)
+  /** 目标版本（预览 resolve + 兼容；`latest` 缺省） */
+  const [target, setTarget] = useState('latest')
+  const [versions, setVersions] = useState<string[]>([])
+  /** 模板字体 URL（jsDelivr raw；舞台增量加载） */
+  const [fontUrls, setFontUrls] = useState<string[]>([])
+  /** 舞台状态（桌面 Workspace 同表；舞台/预览设置受控） */
+  const [view, setView] = useState<StageViewState>(STAGE_VIEW_DEFAULT)
+  const stageResetRef = useRef<(() => void) | null>(null)
   const validateTimer = useRef<number | undefined>(undefined)
 
-  // 初始化 WASM + 模板（网络优先，失败回退内置）
+  const onView = useCallback((patch: Partial<StageViewState>) => {
+    setView(v => ({ ...v, ...patch }))
+  }, [])
+
+  // 初始化 WASM + 模板 + 版本目录（网络优先，失败回退内置）
   useEffect(() => {
     ;(async () => {
       const ok = await loadWasm()
       setReady(true)
       if (!ok) return
       setDescriptors(getDescriptors<any[]>() ?? [])
+      // 版本目录（预览 WASM 出口；独立加载不阻塞）
+      void loadPreview().then(m => {
+        if (!m) return
+        try {
+          const list = (JSON.parse(m.versionsJson()) as Array<{ version: string }>)
+            .map(v => v.version)
+            .filter(v => !v.includes('-'))
+          setVersions(list)
+        } catch { /* ignore */ }
+      })
       // 默认加载布局子索引的第一个模板；失败时用最小兜底
       const idx = await fetchLayoutIndex()
       setTemplates(idx ?? [])
@@ -53,6 +76,7 @@ export default function App() {
       if (parsed) {
         setConfig(parsed)
         setYamlText(yaml)
+        if (idx && idx.length) setFontUrls(templateFontUrls(parsed, idx[0]))
       }
     })()
   }, [])
@@ -67,23 +91,22 @@ export default function App() {
     return () => window.clearTimeout(validateTimer.current)
   }, [config, ready])
 
-  /** 批量应用 ops：唯一编辑入口。 */
+  /** 批量应用 ops：唯一编辑入口（表单 → YAML 双向同步：源码跟随重生成）。 */
   const dispatch = useCallback((ops: unknown[]) => {
     if (!ops.length) return
     const updated = applyOps(config, ops)
-    if (updated) setConfig(updated)
-    else if (wasmError()) console.warn('applyOps 失败:', wasmError())
+    if (updated) {
+      setConfig(updated)
+      // 桌面「与表单双向同步」：非 YAML 编辑来源的重生成（YAML 编辑走 handleYamlChange）
+      const yaml = toYaml(updated)
+      if (yaml) {
+        setYamlText(yaml)
+        setParseError(null)
+      }
+    } else if (wasmError()) console.warn('applyOps 失败:', wasmError())
   }, [config])
 
-  /** 切换 tab：进入 Raw 时用当前配置重新生成源码（config 是唯一状态源）。 */
-  const switchTab = useCallback((t: EditorTab) => {
-    setTab(t)
-    if (t === 'raw' && parseError === null && config && wasmReady()) {
-      setYamlText(toYaml(config) ?? yamlText)
-    }
-  }, [parseError, config, yamlText])
-
-  /** Raw YAML 编辑 → 解析回 config（解析失败时保留上一个有效版本并提示）。 */
+  /** YAML 编辑 → 解析回 config（解析失败时保留上一个有效版本并提示）。 */
   const handleYamlChange = useCallback((yaml: string) => {
     setYamlText(yaml)
     const parsed = wasmReady() ? parseYaml(yaml) : null
@@ -95,7 +118,7 @@ export default function App() {
     }
   }, [])
 
-  /** 用 Rust 的 toYaml 做规范化输出，即格式化。 */
+  /** 用 Rust 的 toYaml 做规范化输出，即格式化（注释不保留，同桌面）。 */
   const handleFormat = useCallback(() => {
     if (!config || !wasmReady()) return
     const yaml = toYaml(config)
@@ -121,8 +144,9 @@ export default function App() {
       setConfig(parsed)
       setYamlText(yaml)
       setParseError(null)
-      setPreviewScheme('')
       setShowTemplates(false)
+      // 模板字体（jsDelivr raw；无 repo/版本记录则空）
+      setFontUrls(templateFontUrls(parsed, entry))
     } else {
       setParseError(wasmError() ?? '模板解析失败')
       setTemplateError('模板解析失败：' + (wasmError() ?? '未知错误'))
@@ -146,23 +170,29 @@ export default function App() {
 
   return (
     <div style={{ height: '100vh', display: 'flex', flexDirection: 'column', background: '#1e1e2e', color: '#cdd6f4' }}>
-      <header style={{ padding: '12px 20px', borderBottom: '1px solid #313244', display: 'flex', alignItems: 'center', gap: 16 }}>
-        <h1 style={{ margin: 0, fontSize: 18, fontWeight: 600 }}>Xime Config Generator</h1>
-        <nav style={{ display: 'flex', gap: 4 }}>
-          {(['form', 'raw', 'preview'] as EditorTab[]).map(t => (
-            <button key={t} onClick={() => switchTab(t)}
+      {/* 顶栏 */}
+      <header style={{
+        flexShrink: 0, padding: '8px 16px', borderBottom: '1px solid #313244',
+        display: 'flex', alignItems: 'center', gap: 12,
+      }}>
+        <span style={{ fontSize: 14, fontWeight: 600 }}>Xime Config Generator</span>
+        <div style={{ marginLeft: 'auto', display: 'flex', gap: 10, alignItems: 'center', fontSize: 12 }}>
+          {versions.length > 0 && (
+            <select
+              value={target}
+              onChange={e => setTarget(e.target.value)}
+              title="目标 Xime 版本（预览 resolve）"
               style={{
-                padding: '6px 14px', border: 'none', borderRadius: 6, cursor: 'pointer',
-                background: tab === t ? '#45475a' : 'transparent',
-                color: tab === t ? '#cdd6f4' : '#6c7086', fontSize: 13,
-              }}>
-              {t === 'form' ? 'Form' : t === 'raw' ? 'Raw YAML' : 'Preview'}
-            </button>
-          ))}
-        </nav>
-        <div style={{ marginLeft: 'auto', display: 'flex', gap: 12, alignItems: 'center', fontSize: 12 }}>
+                padding: '4px 8px', border: '1px solid #45475a', borderRadius: 6,
+                background: '#1e1e2e', color: '#cdd6f4', fontSize: 12, cursor: 'pointer',
+              }}
+            >
+              <option value="latest">最新 {versions[0]}</option>
+              {versions.map(v => <option key={v} value={v}>{v}</option>)}
+            </select>
+          )}
           <button onClick={() => setShowTemplates(true)} style={{
-            padding: '5px 12px', border: '1px solid #45475a', borderRadius: 6,
+            padding: '4px 12px', border: '1px solid #45475a', borderRadius: 6,
             background: 'transparent', color: '#cdd6f4', cursor: 'pointer', fontSize: 12,
           }}>模板</button>
           {!ready && <span style={{ color: '#6c7086' }}>加载引擎…</span>}
@@ -177,62 +207,47 @@ export default function App() {
             }}>{showValidation ? '收起详情' : '详情'}</button>
           )}
           {config && <button onClick={handleExport} style={{
-            padding: '5px 12px', border: '1px solid #45475a', borderRadius: 6,
+            padding: '4px 12px', border: '1px solid #45475a', borderRadius: 6,
             background: 'transparent', color: '#cdd6f4', cursor: 'pointer', fontSize: 12,
           }}>导出 YAML</button>}
         </div>
       </header>
 
+      {/* 校验详情条（W2 收进右栏检查器「校验」页签） */}
       {showValidation && (errCount > 0 || warnCount > 0) && (
-        <div style={{ padding: '0 20px', borderBottom: '1px solid #313244', background: '#181825' }}>
+        <div style={{ flexShrink: 0, padding: '0 16px', borderBottom: '1px solid #313244', background: '#181825' }}>
           <ValidationPanel validation={validation} />
         </div>
       )}
 
-      <main style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-        {tab === 'raw' && (
-          <YamlEditor
-            value={yamlText}
-            onChange={handleYamlChange}
-            parseError={parseError}
+      {/* 三栏工作台 */}
+      <main style={{ flex: 1, display: 'flex', overflow: 'hidden', minHeight: 0 }}>
+        <div style={{ width: 288, flexShrink: 0, overflow: 'auto', borderRight: '1px solid #313244', padding: '0 12px' }}>
+          <EditorPanel config={config} descriptors={descriptors} onDispatch={dispatch} />
+        </div>
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <StagePanel
+            config={config}
+            yamlText={yamlText}
+            onYamlChange={handleYamlChange}
             onFormat={handleFormat}
-            dirty={parseError !== null}
+            parseError={parseError}
+            target={target}
+            view={view}
+            onView={onView}
+            resetRef={stageResetRef}
+            fontUrls={fontUrls}
+            validation={validation}
           />
-        )}
-        {tab === 'form' && (
-          <div style={{ flex: 1, display: 'flex', overflow: 'hidden' }}>
-            <div style={{ flex: 1, overflow: 'auto', padding: 16, borderRight: '1px solid #313244' }}>
-              <EditorPanel config={config} descriptors={descriptors} onDispatch={dispatch} />
-            </div>
-            <div style={{ width: 420, overflow: 'auto', padding: 16 }}>
-              <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                <span style={{ fontSize: 13, color: '#6c7086' }}>实时预览</span>
-                <button onClick={() => setDarkPreview(d => !d)} style={{
-                  padding: '4px 10px', border: '1px solid #45475a', borderRadius: 6,
-                  background: 'transparent', color: '#cdd6f4', cursor: 'pointer', fontSize: 12,
-                }}>{darkPreview ? '深色' : '浅色'}</button>
-              </div>
-              <div style={{ marginBottom: 8 }}>
-                <SchemeRadioGroup config={config} value={previewScheme} onChange={setPreviewScheme} />
-              </div>
-              <PreviewPanel config={config} dark={darkPreview} schemeId={previewScheme || undefined} />
-            </div>
-          </div>
-        )}
-        {tab === 'preview' && (
-          <div style={{ flex: 1, overflow: 'auto', padding: 16 }}>
-            <div style={{ marginBottom: 8, display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <button onClick={() => setDarkPreview(d => !d)} style={{
-                padding: '4px 10px', border: '1px solid #45475a', borderRadius: 6,
-                background: 'transparent', color: '#cdd6f4', cursor: 'pointer', fontSize: 12,
-              }}>{darkPreview ? '深色' : '浅色'}</button>
-            </div>
-            <div style={{ marginBottom: 8, maxWidth: 460 }}>
-              <SchemeRadioGroup config={config} value={previewScheme} onChange={setPreviewScheme} />
-            </div>
-            <PreviewPanel config={config} dark={darkPreview} schemeId={previewScheme || undefined} />
-          </div>
-        )}
+        </div>
+        <div style={{ width: 360, flexShrink: 0, borderLeft: '1px solid #313244' }}>
+          <PreviewSettings
+            config={config}
+            view={view}
+            onView={onView}
+            onResetView={() => stageResetRef.current?.()}
+          />
+        </div>
       </main>
 
       <TemplatePicker

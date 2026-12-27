@@ -1,14 +1,19 @@
 import { useState } from 'react'
 
-interface Props {
-  validation: { valid: boolean; errors: any[]; warnings: string[] }
+interface ValidationWarning {
+  path?: string
+  message: string
 }
 
-/** 校验结果面板：错误（路径+信息）与警告列表，可折叠。 */
+interface Props {
+  validation: { valid: boolean; errors: any[]; warnings: ValidationWarning[] | string[] }
+}
+
+/** 校验结果面板：错误（路径+信息）与警告列表（path 定位 + message），可折叠。 */
 export function ValidationPanel({ validation }: Props) {
   const [open, setOpen] = useState(false)
   const errors: any[] = validation?.errors ?? []
-  const warnings: string[] = validation?.warnings ?? []
+  const warnings: (ValidationWarning | string)[] = validation?.warnings ?? []
   if (errors.length === 0 && warnings.length === 0) return null
 
   return (
@@ -22,7 +27,7 @@ export function ValidationPanel({ validation }: Props) {
         }}
       >
         <span style={{ color: errors.length ? '#f38ba8' : '#f9e2af' }}>
-          {errors.length ? `✗ ${errors.length} 个错误` : '⚠'}{errors.length && warnings.length ? '，' : ''}{warnings.length ? `${warnings.length} 条提示` : ''}
+          {errors.length ? `✗ ${errors.length} 个错误` : '⚠'}{errors.length && warnings.length ? '，' : ''}{warnings.length ? `${warnings.length} 条警告` : ''}
         </span>
         <span style={{ marginLeft: 'auto', color: '#6c7086' }}>{open ? '▾' : '▸'}</span>
       </button>
@@ -35,7 +40,15 @@ export function ValidationPanel({ validation }: Props) {
             </div>
           ))}
           {warnings.map((w, i) => (
-            <div key={`w${i}`} style={{ padding: '4px 12px', fontSize: 12, color: '#f9e2af' }}>⚠ {w}</div>
+            <div key={`w${i}`} style={{ padding: '4px 12px', fontSize: 12, color: '#f9e2af' }}>
+              ⚠{' '}
+              {typeof w === 'string' ? w : (
+                <>
+                  {w.path ? <code style={{ color: '#89b4fa' }}>{w.path}</code> : null}
+                  {w.path ? ' ' : ''}{w.message}
+                </>
+              )}
+            </div>
           ))}
         </div>
       )}
