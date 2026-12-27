@@ -2,6 +2,7 @@ use serde_json::Value;
 
 /// 单条配置修改操作。`path` 为 JSON Pointer（RFC 6901，含 ~0/~1 转义），
 /// `value` 按调用方给出的 JSON 类型原样写入（颜色等数值由 UI 层保证类型）。
+/// `rename` 的 `value` 为新路径字符串。
 #[derive(Debug, Clone)]
 pub struct Op {
     pub op: String,
@@ -29,7 +30,10 @@ pub fn parse_ops(json: &str) -> Result<Vec<Op>, String> {
             .get("path")
             .and_then(Value::as_str)
             .ok_or_else(|| format!("ops[{}] 缺少 path 字段", i))?;
-        if !matches!(op, "set" | "add" | "remove") {
+        if !matches!(
+            op,
+            "set" | "add" | "remove" | "insert" | "replace" | "rename"
+        ) {
             return Err(format!("ops[{}] 不支持的操作类型: {}", i, op));
         }
         ops.push(Op {
@@ -62,6 +66,21 @@ fn apply_one(root: &mut Value, op: &Op) -> Result<(), String> {
         "set" => do_set(root, &tokens, op.value.clone().unwrap_or(Value::Null)),
         "add" => do_add(root, &tokens, op.value.clone().unwrap_or(Value::Null)),
         "remove" => do_remove(root, &tokens),
+        "replace" => do_set(root, &tokens, op.value.clone().unwrap_or(Value::Null)),
+        "insert" => do_add(root, &tokens, op.value.clone().unwrap_or(Value::Null)),
+        "rename" => {
+            let new_pointer = op
+                .value
+                .as_ref()
+                .and_then(|v| v.as_str())
+                .ok_or_else(|| "rename 的 value 必须是新路径字符串".to_string())?;
+            let new_tokens = decode_pointer(new_pointer)?;
+            let old = get_by_pointer(root, &op.path)
+                .cloned()
+                .ok_or_else(|| format!("rename 源路径不存在: {}", op.path))?;
+            do_remove(root, &tokens)?;
+            do_set(root, &new_tokens, old)
+        }
         _ => Err(format!("不支持的操作: {}", op.op)),
     }
 }
@@ -80,26 +99,59 @@ fn decode_pointer(pointer: &str) -> Result<Vec<String>, String> {
         .collect())
 }
 
-/// 沿 token 走到倒数第二层，缺失的中间容器按“下一级 token 是否为数字下标”创建对象/数组。
+/// JSON Pointer 查找（只读；缺失返回 None）。
+pub fn get_by_pointer<'a>(root: &'a Value, pointer: &str) -> Option<&'a Value> {
+    let tokens = decode_pointer(pointer).ok()?;
+    let mut current = root;
+    for token in tokens {
+        current = match current {
+            Value::Object(map) => map.get(&token)?,
+            Value::Array(arr) => {
+                let idx: usize = token.parse().ok()?;
+                arr.get(idx)?
+            }
+            _ => return None,
+        };
+    }
+    Some(current)
+}
+
+/// 已知数组字段（新建容器时按数组创建；其余数字形态 token 视为对象键）。
+const ARRAY_FIELDS: &[&str] = &[
+    "rows",
+    "side_symbols",
+    "base_urls",
+    "schemas",
+    "values",
+    "colors",
+    "colors_dark",
+    "left",
+    "right",
+];
+
+/// 沿 token 走到倒数第二层（传全量 tokens，末位为写入目标）；
+/// 新建容器按「当前字段 ∈ ARRAY_FIELDS 且下级为数字下标」判定数组/对象。
 fn walk_to_parent<'a>(root: &'a mut Value, tokens: &[String]) -> Result<&'a mut Value, String> {
     let mut current = root;
-    for (i, token) in tokens.iter().enumerate() {
+    let last = tokens.len().saturating_sub(1);
+    for (i, token) in tokens.iter().enumerate().take(last) {
         let next_is_index = tokens
             .get(i + 1)
             .map(|t| t.parse::<usize>().is_ok() || t == "-")
             .unwrap_or(false);
+        let new_is_array = next_is_index && ARRAY_FIELDS.contains(&token.as_str());
 
         current = match current {
             Value::Object(map) => {
                 let entry = map.entry(token.clone()).or_insert_with(|| {
-                    if next_is_index {
+                    if new_is_array {
                         Value::Array(Vec::new())
                     } else {
                         Value::Object(Default::default())
                     }
                 });
                 if entry.is_null() {
-                    *entry = if next_is_index {
+                    *entry = if new_is_array {
                         Value::Array(Vec::new())
                     } else {
                         Value::Object(Default::default())
@@ -114,7 +166,7 @@ fn walk_to_parent<'a>(root: &'a mut Value, tokens: &[String]) -> Result<&'a mut 
                 }
                 let slot = &mut arr[idx];
                 if slot.is_null() {
-                    *slot = if next_is_index {
+                    *slot = if new_is_array {
                         Value::Array(Vec::new())
                     } else {
                         Value::Object(Default::default())
@@ -134,10 +186,10 @@ fn walk_to_parent<'a>(root: &'a mut Value, tokens: &[String]) -> Result<&'a mut 
 }
 
 fn do_set(root: &mut Value, tokens: &[String], value: Value) -> Result<(), String> {
-    let (last, parents) = tokens
+    let (last, _) = tokens
         .split_last()
         .ok_or_else(|| "set 不能作用于根节点（请整体替换）".to_string())?;
-    let parent = walk_to_parent(root, parents)?;
+    let parent = walk_to_parent(root, tokens)?;
 
     match parent {
         Value::Object(map) => {
@@ -159,10 +211,10 @@ fn do_set(root: &mut Value, tokens: &[String], value: Value) -> Result<(), Strin
 }
 
 fn do_add(root: &mut Value, tokens: &[String], value: Value) -> Result<(), String> {
-    let (last, parents) = tokens
+    let (last, _) = tokens
         .split_last()
         .ok_or_else(|| "add 不能作用于根节点".to_string())?;
-    let parent = walk_to_parent(root, parents)?;
+    let parent = walk_to_parent(root, tokens)?;
 
     match parent {
         Value::Object(map) => {
@@ -188,10 +240,10 @@ fn do_add(root: &mut Value, tokens: &[String], value: Value) -> Result<(), Strin
 }
 
 fn do_remove(root: &mut Value, tokens: &[String]) -> Result<(), String> {
-    let (last, parents) = tokens
+    let (last, _) = tokens
         .split_last()
         .ok_or_else(|| "remove 不能作用于根节点".to_string())?;
-    let parent = walk_to_parent(root, parents)?;
+    let parent = walk_to_parent(root, tokens)?;
 
     match parent {
         Value::Object(map) => {
@@ -229,6 +281,53 @@ mod tests {
     fn run(root: &mut Value, ops_json: &str) -> Result<(), String> {
         let ops = parse_ops(ops_json)?;
         apply_ops(root, &ops)
+    }
+
+    #[test]
+    fn numeric_key_segment_is_object() {
+        // keys 是对象：数字形态 token 不误判为数组下标
+        let mut root = json!({});
+        run(
+            &mut root,
+            r#"[{"op":"set","path":"/keyboard/t9/keys/1/tap","value":"1"}]"#,
+        )
+        .unwrap();
+        assert_eq!(root["keyboard"]["t9"]["keys"]["1"]["tap"], json!("1"));
+        // 已知数组字段仍按数组创建
+        let mut root2 = json!({});
+        run(
+            &mut root2,
+            r#"[{"op":"set","path":"/keyboard/qwerty/layout/rows/0/0","value":"q"}]"#,
+        )
+        .unwrap();
+        assert!(root2["keyboard"]["qwerty"]["layout"]["rows"].is_array());
+    }
+
+    #[test]
+    fn insert_replace_rename() {
+        let mut root = json!({"rows": [["a", "b"], ["c"]]});
+        // insert 到数组下标 1
+        run(
+            &mut root,
+            r#"[{"op":"insert","path":"/rows/1","value":["x"]}]"#,
+        )
+        .unwrap();
+        assert_eq!(root["rows"], json!([["a", "b"], ["x"], ["c"]]));
+        // replace 同 set
+        run(
+            &mut root,
+            r#"[{"op":"replace","path":"/rows/2/0","value":"z"}]"#,
+        )
+        .unwrap();
+        assert_eq!(root["rows"][2][0], json!("z"));
+        // rename：移动值到新路径
+        run(
+            &mut root,
+            r#"[{"op":"rename","path":"/rows/0/0","value":"/meta/name"}]"#,
+        )
+        .unwrap();
+        assert_eq!(root["meta"]["name"], json!("a"));
+        assert_eq!(root["rows"][0][0], json!("b"));
     }
 
     #[test]

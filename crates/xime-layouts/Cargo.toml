@@ -1,0 +1,19 @@
+[package]
+name = "xime-layouts"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "模板库索引、内置快照、.yaml/.xly 导入导出、资源与安全校验（计划 §3.3）"
+
+[dependencies]
+xime-config-core.workspace = true
+xime-versions.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+include_dir.workspace = true
+sha2.workspace = true
+zip.workspace = true
+ureq.workspace = true
+
+[lints]
+workspace = true

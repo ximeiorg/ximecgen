@@ -1,6 +1,8 @@
 # Xime Config Generator (ximecgen)
 
-可视化编辑 [Xime 输入法](https://github.com/ximeiorg/Xime) `xime.yaml` 配置文件的跨平台工具，支持 **Android** 和 **Web** 双平台。
+可视化编辑 [Xime 输入法](https://github.com/ximeiorg/Xime) `xime.yaml` 配置文件的跨平台工具。
+
+> 重构进行中：新主线为 Rust + GPUI（桌面三端/Web）与共享核心，详见 `docs/refactor-plan.md`、`docs/TODO.md`；前端包管理统一使用 **pnpm**。遗留的 `app/` Android 实现已废弃，不再维护；Web 端保留为 fallback。
 
 ## 功能
 
@@ -43,11 +45,13 @@ Xime `docs/config_examples` + 默认 `xime.yaml`）做语义等价往返回归�
 
 ### Web (WASM)
 
+> 前端统一使用 pnpm（禁止 npm / npx），锁文件为 `web/pnpm-lock.yaml`。
+
 ```bash
 cd web
-npm run wasm     # wasm-pack build（需要 wasm-pack；离线环境已在 Cargo.toml 关闭 wasm-opt）
-npm install
-npm run dev      # 或 npm run build
+pnpm run wasm    # wasm-pack build（需要 wasm-pack；离线环境已在 Cargo.toml 关闭 wasm-opt）
+pnpm install
+pnpm run dev     # 或 pnpm run build
 ```
 
 ### Android (JNI)
@@ -85,10 +89,10 @@ cargo test -p xime-config-core
 ./gradlew connectedDebugAndroidTest
 
 # Web 单测（Vitest + Testing Library：调色板/模板索引/预览渲染/手势编辑器交互）
-cd web && npm test
+cd web && pnpm test
 
-# Web e2e（Playwright；首次需 npx playwright install chromium）
-cd web && npm run test:e2e
+# Web e2e（Playwright；首次需 pnpm dlx playwright install chromium）
+cd web && pnpm run test:e2e
 ```
 
 Web e2e 通过 `page.route` 拦截 `index.ximei.me` 与模板 CDN（fixtures 在 `web/e2e/fixtures/`），

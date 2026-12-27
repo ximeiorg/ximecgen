@@ -1,0 +1,151 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 圣诞颂（奶油白 / 圣诞红）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml
+#       （Android/data/com.kingzcheung.xime/files/rime/），
+#       然后在键盘设置里重新部署 / 重启输入法。
+#
+# 说明：
+#   · 只覆盖配色与底行布局，其余手势保留：26 键底行为
+#     [?123, 逗号, 空格, 句号, 中/英, 回车]（逗号与句号分离），
+#     上滑数字/符号、下滑五笔字根、长按大写/变音等原有手势全部保留。
+#   · 亮色：奶油白键帽 + 深酒红文字，粉白到暖玫红的渐变底板；
+#     暗色：深酒红渐变底板 + 暗红键帽，暖白文字。
+#   · 空格键与回车键用圣诞红强调，其余功能键用淡粉/暗玫瑰色区分；
+#     候选栏保持透明，透出键盘渐变底板。
+#   · 同一套配色同步覆盖数字、常用符号、九键、笔画与手写面板。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.5.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator" # 暂时无用
+  modified_time: "2026-12-25"
+
+style:
+  color_scheme:
+    light: christmas
+    dark: christmas
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+color_schemes:
+  christmas:
+    name: "圣诞颂"
+    # 圣诞红：选中候选文字、空格与回车键
+    primary_color: 0xC40123
+
+    # 粉白 → 暖玫红渐变；暗色为深酒红 → 近黑酒红
+    keyboard_background:
+      type: gradient
+      colors: [0xFFFDF0E9, 0xFFF7DAD1, 0xFFE5B9AE]
+      colors_dark: [0xFF2C171B, 0xFF241114, 0xFF1B0C0F]
+      angle: 90
+    keyboard_bg_color: 0xFFF7DAD1
+
+    # 奶油白键帽 / 淡粉功能键；暖白色差压在 5% 内，走中性色阴影分支（10% 黑），
+    # 否则宿主会把阴影算成「键底色压暗 5%」，肉眼几乎看不见
+    key_bg_color: 0xFFFCF6F1
+    key_bg_color_dark: 0xFF3E262A
+    special_key_bg_color: 0xFFF7EDEB
+    special_key_bg_color_dark: 0xFF4C2C31
+
+    # 深酒红文字；暗色为暖白
+    key_text_color: 0xFF6B1526
+    key_text_color_dark: 0xFFFFF0E6
+    candidate_text_color: 0xFF6B1526
+    candidate_text_color_dark: 0xFFF4DAD3
+
+    # 候选选中：亮色圣诞红，暗色暖金强调
+    candidate_selected_text_color: 0xFFC40123
+    candidate_selected_text_color_dark: 0xFFFFD27D
+    candidate_selected_bg_color: 0x26C40123
+    candidate_selected_bg_color_dark: 0x33FFD27D
+
+keyboard:
+  # ── 键盘底板：顶部大圆角、不透明 ──
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 24
+
+  # ── 键面：圆润键帽 + 微间距，实体键帽不加玻璃高光 ──
+  key:
+    corner_radius: 12
+    alpha: 100
+    rim: 0
+    spacing_x: 3
+    spacing_y: 5
+    t9: { spacing_x: 3, spacing_y: 3 }
+    number: { spacing_x: 2.5, spacing_y: 3 }
+    stroke: { spacing_x: 2.5, spacing_y: 3 }
+    symbol: { spacing_x: 2.5, spacing_y: 4 }
+
+  # ── 键帽投影（shape_radius 与 corner_radius 一致，避免露角）──
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 12
+
+  # ── 26 键（中文 / 英文 / 平板）：?123、空格与回车用圣诞红；逗号与句号分离 ──
+  qwerty:
+    layout:
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      comma: { width: 0.8, tap: { label: "，", value: "," } }
+      period: { width: 0.8, tap: { label: "。", value: "." } }
+      mode_change: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      space: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { tap: { action: enter, label: "🎄", bubble: false }, background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+  qwerty_en:
+    layout:
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      comma: { width: 0.8, tap: { label: ",", value: "," } }
+      period: { width: 0.8, tap: { label: ".", value: "." } }
+      mode_change: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      space: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { tap: { action: enter, label: "🎄", bubble: false }, background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+  qwerty_tablet:
+    keys:
+      mode_change: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      space: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+  qwerty_en_tablet:
+    keys:
+      mode_change: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      space: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+
+  # ── 数字 / 常用符号面板 ──
+  number:
+    keys:
+      space_bar: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+  common_symbols:
+    keys:
+      space_key: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+
+  # ── 九键 / 笔画 / 手写 ──
+  t9:
+    keys:
+      space: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      enter: { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+  stroke:
+    keys:
+      "space": { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      "enter": { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+  handwriting:
+    keys:
+      "space": { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }
+      "enter": { background: 0xFFC40123, background_dark: 0xFF9B1B2A, text_color: 0xFFFFF8F0, text_color_dark: 0xFFFFF2E8 }

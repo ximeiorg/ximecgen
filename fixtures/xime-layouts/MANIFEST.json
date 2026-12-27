@@ -1,0 +1,619 @@
+{
+  "description": "Xime-layouts 模板快照；上游 README/LICENSE 与 previews/scripts 开发工具不随快照",
+  "generated_at": "2026-12-25",
+  "upstream": "https://github.com/ximeiorg/xime-layouts",
+  "templates": [
+    "adcd",
+    "christmas",
+    "colorful",
+    "comma_period",
+    "fcitx5",
+    "flypy",
+    "gboard",
+    "liquidglass",
+    "liquidglass-round",
+    "msdouble",
+    "newyear",
+    "no_bubble",
+    "number_rows",
+    "piano",
+    "pixel",
+    "sougou",
+    "wetype",
+    "wubi_compact"
+  ],
+  "files": {
+    "LICENSE": {
+      "bytes": 35151,
+      "sha256": "7fe14716ed31cc71fc3bf9af293c368d464a853a70ea86e9995388f6b9e929e5"
+    },
+    "adcd/screenshots/0.jpg": {
+      "bytes": 297245,
+      "sha256": "12cccd90bc2fe3348adfc80338003935b1e74a0cdc37ec193213817b42b7c21e"
+    },
+    "adcd/xime.custom.yaml": {
+      "bytes": 26892,
+      "sha256": "3f2fe85cfd3843367a1519c36bea5360b6f2b67904c35679477f8322f96846a5"
+    },
+    "christmas/screenshots/0.jpg": {
+      "bytes": 339595,
+      "sha256": "0f171b46dfdde9c3e7f8bb2cd4762c37e87d83a8cf26930af412832ca566e583"
+    },
+    "christmas/xime.custom.yaml": {
+      "bytes": 7424,
+      "sha256": "3c3e9eacc74559d92dcdbf4947027c0c8de8d25856eed0bd0435b8903cb59cbb"
+    },
+    "colorful/screenshots/full-dark.png": {
+      "bytes": 287004,
+      "sha256": "bebb3b1866e58596bc738dc9d507f28aae9a11580fbd92ff72da9ca684073abf"
+    },
+    "colorful/screenshots/full-light.png": {
+      "bytes": 283291,
+      "sha256": "3f24de8f11c0289680563a635e53be682553c2067d43b6f464f7620b4b4c3ff6"
+    },
+    "colorful/screenshots/symbols-dark.png": {
+      "bytes": 255133,
+      "sha256": "d99c05930aea40b39d820fa451e89ca9ea11361a418b79acf4bb6799e4550209"
+    },
+    "colorful/screenshots/t9-dark.png": {
+      "bytes": 248515,
+      "sha256": "3ca92f8eb2e1b5a7ae08d8d08e3d41de77714fa903cc3e3cdc8d471c8c523dc8"
+    },
+    "colorful/xime.custom.yaml": {
+      "bytes": 24296,
+      "sha256": "1a4729ff391c2fb919970a1f0a4a3c9c279bf128a3e285636e179925d68e9411"
+    },
+    "comma_period/screenshots/0.jpg": {
+      "bytes": 270589,
+      "sha256": "78eaa197add29b4dabe7cc90fcf944287e6430b528f3c12e065b624c018f5c0e"
+    },
+    "comma_period/xime.custom.yaml": {
+      "bytes": 1478,
+      "sha256": "3727498bc94c0867affb14a4af1942572855d720a3cdbae2a93cd8ce651b4099"
+    },
+    "fcitx5/xime.custom.yaml": {
+      "bytes": 27498,
+      "sha256": "1612416c72eccb87f86f31fb1caf100d5255cd300cd347c27eb6d5c8825a5373"
+    },
+    "flypy/screenshots/0.jpg": {
+      "bytes": 318605,
+      "sha256": "8a2d7b5ae4dce018eafbaff0e49b3c9e2c024c191817dcb2d8c5ffc8bc8f241d"
+    },
+    "flypy/xime.custom.yaml": {
+      "bytes": 12145,
+      "sha256": "374436059654282d191cbaef10eeb2a33fc00d8566e268556a6434cb9429a7c4"
+    },
+    "gboard/screenshots/0.jpg": {
+      "bytes": 190459,
+      "sha256": "9119086934c9f9c818e5417bce7e282f486d3224a602329b5677d926c11d2e87"
+    },
+    "gboard/screenshots/1.jpg": {
+      "bytes": 178360,
+      "sha256": "34103fbd4b4eea38475419700b880f0d43de02c6c2f6a25da3d73500cdac573c"
+    },
+    "gboard/screenshots/2.jpg": {
+      "bytes": 165361,
+      "sha256": "78ad5146742804774dbaa3273294a1fa31fba7ffb0e6f93bcec4829b0d195c1a"
+    },
+    "gboard/screenshots/3.jpg": {
+      "bytes": 185119,
+      "sha256": "141576db8bf56078098fcd8065e976c64fb5b66f958c1be5138d4a0773541fb4"
+    },
+    "gboard/xime.custom.yaml": {
+      "bytes": 46079,
+      "sha256": "4914450a590fa8c552ecf35987b3ee10a30a434b192605e05b6325a4172aa3fc"
+    },
+    "liquidglass-round/screenshots/0.png": {
+      "bytes": 1083216,
+      "sha256": "cef3170f622ec0cc7d6ddef08f48bf6fa011566f14a33f7ef0e8abd6302accea"
+    },
+    "liquidglass-round/screenshots/1.png": {
+      "bytes": 959065,
+      "sha256": "cb271ccf468fe992cb177f47a114bd50ec961c134e528d5571034ba6330ff5ad"
+    },
+    "liquidglass-round/xime.custom.yaml": {
+      "bytes": 1513,
+      "sha256": "cf0292d04e5030acade45601121c6a8d8ffe1f6f52b2522092788f81452c22d6"
+    },
+    "liquidglass/screenshots/0.png": {
+      "bytes": 753882,
+      "sha256": "4f13fa933b4d1462d9abb6ec528998ffa076cc458a1ed98d7117a2b2c84e0d08"
+    },
+    "liquidglass/screenshots/1.png": {
+      "bytes": 1105129,
+      "sha256": "3b34ffd629106803eeb524248012b29c2471ef51e1f56cdcce6018d7fdd6bb45"
+    },
+    "liquidglass/xime.custom.yaml": {
+      "bytes": 1452,
+      "sha256": "b2da4b6633baf697fb09d2deb615729daf91914dda3563667cb8d1edda9b6cdd"
+    },
+    "msdouble/screenshots/0.jpg": {
+      "bytes": 273556,
+      "sha256": "8c07d220e5a6c3dded5a8c7331704e8eea9e392ebf49edb98380cbdb3ecd0b00"
+    },
+    "msdouble/xime.custom.yaml": {
+      "bytes": 13974,
+      "sha256": "546818990de4e6ed93a4b7f3ea7534141d317b9f89b47d59ddd5d5a54142fb33"
+    },
+    "newyear/screenshots/0.jpg": {
+      "bytes": 497478,
+      "sha256": "4ddddf1e3e05b65ce772d6041ad49ee003a526cb4e4dbc26749756775bae6e90"
+    },
+    "newyear/screenshots/1.jpg": {
+      "bytes": 290449,
+      "sha256": "aefe3b7798577c546c96237f4a40dd7741c21ad08dbc6ba43c68bf65e193562a"
+    },
+    "newyear/screenshots/2.jpg": {
+      "bytes": 290386,
+      "sha256": "d426194f4c8ddf6b49f14fb53e0926a097049247f69f38e161997dd5d8c1afcb"
+    },
+    "newyear/screenshots/3.jpg": {
+      "bytes": 290574,
+      "sha256": "0ec4b534d9680cdc167748f83cae7dde082b82379996378b2ae62b027691e5bd"
+    },
+    "newyear/screenshots/4.jpg": {
+      "bytes": 434634,
+      "sha256": "c54ee05eb37ec738c76c0fab9eb35e371c5ec1f0b3c1a0928c17eb19215b17cd"
+    },
+    "newyear/screenshots/5.jpg": {
+      "bytes": 502874,
+      "sha256": "f91f795c6d5e9ece53273b69ee729ac5f9c2f8334afd54b71e453c094e190435"
+    },
+    "newyear/themes/newyear/bg.png": {
+      "bytes": 328464,
+      "sha256": "8506790bfa6b742c84b91c740d0cefcc604c7d79f3a48d7d8f732bb080c663d1"
+    },
+    "newyear/themes/newyear/bg_dark.png": {
+      "bytes": 333041,
+      "sha256": "2409fa46915895551bc483a32b2f72dc8113e687cc5f20be26bcc03510816851"
+    },
+    "newyear/themes/newyear/key.9.png": {
+      "bytes": 4133,
+      "sha256": "09ed66ce191b7bfa059085ef858b67a0794d71f283708ee05097c78d3157d9f4"
+    },
+    "newyear/themes/newyear/key_dark.9.png": {
+      "bytes": 4375,
+      "sha256": "3c338f55517ebecbf874e3591dd08fc020e552398776b12ab35be768e170b75c"
+    },
+    "newyear/themes/newyear/logo.svg": {
+      "bytes": 3761,
+      "sha256": "31ad99629d6b525e0f1f08085911d64dddf7a36a43b1a6962be99e7358ebc423"
+    },
+    "newyear/themes/newyear/logo_dark.svg": {
+      "bytes": 3761,
+      "sha256": "bc0206a268df4d388f3c9d26af13b601607656bf7ae65a250f120ba78e5b56ce"
+    },
+    "newyear/themes/newyear/toolbar_icons/clipboard.svg": {
+      "bytes": 722,
+      "sha256": "10db3d92db76d622bbaa158ea8b5a4308b7b6c6798ba6c52a929d185b67ab51f"
+    },
+    "newyear/themes/newyear/toolbar_icons/copy.svg": {
+      "bytes": 355,
+      "sha256": "30a889406f1657c7c5f6d453fffff2c92dacf624054e3711398dc476cbf29750"
+    },
+    "newyear/themes/newyear/toolbar_icons/edit.svg": {
+      "bytes": 372,
+      "sha256": "206b334689e4f6a411620736fef8051d31ce02f782f0a392233defdb4ec8bfdc"
+    },
+    "newyear/themes/newyear/toolbar_icons/emoji.svg": {
+      "bytes": 473,
+      "sha256": "38df6646ffc134c395a9f65ccc38072ce0adcf6e36467a53ed31084d207c0000"
+    },
+    "newyear/themes/newyear/toolbar_icons/end.svg": {
+      "bytes": 350,
+      "sha256": "7cc083029f9be1b6ca4bbfca155ee4e871189e4406af8d76197ddbf019a6b9be"
+    },
+    "newyear/themes/newyear/toolbar_icons/float.svg": {
+      "bytes": 472,
+      "sha256": "eaa03e66c60a458b424cd964dc1032a550a8a32983c3f9aae4ead2120e8bba4c"
+    },
+    "newyear/themes/newyear/toolbar_icons/handwriting_lookup.svg": {
+      "bytes": 442,
+      "sha256": "10ef0a79135bb3c65bd448ab9bfe83877d7970b658c3a75a0bafc7e98468372b"
+    },
+    "newyear/themes/newyear/toolbar_icons/hide_keyboard.svg": {
+      "bytes": 323,
+      "sha256": "667bc5bdc5fb73ea32f9436d7e6ddb77a8fe473c4edf041704f819cb7e52206a"
+    },
+    "newyear/themes/newyear/toolbar_icons/home.svg": {
+      "bytes": 387,
+      "sha256": "66858b27eaae4e0768865485027f2e2508362b6328ba8377124c63eaf92abf8b"
+    },
+    "newyear/themes/newyear/toolbar_icons/paste.svg": {
+      "bytes": 389,
+      "sha256": "729d3b372394071d5d40120061fadbaab6ccabeaf1058929347e6673e1e0748b"
+    },
+    "newyear/themes/newyear/toolbar_icons/quick_phrase.svg": {
+      "bytes": 442,
+      "sha256": "a80b669661e88942d2ffc731a17a9833a1f5fdd67cf43fb60672f52b1a33672b"
+    },
+    "newyear/themes/newyear/toolbar_icons/redo.svg": {
+      "bytes": 376,
+      "sha256": "6b38c6f5dc0f4dae79f4670e123d2a72e178fec92d189570ffa4179461543c00"
+    },
+    "newyear/themes/newyear/toolbar_icons/schema.svg": {
+      "bytes": 397,
+      "sha256": "d600c5f0182f5f969fa2ae06d9048f8d02be9e0888c2330d32a6cd56539d3d1f"
+    },
+    "newyear/themes/newyear/toolbar_icons/select_all.svg": {
+      "bytes": 355,
+      "sha256": "ca2ac192925eae8853f4fb219b1bfe0fa947b4c0cd11c61cd3438dc5f416c271"
+    },
+    "newyear/themes/newyear/toolbar_icons/switches.svg": {
+      "bytes": 439,
+      "sha256": "a9a2f25d6899472781361fcc748de60730b45caade615f61b1d2400127113bf4"
+    },
+    "newyear/themes/newyear/toolbar_icons/symbol.svg": {
+      "bytes": 624,
+      "sha256": "68af11b7952ad135df011c806099d57bc33c8fd2146207ad86f11a10ce40f5c6"
+    },
+    "newyear/themes/newyear/toolbar_icons/undo.svg": {
+      "bytes": 374,
+      "sha256": "047b083677df0db7d99496c0cc4ed6303fac665f85298b0f6a1d576203e8473b"
+    },
+    "newyear/themes/newyear/toolbar_icons/voice.svg": {
+      "bytes": 399,
+      "sha256": "ed5366a9089fe4586aee495a62416375b0c58143b1d3bc3694272e9662201f31"
+    },
+    "newyear/xime.custom.yaml": {
+      "bytes": 5896,
+      "sha256": "1a2f091a9d022ec0d37dc6f4dcb541e9c1866530276cb0651f3b035ceeebaee2"
+    },
+    "no_bubble/screenshots/0.jpg": {
+      "bytes": 274126,
+      "sha256": "04cfb29bc300096d391560d5bc18793cfe8bd4fae7147b2f8124c7e6ed757d4f"
+    },
+    "no_bubble/xime.custom.yaml": {
+      "bytes": 28335,
+      "sha256": "a2d9a4a389fbea72a0a641602ca3e0f967015f3c9b2a4d524d4f97fba420fa30"
+    },
+    "number_rows/LICENSE": {
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "number_rows/screenshots/number_rows.jpg": {
+      "bytes": 258922,
+      "sha256": "793b8fc0651a4bfa2fb4f05062d362cab744d104bf30005c180d1489b44a4510"
+    },
+    "number_rows/xime.custom.yaml": {
+      "bytes": 2591,
+      "sha256": "88d6e994f193a74ae8be95e134f46cbccbb39d970aed68e6e720dff560b0e271"
+    },
+    "piano/screenshots/full-dark.png": {
+      "bytes": 217984,
+      "sha256": "e832c76d9c088020b0020f9aadefee551f9d203fd535227c91bdac7756dac0c6"
+    },
+    "piano/screenshots/full-light.png": {
+      "bytes": 214487,
+      "sha256": "60747bfc393eee3bda480c0a0e68cf2f7f9f1e2152932ba356258b11af16f7fd"
+    },
+    "piano/screenshots/number-light.png": {
+      "bytes": 179011,
+      "sha256": "ffa4183e21d5dea3c7da01921133c96a0763c601a09ef7c473c398a69f0dfd3a"
+    },
+    "piano/screenshots/t9-light.png": {
+      "bytes": 235737,
+      "sha256": "c9ddf201fe8b80ad6e3d2607a47ad97484646ab3c9e77f3b037365e9cd66c48a"
+    },
+    "piano/sounds/piano/a3.ogg": {
+      "bytes": 5419,
+      "sha256": "e6b1480997f4322e705a5177c075ab723062bf9470d9192c74c8f3757823a2d2"
+    },
+    "piano/sounds/piano/a4.ogg": {
+      "bytes": 5810,
+      "sha256": "bfc4d0d74f469df64fd2bda23af960cea0779c79da8d4e0cb8d1e06aa1f19d95"
+    },
+    "piano/sounds/piano/a5.ogg": {
+      "bytes": 5897,
+      "sha256": "503acfe9f577f9637debc5130f8e8a684a0ee5d7eb2ee3f1f34dca7e28220828"
+    },
+    "piano/sounds/piano/as4.ogg": {
+      "bytes": 5850,
+      "sha256": "1a0b7e55de69a59046e5f3608f84930aceb186b16ec7e8633d967159372d8889"
+    },
+    "piano/sounds/piano/as5.ogg": {
+      "bytes": 5972,
+      "sha256": "8c9a003d6709516aa28273f68ab1691951bdc27de4b22c2016a9989be3866973"
+    },
+    "piano/sounds/piano/b3.ogg": {
+      "bytes": 5423,
+      "sha256": "cfcfa80eda411a1bd4df78b645419ae7b529a0a1cdb058e3682858a09b604f88"
+    },
+    "piano/sounds/piano/b4.ogg": {
+      "bytes": 5788,
+      "sha256": "7c8baf55e75113698cc62964658bbbec6854b6153dcf24aa9a8122b54d78dbc1"
+    },
+    "piano/sounds/piano/b5.ogg": {
+      "bytes": 5919,
+      "sha256": "e742b9c0fae21d27a635664a9d8abd7b571da0546ba147de9310ceac7cdc6acf"
+    },
+    "piano/sounds/piano/c3.ogg": {
+      "bytes": 5210,
+      "sha256": "ac4e50910177fb6ae0435a5fd4c2183862670b4cd54ada97c0bf6128e68e90cb"
+    },
+    "piano/sounds/piano/c4.ogg": {
+      "bytes": 5488,
+      "sha256": "15de22edd94ea33a4f9a6dce555898dbb5c2004760e69c21883a5be948657316"
+    },
+    "piano/sounds/piano/c5.ogg": {
+      "bytes": 5854,
+      "sha256": "1020d46b5e20702c915f5ef67d0c115e6f1a8e4220e4315f725c6ffb362d8a8e"
+    },
+    "piano/sounds/piano/c6.ogg": {
+      "bytes": 5921,
+      "sha256": "757f727849c4e90fefec4e8723e1858f7a3c509449a81827499ef64ba6108a4d"
+    },
+    "piano/sounds/piano/cs4.ogg": {
+      "bytes": 5524,
+      "sha256": "4c88b82cc0d53336b1917aebb097c12980b9000d3ca0d90024e063d7dbce3ceb"
+    },
+    "piano/sounds/piano/cs5.ogg": {
+      "bytes": 5862,
+      "sha256": "256cf566dcf89d84765ebbc56ad40b96c15fb8974ab3746902a3d8d3e59063de"
+    },
+    "piano/sounds/piano/cs6.ogg": {
+      "bytes": 5973,
+      "sha256": "8a1d2b204748e22e42c17597af441b479dc54ba83052e322a066c30e5063303f"
+    },
+    "piano/sounds/piano/d3.ogg": {
+      "bytes": 5200,
+      "sha256": "f702eaa818bb2b6fc01d974836b19471729285b75674a6bbb61a5b3941185385"
+    },
+    "piano/sounds/piano/d4.ogg": {
+      "bytes": 5550,
+      "sha256": "466d548dea40363a14f8293c4386a149f310bdc011cae56f08048fa080bc0b91"
+    },
+    "piano/sounds/piano/d5.ogg": {
+      "bytes": 5969,
+      "sha256": "e108018383d8e2fb0ab09915717e90414f3c1c508b134307436886bce3bad79a"
+    },
+    "piano/sounds/piano/ds4.ogg": {
+      "bytes": 5531,
+      "sha256": "ccbe4907f88950bb1b35d4720399345e7802105d1051f23b2abbe2d050352f0d"
+    },
+    "piano/sounds/piano/ds5.ogg": {
+      "bytes": 6029,
+      "sha256": "34083e13f3dfc314ebcc6c8362dec947d36306564c6afb6921cc9071d6d62813"
+    },
+    "piano/sounds/piano/e3.ogg": {
+      "bytes": 5289,
+      "sha256": "45098c52325cd14161d0b216791725867c8018c56eb82f08af3f2b8c71ea1bf5"
+    },
+    "piano/sounds/piano/e4.ogg": {
+      "bytes": 5516,
+      "sha256": "a9a4e8b5b6a69558b7c853f184c36a6bbc3950338ed48b520c27294651c40107"
+    },
+    "piano/sounds/piano/e5.ogg": {
+      "bytes": 5988,
+      "sha256": "26782c26e105218055f49538af2fc7972a6b1aaac9f9c7603c4b550aed911efb"
+    },
+    "piano/sounds/piano/f3.ogg": {
+      "bytes": 5407,
+      "sha256": "4209bd722197bd44a4897aee73e7a211a999e939a8e395a670cafc238639a1b0"
+    },
+    "piano/sounds/piano/f4.ogg": {
+      "bytes": 5711,
+      "sha256": "f6c3b5f3558cc2632bf5c16aa016a9d0d13e920c393e61865fbf07022b164330"
+    },
+    "piano/sounds/piano/f5.ogg": {
+      "bytes": 6037,
+      "sha256": "39579cc03c27e7a99f5b29de8c6bad954765fcedaddd3a699cb41145d7971845"
+    },
+    "piano/sounds/piano/fs4.ogg": {
+      "bytes": 5736,
+      "sha256": "cfd5605c9a084e7419857fd1a8da5bcdc65ba6ae259bd762d1f2aaa7f4cd0482"
+    },
+    "piano/sounds/piano/fs5.ogg": {
+      "bytes": 5900,
+      "sha256": "8850febd02d73fc39076ed5e81c0111f5bf422f07d70d0715d03a9d7dc12e5b4"
+    },
+    "piano/sounds/piano/g3.ogg": {
+      "bytes": 5422,
+      "sha256": "9814fe6c2fdeb5a9d8f1919e71b06c8cf83b2f39fae279708009de2ac8f09516"
+    },
+    "piano/sounds/piano/g4.ogg": {
+      "bytes": 5786,
+      "sha256": "9a99ee037816e9a2a927edbb307cfe7ae092d771199e259ca0310ec4519c2d2d"
+    },
+    "piano/sounds/piano/g5.ogg": {
+      "bytes": 5991,
+      "sha256": "2f0876fafead69447d35e4fb486880366444527753a977d2660c0d84f22276df"
+    },
+    "piano/sounds/piano/gs4.ogg": {
+      "bytes": 5814,
+      "sha256": "64a48e5327dd428ca49ccea2edf1ed55ba4966ca719bde3b73bda2ae70a590c7"
+    },
+    "piano/sounds/piano/gs5.ogg": {
+      "bytes": 5956,
+      "sha256": "f1c65c819ad9cdf8e38a964af3619aa0980957c6b2272403ad019eb6de70c4a6"
+    },
+    "piano/xime.custom.yaml": {
+      "bytes": 19687,
+      "sha256": "4aaf813f7374b3fef887ed75101fbdf2b6684b90035af58745f4087e307350e6"
+    },
+    "pixel/fonts/OFL.txt": {
+      "bytes": 4418,
+      "sha256": "bc518cf64b8032c07690f33cc270c35c179255a6ac8efa7c165ebae7e8f76a63"
+    },
+    "pixel/fonts/pixel.ttf": {
+      "bytes": 285856,
+      "sha256": "8402d62b5da8943abeb193da929cdb685255e23d6f64dfff8ad6eebd70dc7256"
+    },
+    "pixel/screenshots/0.jpg": {
+      "bytes": 305809,
+      "sha256": "43d86b74d43d2f1aa60680f90e1249de13833a9cb57af2bb702f4ddefb28e398"
+    },
+    "pixel/screenshots/1.jpg": {
+      "bytes": 296153,
+      "sha256": "53d44afeb1897c9e8ce98c485b5d450973970a2215a8b2ee54bcc14d725b2146"
+    },
+    "pixel/screenshots/2.jpg": {
+      "bytes": 269706,
+      "sha256": "3481c92ba0a5ded14faaa7adb0643108c9b21b8e7c07f18c942fc9df4a0f7529"
+    },
+    "pixel/screenshots/3.jpg": {
+      "bytes": 293193,
+      "sha256": "72a5933e80c256d3958029b70872b6c5199deb65966254e80ab7fbf70a63d6db"
+    },
+    "pixel/screenshots/4.jpg": {
+      "bytes": 297117,
+      "sha256": "ab6cf693ad01554c08be06bdb09f89b07c648c1b4718702203f1dad9c9805693"
+    },
+    "pixel/themes/pixel/icons/clipboard.svg": {
+      "bytes": 1164,
+      "sha256": "64f46452553b5f1a298fd07c167ce563ebeadd398a6ee05f2c92e84450cba462"
+    },
+    "pixel/themes/pixel/icons/copy.svg": {
+      "bytes": 1338,
+      "sha256": "98aa4c6a2de27beb713a59fb78833bfbf7f920143b80b511989745c9feb84ddf"
+    },
+    "pixel/themes/pixel/icons/edit.svg": {
+      "bytes": 642,
+      "sha256": "55bb6e788499dc7b7b4e23d397a241b56b9b57aa9e250bef34d20493e3423ec7"
+    },
+    "pixel/themes/pixel/icons/emoji.svg": {
+      "bytes": 1454,
+      "sha256": "0d511d0d81d7fc9e6c7be35c7723a4ce61091248402a07ee7ba3a3074845f719"
+    },
+    "pixel/themes/pixel/icons/end.svg": {
+      "bytes": 932,
+      "sha256": "ffdf51490269463f6ab2da4e2c41f5e13fb464d7cd9767032a62081a32bfd3e9"
+    },
+    "pixel/themes/pixel/icons/float.svg": {
+      "bytes": 1106,
+      "sha256": "f88bce4137eafe36700e2bffdfdfb28d02e6c182ecc4cec3e9a464ca77a6fb4f"
+    },
+    "pixel/themes/pixel/icons/handwriting_lookup.svg": {
+      "bytes": 932,
+      "sha256": "636217bea0a01fab0f9ef2030dccdfbc2b7011f6990e066777c157d3cb01770d"
+    },
+    "pixel/themes/pixel/icons/hide_keyboard.svg": {
+      "bytes": 642,
+      "sha256": "0a5ff222abd6497540e1b5b4e049a457e6cda6293c2e242db483a939a4d064bb"
+    },
+    "pixel/themes/pixel/icons/home.svg": {
+      "bytes": 816,
+      "sha256": "c40706e9eb44c47c973c0a3acb42ae0252eef31b4de645fc4451698474893fb4"
+    },
+    "pixel/themes/pixel/icons/paste.svg": {
+      "bytes": 1222,
+      "sha256": "7557d940f33bc5cffdd7678f684a68a9b4133ad606da19862ae0afcf7ab08344"
+    },
+    "pixel/themes/pixel/icons/quick_phrase.svg": {
+      "bytes": 642,
+      "sha256": "90f506bcfefa442d521b4d4743e28ed60c1437374da3dee2b79854c0bde88100"
+    },
+    "pixel/themes/pixel/icons/redo.svg": {
+      "bytes": 816,
+      "sha256": "d9bc51180e2c31c9d341a9d67f133a38269c60c1ab604d3d718967597fbbbbf2"
+    },
+    "pixel/themes/pixel/icons/schema.svg": {
+      "bytes": 1454,
+      "sha256": "871aa330c753a98ddb36221053e972243076dc6e09514317a4885cbd28902497"
+    },
+    "pixel/themes/pixel/icons/select_all.svg": {
+      "bytes": 1222,
+      "sha256": "df83f6a3fce29685723adcdc59984c6afa1bd6e0eb000747e3bcfef1d9908eb7"
+    },
+    "pixel/themes/pixel/icons/switches.svg": {
+      "bytes": 642,
+      "sha256": "d72c1ca60aafc1aa2275775e8f6c9057d6977fee76367bb36599acf30c3c72d5"
+    },
+    "pixel/themes/pixel/icons/symbol.svg": {
+      "bytes": 932,
+      "sha256": "bd3398976b267383461f81695e576965b8dae3b672e5dc934db89e4f4d7cece8"
+    },
+    "pixel/themes/pixel/icons/undo.svg": {
+      "bytes": 816,
+      "sha256": "a25cb1a52987f09425078cda99ffd0a29d9a60b362cfb7fd2b3ce20c0c50acae"
+    },
+    "pixel/themes/pixel/icons/voice.svg": {
+      "bytes": 874,
+      "sha256": "ed2d0659f3859674077478022f4d6310f6421c16a1e3987f337dabccd242f355"
+    },
+    "pixel/themes/pixel/key_icons/back.svg": {
+      "bytes": 411,
+      "sha256": "c38cae81e932336859e81d4b4872a32ce7f00141865b969b85c01a736c38a5a7"
+    },
+    "pixel/themes/pixel/key_icons/delete.svg": {
+      "bytes": 1396,
+      "sha256": "504f8cf18e2555d821afff2ac8f335337bb324b5a8c1aea95a0eb51bd54385ef"
+    },
+    "pixel/themes/pixel/key_icons/emoji.svg": {
+      "bytes": 1694,
+      "sha256": "7f5ed7b9069cd4113cfc24c7103ddb10354f93c914b0317ae35da697eb2d9e6b"
+    },
+    "pixel/themes/pixel/key_icons/globe.svg": {
+      "bytes": 1338,
+      "sha256": "c1910a6b82250078e6482af1b0e681a7c8dbcd02cd0d174a5566637f170f7291"
+    },
+    "pixel/themes/pixel/key_icons/retype.svg": {
+      "bytes": 1281,
+      "sha256": "3c0e6aa91324cfb755a3b3224f7ae9875bedc98ee545c5e3ac3682d3d6d174d7"
+    },
+    "pixel/themes/pixel/key_icons/shift.svg": {
+      "bytes": 1048,
+      "sha256": "ccbba7713c96308469598d116acb2dac524c89d436b1dd4db3d8a62b7cb69409"
+    },
+    "pixel/themes/pixel/logo.svg": {
+      "bytes": 1281,
+      "sha256": "36b179bdd0dd052ba05d048991a96db68703a9ecd342ace8965afa44e206c41b"
+    },
+    "pixel/themes/pixel/logo_dark.svg": {
+      "bytes": 1281,
+      "sha256": "453149ca536e2ba06ee8f9f929d25f266457ac557c7df839e7e210583fa40786"
+    },
+    "pixel/xime.custom.yaml": {
+      "bytes": 8545,
+      "sha256": "b4e1b8eff8c5a683d7bc2feea099927c83a485964c97dc5a7a89dd6131f20ba9"
+    },
+    "sougou/screenshots/0.jpg": {
+      "bytes": 274171,
+      "sha256": "67e2e11b7fd24aad02a5872b86661fcdcab254dc1d78851be4da9fabe89ddcae"
+    },
+    "sougou/screenshots/1.jpg": {
+      "bytes": 257566,
+      "sha256": "f10423ae7dc6cfdbe5e698a9036a849f35c58622f66467544963f98a2f3c52e8"
+    },
+    "sougou/screenshots/2.jpg": {
+      "bytes": 238509,
+      "sha256": "b85dbc9c0f002096c19d5b79734c38f816b73019570e16ceb87b6372c344de42"
+    },
+    "sougou/xime.custom.yaml": {
+      "bytes": 22508,
+      "sha256": "704e346ca3ec149212a4c4d107b3f94d03c228d4187742f26e4d6fdb61b68967"
+    },
+    "wetype/screenshots/0.jpg": {
+      "bytes": 297106,
+      "sha256": "1c40b8670d8a644a6f42039ae9901b8933615cb7aaeba7c5ecc7a822bcf74d5a"
+    },
+    "wetype/screenshots/1.jpg": {
+      "bytes": 287640,
+      "sha256": "6e58967b0ba07d282dcb7520d66ee33964dfec51b4dc256f6a12c74dc07873a3"
+    },
+    "wetype/screenshots/2.jpg": {
+      "bytes": 248290,
+      "sha256": "6ab301c520d3b62b36a998ec3e26b5ecbac6fca138419b17e2d6739d01782159"
+    },
+    "wetype/screenshots/3.jpg": {
+      "bytes": 262149,
+      "sha256": "42e56dc3f886d06ab5e06aa9c346647e074acd78757a9caf1c41272e22bf2324"
+    },
+    "wetype/xime.custom.yaml": {
+      "bytes": 19440,
+      "sha256": "bc9a15b97e96702163eb9c2d069839b3155a8abd684db7f1314462a8071dac78"
+    },
+    "wubi_compact/LICENSE": {
+      "bytes": 11357,
+      "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "wubi_compact/screenshots/0.jpg": {
+      "bytes": 348306,
+      "sha256": "fe703480e6de672e2a1213cb56bfe9bcadfc148d758843f8e36d7fb7212f003a"
+    },
+    "wubi_compact/xime.custom.yaml": {
+      "bytes": 10685,
+      "sha256": "30684dc7767d5a654031f3c38dfb7b3973a70140e2fd1012468c59b18dbe10a9"
+    }
+  }
+}

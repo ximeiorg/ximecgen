@@ -8,7 +8,8 @@ fn sample(name: &str) -> Value {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/samples")
         .join(name);
-    let yaml = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("读取 {} 失败: {}", path.display(), e));
+    let yaml = std::fs::read_to_string(&path)
+        .unwrap_or_else(|e| panic!("读取 {} 失败: {}", path.display(), e));
     parser::yaml_to_value(&yaml).unwrap()
 }
 
@@ -36,7 +37,9 @@ fn set_rows_on_config_without_layout() {
             ]}
         ]"#,
     );
-    let rows = config["keyboard"]["qwerty"]["layout"]["rows"].as_array().unwrap();
+    let rows = config["keyboard"]["qwerty"]["layout"]["rows"]
+        .as_array()
+        .unwrap();
     assert_eq!(rows.len(), 4);
     // 第三行含功能键 shift/delete
     assert_eq!(rows[2][0], json!("shift"));
@@ -60,7 +63,9 @@ fn merged_key_subarrays_survive_ops_and_roundtrip() {
     );
     let yaml = parser::value_to_yaml(&config).unwrap();
     let back: Value = parser::yaml_to_value(&yaml).unwrap();
-    let row0 = back["keyboard"]["qwerty"]["layout"]["rows"][0].as_array().unwrap();
+    let row0 = back["keyboard"]["qwerty"]["layout"]["rows"][0]
+        .as_array()
+        .unwrap();
     assert_eq!(row0[0], json!(["q", "w"]), "合并键子数组应原样保留");
     assert_eq!(row0[2], json!("t"));
 
@@ -81,7 +86,9 @@ fn row_add_and_remove_keys() {
     );
     let yaml = parser::value_to_yaml(&config).unwrap();
     let back: Value = parser::yaml_to_value(&yaml).unwrap();
-    let row3 = back["keyboard"]["qwerty"]["layout"]["rows"][3].as_array().unwrap();
+    let row3 = back["keyboard"]["qwerty"]["layout"]["rows"][3]
+        .as_array()
+        .unwrap();
     // 原行 [mode_change, comma, space, earth, enter]：移除 mode_change 后追加 voice
     assert_eq!(row3.first(), Some(&json!("comma")));
     assert_eq!(row3.last(), Some(&json!("voice")));
@@ -101,7 +108,10 @@ fn batch_ops_on_real_sample() {
         ]"#,
     );
     assert_eq!(config["metadata"]["app_name"], json!("Xime 定制版"));
-    assert_eq!(config["keyboard"]["qwerty"]["keys"]["q"]["swipe_up"]["action"], json!("commit"));
+    assert_eq!(
+        config["keyboard"]["qwerty"]["keys"]["q"]["swipe_up"]["action"],
+        json!("commit")
+    );
     assert_eq!(config["keyboard"]["key"]["spacing_x"], json!(4));
 
     let yaml = parser::value_to_yaml(&config).unwrap();
@@ -132,7 +142,11 @@ fn malformed_yaml_and_ops_are_errors() {
     )
     .unwrap();
     assert!(ops::apply_ops(&mut config, &parsed).is_err());
-    assert_eq!(config["metadata"]["app_name"], json!("改动"), "失败前已应用的 op 保留");
+    assert_eq!(
+        config["metadata"]["app_name"],
+        json!("改动"),
+        "失败前已应用的 op 保留"
+    );
     assert_eq!(
         config["keyboard"]["qwerty"]["layout"]["rows"], rows_before,
         "失败处的 op 不应产生修改"
@@ -153,10 +167,15 @@ fn rows_count_boundary() {
         ]}}}
     });
     let r = validator::validate(&five);
-    assert!(r.warnings.iter().all(|w| !w.contains("超过 5 行")), "5 行不应告警");
+    assert!(
+        r.warnings.iter().all(|w| !w.contains("超过 5 行")),
+        "5 行不应告警"
+    );
 
     let mut six = five.clone();
-    six["keyboard"]["qwerty"]["layout"]["rows"].as_array_mut().unwrap()
+    six["keyboard"]["qwerty"]["layout"]["rows"]
+        .as_array_mut()
+        .unwrap()
         .push(json!(["a"]));
     let r6 = validator::validate(&six);
     assert!(r6.warnings.iter().any(|w| w.contains("超过 5 行")));

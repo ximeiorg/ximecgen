@@ -1,0 +1,706 @@
+# Xime 特性目录（阶段 1.2 落库）
+#
+# 规格：docs/version-model.md §3（落库底稿）；锚点依据 docs/research/03-version-feature-matrix.md §3。
+# - path_patterns：JSON Pointer 段模式，段内 `*` 通配（如 `qwerty*`、`*_tablet`）；
+#   每个特性同时给出「结构节点精确模式」（/keyboard/t9）与「子树模式」（/keyboard/t9/*），
+#   供基座字段覆盖检查（check_base_coverage）与编辑器字段高亮（features_for_path）使用。
+# - preview_status：阶段 1 初稿大多 unsupported；dynamic/玻璃为 approximate（阶段 2 更新）。
+# - anchor_type：base-diff（基座键路径差分）/ kotlin-commit（解析器/渲染层提交）/ mixed。
+
+# ── 基础结构 / 合并语义 ──
+
+[[features]]
+id = "config.base-schema"
+name = "基础配置结构"
+category = "other"
+description = "metadata/xime_index/style/correction/fuzzy_pinyin 顶层结构；v2.4.2 metadata 取代 customization，旧 style PC 字段移除"
+introduced_in = "2.4.0"
+changed_in = [
+  { version = "2.4.2", note = "metadata 取代 customization" },
+]
+path_patterns = ["/metadata", "/metadata/*", "/xime_index", "/xime_index/*", "/style", "/style/*", "/correction", "/correction/*", "/fuzzy_pinyin", "/fuzzy_pinyin/*"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "fixtures/xime/base"
+
+[[features]]
+id = "config.field-fallback"
+name = "字段级 fallback 合并规则"
+category = "other"
+description = "custom→base→默认 逐字段回退；schemas 并集、style-only 保留手势；v3.4.1 起定型（整块替换→逐字段回退）"
+introduced_in = "2.8.0"
+changed_in = [
+  { version = "3.4.1", note = "合并规则定型：整块替换 → 逐字段回退" },
+]
+path_patterns = []
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "578ac4f0、KeysConfigHelper merge*"
+
+[[features]]
+id = "meta.version-constraint"
+name = "metadata.app_version 约束校验"
+category = "other"
+description = "仅警告；Xime checkVersionConstraint 支持 >= <= > < ^ ~ 简单比较，无操作符恒 true"
+introduced_in = "2.4.2"
+path_patterns = ["/metadata/app_version"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "checkVersionConstraint"
+
+# ── 主题 / 背景 ──
+
+[[features]]
+id = "theme.color-schemes"
+name = "配色方案体系"
+category = "theme"
+description = "primary 派生、亮暗 _dark 变体、选中态；v2.6.0 大扩容、v3.4.1 内置 special 暗色、v3.5.0 candidate_selected_bg、v3.7.0 文字色优先级"
+introduced_in = "2.4.0"
+changed_in = [
+  { version = "2.6.0", note = "主题大扩容（gradient/多色）" },
+  { version = "3.4.1", note = "内置主题 special_key_bg_color_dark 补齐" },
+  { version = "3.5.0", note = "candidate_selected_bg_color(_dark)" },
+  { version = "3.7.0", note = "按键文字色优先级" },
+]
+path_patterns = ["/color_schemes", "/color_schemes/*", "/style/color_scheme", "/style/color_scheme/*", "/style/dark_mode"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "KeyboardTheme.kt、mergeColorSchemes"
+
+[[features]]
+id = "theme.background-types"
+name = "键盘/键面/候选栏背景类型"
+category = "background"
+description = "solid/gradient/image + fit/overlay/angle；key_background/candidate_bar_background 解析但未绘制（Q-27 相关）"
+introduced_in = "2.6.0"
+path_patterns = [
+  "/color_schemes/*/keyboard_background",
+  "/color_schemes/*/key_background",
+  "/color_schemes/*/candidate_bar_background",
+]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "mixed"
+source_ref = "KeyboardBackground.kt、BackgroundConfig"
+
+[[features]]
+id = "theme.dynamic-color"
+name = "Material You 动态取色"
+category = "theme"
+description = "系统调色板派生；Android 12+；dynamic_color=true 时忽略静态字段；壁纸变更刷新"
+introduced_in = "2.5.0"
+path_patterns = ["/color_schemes/*/dynamic_color"]
+sections = ["*"]
+platforms = "android-only"
+preview_status = "approximate"
+anchor_type = "kotlin-commit"
+source_ref = "DynamicThemes.kt"
+
+[[features]]
+id = "theme.special-key-dark-colors"
+name = "内置主题特殊键暗色背景"
+category = "theme"
+description = "基座 v3.4.1 补齐 8 个 color_schemes/*/special_key_bg_color_dark"
+introduced_in = "3.4.1"
+path_patterns = ["/color_schemes/*/special_key_bg_color_dark"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "version-diffs v3.4.0→v3.4.1"
+
+# ── 键盘全局样式 ──
+
+[[features]]
+id = "keyboard.colors"
+name = "全局键盘颜色后备"
+category = "key-style"
+description = "key/special/text/candidate 八字段（+ candidate_bar_bg_color(_dark)，v3.7.3-dev 起生效）；keyboard_bg_color(_dark) 解析器不读（Q-27）"
+introduced_in = "2.4.0"
+changed_in = [
+  { version = "3.7.3-dev.eca73d57", note = "candidate_bar_bg_color(_dark) 新增并真正生效（此前死字段）" },
+]
+path_patterns = ["/keyboard/colors", "/keyboard/colors/*"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "KeyboardColorsConfig"
+
+[[features]]
+id = "keyboard.shadow"
+name = "按键阴影"
+category = "key-style"
+description = "enabled/elevation/shape_radius；v3.6.0 玻璃态禁用；elevation 0.5 解析失败回退 1（Q-14）"
+introduced_in = "2.4.0"
+changed_in = [
+  { version = "3.6.0", note = "玻璃态（key.alpha<100）下一律不画" },
+]
+path_patterns = ["/keyboard/shadow", "/keyboard/shadow/*"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "KeyboardShadowConfig、crispShadowColor"
+
+[[features]]
+id = "keyboard.button-layout"
+name = "按键布局模式 standard/compact"
+category = "key-style"
+description = "仅 26 键全键盘段；首发 v2.5.0-beta10；合并键段继承回退规则"
+introduced_in = "2.5.0"
+path_patterns = ["/keyboard/*/button_layout"]
+sections = ["qwerty", "full"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "ButtonLayout.fromValueOrNull"
+
+[[features]]
+id = "keyboard.spacing-overrides"
+name = "键间距与全局按键几何"
+category = "layout"
+description = "spacing_x/y 与按键盘覆盖；<键盘名>_tablet 整体替换（Q-23）；平板 QWERTY 固定 4/6；全局 corner_radius 同属本段"
+introduced_in = "2.8.0"
+changed_in = [
+  { version = "3.2.0", note = "*_tablet 设备档覆盖" },
+]
+path_patterns = ["/keyboard/key", "/keyboard/key/spacing_*", "/keyboard/key/*/spacing_*", "/keyboard/key/corner_radius", "/keyboard/key/*_tablet"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "KeyboardKeyConfig、mergeSpacingOverrides"
+
+[[features]]
+id = "keyboard.fonts"
+name = "自定义字体"
+category = "font"
+description = "key_font/key_label_font/candidate_font/comment_comment 四字段 + 路径规则 + ChaiPUA 回退；style 旧别名无效（Q-29）"
+introduced_in = "2.8.0"
+path_patterns = ["/keyboard/fonts", "/keyboard/fonts/*"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "AppFonts、mergeFontConfigs"
+
+[[features]]
+id = "keyboard.tablet-variants"
+name = "平板段 *_tablet"
+category = "tablet"
+description = "平板设备档整段替换与设备档；适用 qwerty/qwerty_en/number/common_symbols；T9/笔画/手写无整段变体"
+introduced_in = "3.2.0"
+path_patterns = ["/keyboard/*_tablet", "/keyboard/key/*_tablet"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "resolveQwertySection"
+
+# ── 布局 / 段 ──
+
+[[features]]
+id = "layout.sections"
+name = "keyboard section 段化"
+category = "layout"
+description = "qwerty/qwerty_en 分段；早期 3 行 rows/功能键硬编码在 v3.0 被新 schema 替换"
+introduced_in = "2.5.0"
+path_patterns = ["/keyboard/qwerty", "/keyboard/qwerty/*", "/keyboard/qwerty_en", "/keyboard/qwerty_en/*"]
+sections = ["qwerty", "qwerty_en"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "基座差分"
+
+[[features]]
+id = "layout.rows"
+name = "layout.rows 行布局"
+category = "layout"
+description = "数组/对象/标量/合并键组；最多 5 行、缺行补齐（Q-22）"
+introduced_in = "2.5.2"
+path_patterns = ["/keyboard/*/layout", "/keyboard/*/layout/rows"]
+sections = ["qwerty", "full"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "mergeRowsLayout"
+
+[[features]]
+id = "layout.merged-groups"
+name = "合并键布局 qwerty_14/17/18"
+category = "layout"
+description = "合组 id 拼接与默认手势（Q-19）；v3.5.1 补功能键键值"
+introduced_in = "2.8.2"
+changed_in = [
+  { version = "3.5.1", note = "功能键键值补全" },
+]
+path_patterns = ["/keyboard/qwerty_14", "/keyboard/qwerty_14/*", "/keyboard/qwerty_17", "/keyboard/qwerty_17/*", "/keyboard/qwerty_18", "/keyboard/qwerty_18/*"]
+sections = ["full"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "rowListToKeyIds"
+
+[[features]]
+id = "layout.schemas-binding"
+name = "section schemas 方案绑定"
+category = "layout"
+description = "keyboard.<section>.schemas 并集追加；v3.0 起不再按方案名猜布局；任意段名/多 T9 笔画变体（Q-09）"
+introduced_in = "2.8.6"
+path_patterns = ["/keyboard/*/schemas"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "parseSchemaBindingsYamlText"
+
+[[features]]
+id = "layout.new-schema-v3"
+name = "新版键盘 schema（破坏性）"
+category = "layout"
+description = "功能键全面可配、宽高/手势重构；旧 `'` 逗号/长按数组/3 行 rows 迁移（Q-18）"
+introduced_in = "3.0.0"
+path_patterns = ["/keyboard/*/keys", "/keyboard/*/keys/*"]
+sections = ["qwerty", "full"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "mixed"
+source_ref = "v1/v2 文档、03-version-feature-matrix §3"
+
+[[features]]
+id = "layout.section-type"
+name = "section type 声明"
+category = "layout"
+description = "full/t9/stroke/handwriting/columns；显式优先于段名推断；未知告警回退"
+introduced_in = "3.1.0"
+path_patterns = ["/keyboard/*/type"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "parseSectionTypesYamlText、sectionKindOf"
+
+[[features]]
+id = "layout.panels-config"
+name = "number/common_symbols 面板布局"
+category = "panel"
+description = "columns left 键柱/固定 0.8/3.4/0.8；common_symbols 中文形态/`symbol` 间距怪癖（Q-01/Q-20）"
+introduced_in = "3.2.0"
+path_patterns = ["/keyboard/number", "/keyboard/number/*", "/keyboard/common_symbols", "/keyboard/common_symbols/*"]
+sections = ["number", "common_symbols"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "PanelKeyboardLayout.kt"
+
+[[features]]
+id = "layout.row-align-columns"
+name = "行宽与对齐策略"
+category = "layout"
+description = "row_align uniform/stretch、columns 参考列数、行级 align+width；含功能键行铺满"
+introduced_in = "3.3.0"
+path_patterns = ["/keyboard/*/layout/row_align", "/keyboard/*/layout/columns", "/keyboard/*/layout/rows"]
+sections = ["full"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "rowWidthFraction、c499ddb4"
+
+[[features]]
+id = "layout.merged-section-functions"
+name = "合并键段功能键键值补全"
+category = "layout"
+description = "qwerty_14/17/18 功能键 delete/enter/mode_change/shift/space（基座 +15 路径）"
+introduced_in = "3.5.1"
+path_patterns = ["/keyboard/qwerty_1*/keys/*"]
+sections = ["full"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "52613060、version-diffs v3.5.0→v3.5.1"
+
+[[features]]
+id = "layout.numbers-pad"
+name = "大写数字方案专用键盘 numbers_pad"
+category = "layout"
+description = "full 段、schemas:[numbers]、row_align:stretch、4 行单位行"
+introduced_in = "3.6.0"
+path_patterns = ["/keyboard/numbers_pad", "/keyboard/numbers_pad/*"]
+sections = ["full"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "987884a8"
+
+# ── 手势 / 动作 ──
+
+[[features]]
+id = "gesture.schema-v3"
+name = "7 手势槽 + 字符串简写 + display/bubble 独立"
+category = "gesture"
+description = "tap/double_tap/long_press/swipe_* 七槽；动作系统重构/决定手势；double_tap 仅 shift（Q-11）；values≤10；unknown 降级"
+introduced_in = "3.0.0"
+changed_in = [
+  { version = "3.2.1", note = "long_press 直写单动作 + 气泡控制" },
+]
+path_patterns = [
+  "/keyboard/*/keys/*/tap",
+  "/keyboard/*/keys/*/double_tap",
+  "/keyboard/*/keys/*/long_press",
+  "/keyboard/*/keys/*/swipe_up",
+  "/keyboard/*/keys/*/swipe_down",
+  "/keyboard/*/keys/*/swipe_left",
+  "/keyboard/*/keys/*/swipe_right",
+]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "KeyBinding.kt、docs/gesture-model.md"
+
+[[features]]
+id = "gesture.long-press-direct"
+name = "long_press 直写单动作"
+category = "gesture"
+description = "单项 bubble:false 不弹气泡直接执行；多项忽略 bubble:false"
+introduced_in = "3.2.1"
+path_patterns = ["/keyboard/*/keys/*/long_press"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "parseLongPress、9a8b196b"
+
+[[features]]
+id = "gesture.actions-presets"
+name = "keyboard.actions 预设与 {use} 引用"
+category = "action"
+description = "预设不可嵌套、缺省 commit、未知 use 降级（Q-25）"
+introduced_in = "3.0.0"
+path_patterns = ["/keyboard/actions", "/keyboard/actions/*"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "parseKeyboardActionsYamlText"
+
+[[features]]
+id = "action.registry"
+name = "动作/命令闭集"
+category = "action"
+description = "27 动作 + 9 命令（含内部 commit_literal_digit）；未知日志告警"
+introduced_in = "3.0.0"
+path_patterns = []
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "GestureAction.kt、KeyActionRegistry.kt、docs/action-registry.md"
+
+# ── 按键级样式 / 音效 ──
+
+[[features]]
+id = "key.appearance-override"
+name = "按键级外观覆盖"
+category = "key-style"
+description = "圆角/背景/暗色背景；仅外观字段覆盖保留原手势（style-only），写行为字段整键替换（Q-12）"
+introduced_in = "3.5.0"
+path_patterns = [
+  "/keyboard/*/keys/*/corner_radius",
+  "/keyboard/*/keys/*/background",
+  "/keyboard/*/keys/*/background_dark",
+]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "KeyStyle.kt、mergeKeyBinding、abda05ac"
+
+[[features]]
+id = "key.theme-color-tokens"
+name = "按键主题色记号"
+category = "key-style"
+description = "background/background_dark 支持 accent/primary/special/key/keyboard 记号（theme. 前缀），大小写不敏感"
+introduced_in = "3.5.0"
+path_patterns = [
+  "/keyboard/*/keys/*/background",
+  "/keyboard/*/keys/*/background_dark",
+]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "parseKeyColor、f08fcf28"
+
+[[features]]
+id = "key.text-color-override"
+name = "按键级文字色"
+category = "key-style"
+description = "text_color(_dark)；显式优先；无显式按背景亮度自动对比（>0.5→#202124 否则 #E8EAED）"
+introduced_in = "3.7.0"
+path_patterns = [
+  "/keyboard/*/keys/*/text_color",
+  "/keyboard/*/keys/*/text_color_dark",
+]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "KeyStyle.kt、4283cfb6"
+
+[[features]]
+id = "key.scope-panels-t9-stroke-handwriting"
+name = "按键级配色作用范围扩展"
+category = "key-style"
+description = "扩展至面板/T9/笔画/手写；T9/笔画仅背景+文字色（圆角不支持）；手写完整"
+introduced_in = "3.7.0"
+path_patterns = [
+  "/keyboard/number/keys/*",
+  "/keyboard/common_symbols/keys/*",
+  "/keyboard/t9/keys/*",
+  "/keyboard/stroke/keys/*",
+  "/keyboard/handwriting/keys/*",
+]
+sections = ["number", "common_symbols", "t9", "stroke", "handwriting"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "4283cfb6、config-spec §6"
+
+[[features]]
+id = "key.sound"
+name = "按键音效"
+category = "sound"
+description = "keys.<id>.sound：内置名 standard/delete/space/enter、none、相对 rime/ 路径；单文件≤256KB/≤2s/≤48 个/总≤2MB；失败回退"
+introduced_in = "3.7.3-dev.b9e7b678"
+path_patterns = ["/keyboard/*/keys/*/sound"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "KeySoundConfig.kt、b9e7b678"
+
+[[features]]
+id = "key.icon-override"
+name = "按键级图标覆盖"
+category = "key-style"
+description = "keys.<id>.icon：键面图标（相对 rime/ 的单色 SVG/PNG/WebP）；仅写 icon 属外观覆盖，保留该键原有手势；适用于 shift/delete/earth、数字面板 back/emoji/delete、常用符号面板 delete、九键 earth/delete/clear 等图标键"
+introduced_in = "3.7.3-dev.eca73d57"
+path_patterns = ["/keyboard/*/keys/*/icon"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "KeyBinding.kt（icon）、KeyboardLayout.kt、eca73d57"
+
+[[features]]
+id = "candidate-bar.background-color"
+name = "候选栏底色（三级回退）"
+category = "theme"
+description = "候选栏底色 color_schemes.<scheme>.candidate_bar_bg_color(_dark) → 全局 keyboard.colors 同名字段 → 透明（透出键盘背景）；旧版为死字段（Q-27/Q-33），v3.7.3-dev 起真正生效；scheme 无字段时回退全局"
+introduced_in = "3.7.3-dev.eca73d57"
+changed_in = [
+  { version = "3.7.3-dev.eca73d57", note = "keyboard.colors.candidate_bar_bg_color(_dark) 新增 + 三级回退生效（此前死字段）" },
+]
+path_patterns = [
+  "/color_schemes/*/candidate_bar_bg_color",
+  "/color_schemes/*/candidate_bar_bg_color_dark",
+  "/keyboard/colors/candidate_bar_bg_color",
+  "/keyboard/colors/candidate_bar_bg_color_dark",
+]
+sections = ["*"]
+platforms = "both"
+preview_status = "replicated"
+anchor_type = "kotlin-commit"
+source_ref = "KeyboardTheme.getCandidateBarBackgroundColor、afb2dd43"
+
+[[features]]
+id = "candidate-bar.icons"
+name = "候选栏图标自定义"
+category = "other"
+description = "xime.custom.yaml 顶层 candidate_bar_icons：logo/logo_dark/logo_background/toolbar_icon_tint/toolbar_icons(_dark)；路径规则同主题图片，失败回退内置图标；字段级合并（图标映射按 id 合并）"
+introduced_in = "3.7.3-dev.eca73d57"
+path_patterns = ["/candidate_bar_icons", "/candidate_bar_icons/*"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "CandidateBarIconsConfig、CandidateBarIcons.kt、eca73d57"
+
+# ── 面板 / T9 / 笔画 / 手写 ──
+
+[[features]]
+id = "panel.number-common-symbols"
+name = "数字/常用符号面板行为"
+category = "panel"
+description = "columns/full、功能键、back 记忆、动作覆盖；number 三列固定比例；common_symbols 中文形态/半角例外；back 换位（Q-20）"
+introduced_in = "3.2.0"
+path_patterns = ["/keyboard/number/*", "/keyboard/common_symbols/*"]
+sections = ["number", "common_symbols"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "PanelKeyboardLayout.kt、8bcfd014"
+
+[[features]]
+id = "t9.config"
+name = "九键配置"
+category = "t9"
+description = "三列 layout/keys/side_symbols/默认键面与长按；v3.0 起支持 T9 keys 手势；多 type:t9 变体；不支持 button_layout/按键圆角"
+introduced_in = "2.8.0"
+changed_in = [
+  { version = "3.0.0", note = "T9 keys 手势配置" },
+]
+path_patterns = ["/keyboard/t9", "/keyboard/t9/*"]
+sections = ["t9"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "T9KeyboardLayout.kt、parseKeyboardT9YamlPartial"
+
+[[features]]
+id = "t9.appearance"
+name = "九键按键级配色"
+category = "t9"
+description = "按键级背景/文字色（含 candidates/功能键）；圆角仍沿用 keyboard.key"
+introduced_in = "3.7.0"
+path_patterns = ["/keyboard/t9/keys/*"]
+sections = ["t9"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "4283cfb6、styleFor"
+
+[[features]]
+id = "stroke.config"
+name = "笔画键盘配置"
+category = "stroke"
+description = "标签 id/side_symbols/默认上滑数字/功能键；id 随语言（分词/英）；side_symbols 默认 `。？！~`；不支持 button_layout"
+introduced_in = "2.8.2"
+path_patterns = ["/keyboard/stroke", "/keyboard/stroke/*"]
+sections = ["stroke"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "StrokeKeyboardLayout.kt、Q-16"
+
+[[features]]
+id = "stroke.appearance"
+name = "笔画按键级配色"
+category = "stroke"
+description = "按键级背景/文字色 + side_symbols 整块面板配色；圆角不支持"
+introduced_in = "3.7.0"
+path_patterns = ["/keyboard/stroke/keys/*"]
+sections = ["stroke"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "4283cfb6、styleFor"
+
+[[features]]
+id = "handwriting.config"
+name = "手写键盘配置"
+category = "handwriting"
+description = "schemas + 按键级外观（右列标点/底栏）；v3.7.0 完整支持（圆角/背景/文字色）；底部顺序/权重见 Q-32"
+introduced_in = "2.8.6"
+changed_in = [
+  { version = "3.7.0", note = "按键级外观完整支持" },
+]
+path_patterns = ["/keyboard/handwriting", "/keyboard/handwriting/*"]
+sections = ["handwriting"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "HandwritingKeyboardLayout.kt、4283cfb6"
+
+# ── 玻璃 ──
+
+[[features]]
+id = "glass.key-alpha-rim"
+name = "键帽玻璃 alpha/rim"
+category = "glass"
+description = "alpha/alpha_dark（只压低不抬高）、rim 高光边、玻璃态阴影禁用/按压压暗"
+introduced_in = "3.6.0"
+path_patterns = ["/keyboard/key/alpha", "/keyboard/key/alpha_dark", "/keyboard/key/rim"]
+sections = ["*"]
+platforms = "both"
+preview_status = "approximate"
+anchor_type = "kotlin-commit"
+source_ref = "KeyButton.kt、GlassRim.kt、269433dc"
+
+[[features]]
+id = "glass.key-background-image"
+name = "键帽九宫格背景图"
+category = "key-style"
+description = "keyboard.key.background_image(_dark)：键帽背景图（.9.png，路径规则同主题图片）；先铺纯色键帽底再叠图，透明区露出底色（保留按键级配色），固定角 1:1 最近邻；按压/高亮叠黑色遮罩；未配置沿用纯色；_dark 未配置回退 background_image"
+introduced_in = "3.7.3-dev.eca73d57"
+path_patterns = ["/keyboard/key/background_image", "/keyboard/key/background_image_dark"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "KeyBackground.keyFaceBackground、KeysConfigHelper.kt（工作区未提交）"
+
+[[features]]
+id = "glass.background"
+name = "键盘底板玻璃 keyboard.background"
+category = "background"
+description = "alpha/alpha_dark/blur_radius/corner_radius；内部类名 KeyboardGlassConfig（注释写 keyboard.glass，Q-08）；blur 依赖系统窗口模糊"
+introduced_in = "3.6.0"
+path_patterns = ["/keyboard/background", "/keyboard/background/*"]
+sections = ["*"]
+platforms = "both"
+preview_status = "approximate"
+anchor_type = "kotlin-commit"
+source_ref = "parseKeyboardGlassYamlText、KeyboardBackground.kt"
+
+# ── 非视觉 ──
+
+[[features]]
+id = "style.inherit-default-color-schemes"
+name = "继承内置默认配色列表"
+category = "other"
+description = "style.inherit_default_color_schemes：custom 声明 color_schemes 时主题设置是否同时保留内置默认配色（默认只显示布局自带配色；仅影响 Xime 主题设置列表，不影响预览）"
+introduced_in = "3.7.3-dev.eca73d57"
+path_patterns = ["/style/inherit_default_color_schemes"]
+sections = ["*"]
+platforms = "android-only"
+preview_status = "unsupported"
+anchor_type = "kotlin-commit"
+source_ref = "KeysConfigHelper.StyleConfig、KeyboardTheme.kt（工作区未提交）"
+
+[[features]]
+id = "nonvisual.correction-schemas"
+name = "邻键纠错方案白名单"
+category = "other"
+description = "correction.schemas 基座 ∪ custom 并集；非视觉"
+introduced_in = "3.2.0"
+path_patterns = ["/correction/schemas"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "correctionSchemas"
+
+[[features]]
+id = "nonvisual.fuzzy-pinyin"
+name = "模糊拼音方案白名单"
+category = "other"
+description = "fuzzy_pinyin.schemas 基座 ∪ custom 并集；非视觉"
+introduced_in = "3.5.0"
+path_patterns = ["/fuzzy_pinyin/schemas"]
+sections = ["*"]
+platforms = "both"
+preview_status = "unsupported"
+anchor_type = "base-diff"
+source_ref = "fuzzyPinyinSchemas、166b377e"

@@ -1,0 +1,13 @@
+[package]
+name = "xime-device-link"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "设备推送抽象与协议客户端（计划 §3.6、docs/device-push.md）"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+[lints]
+workspace = true
