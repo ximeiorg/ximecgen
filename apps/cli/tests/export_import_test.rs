@@ -236,3 +236,133 @@ fn import_bad_xly() {
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("xly"));
 }
+
+/// export --prune / --apply-app-version（与 GUI 导出弹窗同源，只作用导出值）。
+#[test]
+fn export_prune_and_app_version() {
+    let root = tmp_dir("prune");
+    let dir = root.join("proj");
+    // 空白工程（latest 目标 → skeleton app_version ">=3.7"）+ 3.7.0 新字段
+    let out = run(&["project", "init", dir.to_str().unwrap()]);
+    assert!(out.status.success());
+    let out = run(&[
+        "doc",
+        "set",
+        dir.to_str().unwrap(),
+        "--key",
+        "keyboard.qwerty.keys.q.text_color",
+        "--value",
+        "\"#FF0000\"",
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let out = run(&[
+        "doc",
+        "set",
+        dir.to_str().unwrap(),
+        "--key",
+        "metadata.app_version",
+        "--value",
+        "\"\u{3e}=3.7\"",
+    ]);
+    assert!(out.status.success());
+
+    // 仅 --apply-app-version：目标 3.5.0 → 建议 ">=3.5" 应用；不 prune 则字段保留
+    let out_yaml = root.join("out-appver.yaml");
+    let out = run(&[
+        "--json",
+        "export",
+        dir.to_str().unwrap(),
+        "--target",
+        "3.5.0",
+        "--apply-app-version",
+        "-o",
+        out_yaml.to_str().unwrap(),
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = json_of(&out);
+    assert_eq!(data["target"], "3.5.0");
+    assert_eq!(data["appVersion"]["satisfied"], false);
+    assert_eq!(data["appVersion"]["suggested"], ">=3.5");
+    assert_eq!(data["appVersion"]["applied"], true);
+    assert_eq!(data["prune"]["requested"], false);
+    let yaml = std::fs::read_to_string(&out_yaml).unwrap();
+    let value = parse_yaml(&yaml);
+    assert_eq!(
+        value["metadata"]["app_version"], ">=3.5",
+        "导出值应带建议: {yaml}"
+    );
+    assert!(
+        value["keyboard"]["qwerty"]["keys"]["q"]
+            .get("text_color")
+            .is_some(),
+        "未 prune 应保留: {yaml}"
+    );
+
+    // --prune：text_color（key.text-color-override @ 3.7.0）被清理
+    let out = run(&[
+        "--json",
+        "export",
+        dir.to_str().unwrap(),
+        "--target",
+        "3.5.0",
+        "--prune",
+        "--apply-app-version",
+        "-o",
+        out_yaml.to_str().unwrap(),
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = json_of(&out);
+    assert_eq!(data["prune"]["requested"], true);
+    assert!(data["prune"]["count"].as_u64().unwrap() >= 1, "{data}");
+    let removed = data["prune"]["removed"].as_array().unwrap();
+    assert!(
+        removed
+            .iter()
+            .any(|u| u["path"] == "/keyboard/qwerty/keys/q/text_color"),
+        "{removed:?}"
+    );
+    assert!(
+        data["warnings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|w| w["kind"] == "unsupported"),
+        "{data}"
+    );
+    let yaml = std::fs::read_to_string(&out_yaml).unwrap();
+    let value = parse_yaml(&yaml);
+    assert!(
+        value["keyboard"]["qwerty"]["keys"]["q"]
+            .get("text_color")
+            .is_none(),
+        "prune 后应清理: {yaml}"
+    );
+    assert_eq!(value["metadata"]["app_version"], ">=3.5");
+    // 工程本体仍保留 text_color（导出不回写）
+    let check = run(&[
+        "--json",
+        "doc",
+        "get",
+        dir.to_str().unwrap(),
+        "--key",
+        "keyboard.qwerty.keys.q.text_color",
+    ]);
+    assert!(check.status.success());
+    let got = json_of(&check);
+    assert!(
+        got.to_string().contains("FF0000") || got.to_string().contains("16711680"),
+        "{got}"
+    );
+}

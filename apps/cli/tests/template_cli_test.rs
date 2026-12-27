@@ -185,3 +185,35 @@ fn count_ogg(dir: &std::path::Path) -> usize {
     }
     n
 }
+
+/// --query 过滤（id/标题/描述/标签子串，大小写不敏感）。
+#[test]
+fn template_list_query() {
+    let out = run(&["--json", "template", "list", "--query", "PIANO"]);
+    assert!(out.status.success());
+    let data = json_of(&out);
+    let count = data["count"].as_u64().unwrap();
+    assert!(count >= 1, "piano 应命中: {data}");
+    assert_eq!(data["query"], "PIANO");
+    assert!(data["total"].as_u64().unwrap() >= count);
+    let templates = data["templates"].as_array().unwrap();
+    assert!(templates.iter().any(|t| t["id"] == "piano"));
+    // 全部命中项至少一个字段含关键词
+    for t in templates {
+        let blob = format!(
+            "{} {} {} {}",
+            t["id"].as_str().unwrap_or(""),
+            t["title"].as_str().unwrap_or(""),
+            t["description"].as_str().unwrap_or(""),
+            serde_json::to_string(&t["tags"]).unwrap_or_default()
+        )
+        .to_lowercase();
+        assert!(blob.contains("piano"), "{t} 不含 piano");
+    }
+    // 无命中 → count 0
+    let out = run(&["--json", "template", "list", "--query", "zzz-nope"]);
+    assert!(out.status.success());
+    let data = json_of(&out);
+    assert_eq!(data["count"], 0);
+    assert_eq!(data["templates"].as_array().unwrap().len(), 0);
+}

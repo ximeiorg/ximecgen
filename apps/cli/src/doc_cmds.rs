@@ -1,10 +1,19 @@
-//! `doc` 子命令：get / set / remove / apply / resolve / validate / compat / diff / describe / schema / actions。
+//! `doc` 子命令：get / set / remove / apply / replace / format / resolve / validate /
+//! compat / diff / describe / schema / actions。
+//!
+//! key/value 编辑（parity plan §3.1/§4.2，M2）：`--key` YAML 键路径（与 `--pointer`
+//! 互斥）；set 值按 YAML/JSON 解析并过共享字段提交 [`fieldcommit::commit_value`]（与桌面
+//! formui 写回同源）；写入类 `--dry-run` 按 §3.4 冻结格式输出 diff；可选
+//! `--expect-sha256` 乐观锁。
 
 use std::path::PathBuf;
 
 use clap::Subcommand;
 use serde_json::{json, Value};
-use xime_config_core::{bases, compat, gesture, ops, parser, resolved, validator};
+use xime_config_core::keypath::KeySeg;
+use xime_config_core::{
+    bases, compat, fieldcommit, gesture, keypath, ops, parser, resolved, validator,
+};
 use xime_versions::Catalog as VersionsCatalog;
 
 use crate::project_cmds::{resolve_target, Target};
@@ -12,23 +21,29 @@ use crate::{CliError, Output};
 
 #[derive(Subcommand)]
 pub enum DocCommand {
-    /// 读取文档（整体或 JSON Pointer）
+    /// 读取文档（整体、JSON Pointer 或 `--key` YAML 键路径）
     Get {
         /// 工程目录 / yaml 文件 / `-`
         target: String,
-        /// JSON Pointer（缺省整体）
+        /// JSON Pointer（与 --key 互斥；缺省整体）
         #[arg(long)]
         pointer: Option<String>,
+        /// YAML 键路径（如 keyboard.rows[0][2]、metadata["app.version"]）
+        #[arg(long)]
+        key: Option<String>,
         /// 输出格式
         #[arg(long, default_value = "yaml")]
         format: String,
     },
-    /// 设置字段
+    /// 设置字段（值过共享字段提交：hex/标量/平台/剪枝，与桌面表单同源）
     Set {
         target: String,
-        /// JSON Pointer
+        /// JSON Pointer（与 --key 互斥）
         #[arg(long)]
-        pointer: String,
+        pointer: Option<String>,
+        /// YAML 键路径（与 --pointer 互斥）
+        #[arg(long)]
+        key: Option<String>,
         /// 值（JSON/YAML 文本、@file 或 `-` stdin）
         #[arg(long)]
         value: String,
@@ -41,16 +56,32 @@ pub enum DocCommand {
         /// 原子写
         #[arg(long)]
         atomic: bool,
+        /// 只输出 diff 不落盘（§3.4 冻结格式）
+        #[arg(long)]
+        dry_run: bool,
+        /// 写前比对文件 sha256（乐观锁）
+        #[arg(long)]
+        expect_sha256: Option<String>,
     },
     /// 删除字段
     Remove {
         target: String,
+        /// JSON Pointer（与 --key 互斥）
         #[arg(long)]
-        pointer: String,
+        pointer: Option<String>,
+        /// YAML 键路径（与 --pointer 互斥）
+        #[arg(long)]
+        key: Option<String>,
         #[arg(short, long)]
         output: Option<String>,
         #[arg(long)]
         atomic: bool,
+        /// 只输出 diff 不落盘（§3.4 冻结格式）
+        #[arg(long)]
+        dry_run: bool,
+        /// 写前比对文件 sha256（乐观锁）
+        #[arg(long)]
+        expect_sha256: Option<String>,
     },
     /// 批量应用 ops（set/add/remove/insert/replace/rename）
     Apply {
@@ -58,13 +89,44 @@ pub enum DocCommand {
         /// ops JSON 文件 / @file / `-`
         #[arg(long)]
         ops: Option<String>,
-        /// 只输出结果不落盘
+        /// 只输出 diff 不落盘（§3.4 冻结格式）
         #[arg(long)]
         dry_run: bool,
         #[arg(short, long)]
         output: Option<String>,
         #[arg(long)]
         atomic: bool,
+        /// 写前比对文件 sha256（乐观锁）
+        #[arg(long)]
+        expect_sha256: Option<String>,
+    },
+    /// 整篇 YAML 替换（先解析 + validate 通过才落盘）
+    Replace {
+        target: String,
+        /// YAML 文件 / @file / `-` stdin
+        #[arg(long)]
+        file: String,
+        /// 只输出 diff 不落盘（§3.4 冻结格式）
+        #[arg(long)]
+        dry_run: bool,
+        #[arg(short, long)]
+        output: Option<String>,
+        #[arg(long)]
+        atomic: bool,
+        /// 写前比对文件 sha256（乐观锁）
+        #[arg(long)]
+        expect_sha256: Option<String>,
+    },
+    /// 规范化写回（与 GUI「格式化」同源；幂等，不丢资源）
+    Format {
+        target: String,
+        #[arg(short, long)]
+        output: Option<String>,
+        #[arg(long)]
+        atomic: bool,
+        /// 写前比对文件 sha256（乐观锁）
+        #[arg(long)]
+        expect_sha256: Option<String>,
     },
     /// 基座 + custom 合并 → Resolved 强类型
     Resolve {
@@ -130,15 +192,29 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
         DocCommand::Get {
             target,
             pointer,
+            key,
             format,
         } => {
             let tgt = resolve_target(&target, None)?;
             let value = tgt.custom_value()?;
-            let out = match &pointer {
-                Some(p) => ops::get_by_pointer(&value, p).cloned().ok_or_else(|| {
-                    CliError::not_found(format!("路径不存在: {p}")).with_path(p.clone())
-                })?,
-                None => value,
+            let out = match (key.as_deref(), pointer.as_deref()) {
+                (Some(k), None) => {
+                    let segs = parse_key_arg(k)?;
+                    let ptr = keypath::segs_to_pointer(&segs);
+                    keypath::get_value(&value, &segs).cloned().ok_or_else(|| {
+                        CliError::not_found(format!("路径不存在: {k}")).with_path(ptr)
+                    })?
+                }
+                (None, Some(p)) => ops::get_by_pointer(&value, p)
+                    .cloned()
+                    .ok_or_else(|| CliError::not_found(format!("路径不存在: {p}")).with_path(p))?,
+                (Some(_), Some(_)) => {
+                    return Err(CliError::new(
+                        "usage",
+                        "--key 与 --pointer 互斥（任选其一）",
+                    ));
+                }
+                (None, None) => value,
             };
             let text = crate::value_text(&out, &format)?;
             Ok(Output { data: out, text })
@@ -146,13 +222,18 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
         DocCommand::Set {
             target,
             pointer,
+            key,
             value,
             r#type,
             output,
             atomic,
+            dry_run,
+            expect_sha256,
         } => {
             let tgt = resolve_target(&target, None)?;
-            let mut doc = tgt.custom_value()?;
+            let (path, segs) = resolve_key_pointer(key.as_deref(), pointer.as_deref())?;
+            check_expect_sha256(&tgt, expect_sha256.as_deref())?;
+            let before = tgt.custom_value()?;
             let raw = if value == "-" {
                 crate::read_source("-")?
             } else if let Some(file) = value.strip_prefix('@') {
@@ -161,43 +242,59 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
             } else {
                 value.clone()
             };
-            let parsed = crate::parse_value_arg(raw.trim_end(), &r#type)?;
-            ops::apply_ops(
-                &mut doc,
-                &[ops::Op {
-                    op: "set".into(),
-                    path: pointer.clone(),
-                    value: Some(parsed),
-                }],
-            )
-            .map_err(|e| CliError::new("apply", e).with_path(pointer.clone()))?;
+            let parsed = fieldcommit::parse_commit_value(raw.trim_end(), &r#type)
+                .map_err(|e| CliError::new("bad-value", e).with_path(path.clone()))?;
+            // 共享字段提交（parity plan §3.1）：与桌面 formui 写回同一函数
+            let descriptors = parser::get_field_descriptors();
+            let ctx = fieldcommit::FieldCtx::from_descriptor(
+                &path,
+                parser::descriptor_for_path(&descriptors, &path),
+            );
+            let old = ops::get_by_pointer(&before, &path).cloned();
+            let outcome = fieldcommit::commit_value(old.as_ref(), parsed, &ctx);
+            let warnings = outcome.warnings.clone();
+            let committed = outcome.into_value();
+            let pruned = committed.is_none();
+            let mut doc = before.clone();
+            // 剪枝但键本就不存在 → 无操作（keypath remove 是严格语义）
+            if !(pruned && old.is_none()) {
+                write_at(&mut doc, &path, segs.as_deref(), committed)?;
+            }
+            if dry_run {
+                return Ok(dry_run_output(&before, &doc, json!({ "path": path })));
+            }
             tgt_write(&tgt, &doc, output.as_deref(), atomic)?;
             Ok(Output {
-                data: json!({ "path": pointer, "ok": true }),
-                text: format!("{pointer} 已设置"),
+                data: json!({ "path": path, "ok": true, "warnings": warnings }),
+                text: if pruned {
+                    format!("{path} 已删除（空值剪枝）")
+                } else {
+                    format!("{path} 已设置")
+                },
             })
         }
         DocCommand::Remove {
             target,
             pointer,
+            key,
             output,
             atomic,
+            dry_run,
+            expect_sha256,
         } => {
             let tgt = resolve_target(&target, None)?;
-            let mut doc = tgt.custom_value()?;
-            ops::apply_ops(
-                &mut doc,
-                &[ops::Op {
-                    op: "remove".into(),
-                    path: pointer.clone(),
-                    value: None,
-                }],
-            )
-            .map_err(|e| CliError::new("apply", e).with_path(pointer.clone()))?;
+            let (path, segs) = resolve_key_pointer(key.as_deref(), pointer.as_deref())?;
+            check_expect_sha256(&tgt, expect_sha256.as_deref())?;
+            let before = tgt.custom_value()?;
+            let mut doc = before.clone();
+            write_at(&mut doc, &path, segs.as_deref(), None)?;
+            if dry_run {
+                return Ok(dry_run_output(&before, &doc, json!({ "path": path })));
+            }
             tgt_write(&tgt, &doc, output.as_deref(), atomic)?;
             Ok(Output {
-                data: json!({ "path": pointer, "ok": true }),
-                text: format!("{pointer} 已删除"),
+                data: json!({ "path": path, "ok": true }),
+                text: format!("{path} 已删除"),
             })
         }
         DocCommand::Apply {
@@ -206,20 +303,26 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
             dry_run,
             output,
             atomic,
+            expect_sha256,
         } => {
             let tgt = resolve_target(&target, None)?;
             let mut doc = tgt.custom_value()?;
             let ops_arg = ops.ok_or_else(|| CliError::new("usage", "缺少 --ops"))?;
             let ops_text = crate::read_source(&ops_arg)?;
             let parsed = ops::parse_ops(&ops_text).map_err(CliError::new_parse)?;
+            check_expect_sha256(&tgt, expect_sha256.as_deref())?;
             if dry_run {
                 let mut draft = doc.clone();
                 ops::apply_ops(&mut draft, &parsed).map_err(CliError::new_apply)?;
-                let yaml = parser::value_to_yaml(&draft)
-                    .map_err(|e| CliError::new("parse", format!("{e}")))?;
+                let report = fieldcommit::diff_report(&doc, &draft);
+                // data = 结果文档 + dryRun 报告（§3.4：data.dryRun 为冻结形态）
+                let mut data = draft;
+                if let Value::Object(m) = &mut data {
+                    m.insert("dryRun".into(), report.to_json());
+                }
                 Ok(Output {
-                    data: draft,
-                    text: yaml,
+                    data,
+                    text: diff_text(&report),
                 })
             } else {
                 ops::apply_ops(&mut doc, &parsed).map_err(CliError::new_apply)?;
@@ -229,6 +332,58 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
                     text: format!("已应用 {} 条操作", parsed.len()),
                 })
             }
+        }
+        DocCommand::Replace {
+            target,
+            file,
+            dry_run,
+            output,
+            atomic,
+            expect_sha256,
+        } => {
+            let tgt = resolve_target(&target, None)?;
+            check_expect_sha256(&tgt, expect_sha256.as_deref())?;
+            let before = tgt.custom_value()?;
+            let text = crate::read_source(&file)?;
+            let value =
+                parser::yaml_to_value(&text).map_err(|e| CliError::new("parse", format!("{e}")))?;
+            // 先校验后写（§3.1）：解析 + validate 通过才落盘
+            let result = validator::validate(&value);
+            if !result.valid {
+                let first = result
+                    .errors
+                    .first()
+                    .map(|e| format!("{}: {}", e.path, e.message))
+                    .unwrap_or_default();
+                return Err(
+                    CliError::new("validate", format!("替换校验失败，未落盘：{first}"))
+                        .with_data(json!({ "errors": result.errors, "warnings": result.warnings }))
+                        .with_hint("修正 YAML 后重试；--dry-run 可先预览 diff"),
+                );
+            }
+            if dry_run {
+                return Ok(dry_run_output(&before, &value, json!({})));
+            }
+            tgt_write(&tgt, &value, output.as_deref(), atomic)?;
+            Ok(Output {
+                data: json!({ "ok": true }),
+                text: format!("{target} 已替换（校验通过）"),
+            })
+        }
+        DocCommand::Format {
+            target,
+            output,
+            atomic,
+            expect_sha256,
+        } => {
+            let tgt = resolve_target(&target, None)?;
+            check_expect_sha256(&tgt, expect_sha256.as_deref())?;
+            let value = tgt.custom_value()?;
+            tgt_write(&tgt, &value, output.as_deref(), atomic)?;
+            Ok(Output {
+                data: json!({ "ok": true }),
+                text: format!("{target} 已规范化写回"),
+            })
         }
         DocCommand::Resolve {
             target,
@@ -535,6 +690,115 @@ pub fn run(command: DocCommand) -> Result<Output, CliError> {
             })
         }
     }
+}
+
+/// `--key` YAML 键路径解析（语法错误 → usage 错误码）。
+fn parse_key_arg(k: &str) -> Result<Vec<KeySeg>, CliError> {
+    keypath::parse_key_path(k).map_err(|e| {
+        CliError::new("usage", format!("--key 非法: {e}"))
+            .with_hint("点分 / [n] 下标 / [\"q\"] 引号键语法；含 `.`/`[` 的键用方括号引号形态")
+    })
+}
+
+/// key/pointer 互斥解析 →（JSON Pointer，`--key` 来源的 segs）。
+fn resolve_key_pointer(
+    key: Option<&str>,
+    pointer: Option<&str>,
+) -> Result<(String, Option<Vec<KeySeg>>), CliError> {
+    match (key, pointer) {
+        (Some(k), None) => {
+            let segs = parse_key_arg(k)?;
+            Ok((keypath::segs_to_pointer(&segs), Some(segs)))
+        }
+        (None, Some(p)) => Ok((p.to_string(), None)),
+        (Some(_), Some(_)) => Err(CliError::new(
+            "usage",
+            "--key 与 --pointer 互斥（任选其一）",
+        )),
+        (None, None) => Err(CliError::new(
+            "usage",
+            "缺少 --key 或 --pointer（任选其一）",
+        )),
+    }
+}
+
+/// 按路径写/删值：`--key` 来源走 keypath（严格语义），`--pointer` 走 ops。
+fn write_at(
+    root: &mut Value,
+    pointer: &str,
+    segs: Option<&[KeySeg]>,
+    value: Option<Value>,
+) -> Result<(), CliError> {
+    match (segs, value) {
+        (Some(segs), Some(v)) => keypath::set_value(root, segs, v)
+            .map_err(|e| CliError::new("apply", e.to_string()).with_path(pointer.to_string())),
+        (Some(segs), None) => keypath::remove_value(root, segs)
+            .map_err(|e| CliError::new("apply", e.to_string()).with_path(pointer.to_string())),
+        (None, Some(v)) => ops::apply_ops(
+            root,
+            &[ops::Op {
+                op: "set".into(),
+                path: pointer.to_string(),
+                value: Some(v),
+            }],
+        )
+        .map_err(|e| CliError::new("apply", e).with_path(pointer.to_string())),
+        (None, None) => ops::apply_ops(
+            root,
+            &[ops::Op {
+                op: "remove".into(),
+                path: pointer.to_string(),
+                value: None,
+            }],
+        )
+        .map_err(|e| CliError::new("apply", e).with_path(pointer.to_string())),
+    }
+}
+
+/// `--dry-run` 输出（§3.4 冻结）：不落盘；`data.dryRun = {changes,added,removed,changed}`，
+/// text 为规范化 YAML 的 unified diff（无变化时提示）。
+fn dry_run_output(before: &Value, after: &Value, mut data: Value) -> Output {
+    let report = fieldcommit::diff_report(before, after);
+    if let Value::Object(m) = &mut data {
+        m.insert("dryRun".into(), report.to_json());
+    }
+    Output {
+        data,
+        text: diff_text(&report),
+    }
+}
+
+/// diff 报告 → 人类可读 text（无变化时提示）。
+fn diff_text(report: &fieldcommit::DiffReport) -> String {
+    if report.text.is_empty() {
+        "无变化".to_string()
+    } else {
+        report.text.clone()
+    }
+}
+
+/// 乐观锁：写前比对目标文件 sha256（Stdin 目标无源文件 → 跳过）。
+fn check_expect_sha256(tgt: &Target, expected: Option<&str>) -> Result<(), CliError> {
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    let path = match tgt {
+        Target::Project(p) => p.custom_path.clone(),
+        Target::File { path, .. } => path.clone(),
+        Target::Stdin { .. } => return Ok(()),
+    };
+    let bytes = std::fs::read(&path)
+        .map_err(|e| CliError::new("io", format!("{}: {e}", path.display())))?;
+    let actual = xime_layouts::sha256_hex(&bytes);
+    if !actual.eq_ignore_ascii_case(expected.trim()) {
+        return Err(CliError::new(
+            "sha256-mismatch",
+            format!("{}: 期望 {expected}，实际 {actual}", path.display()),
+        )
+        .with_path(path.display().to_string())
+        .with_hint("文件已被修改（乐观锁冲突）；重算哈希后再写入"));
+    }
+    Ok(())
 }
 
 /// 写回目标（-o 覆盖；工程写 custom；文件写文件；stdin 打印）。

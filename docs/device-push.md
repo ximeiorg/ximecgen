@@ -56,9 +56,22 @@ enum LayoutPayload { YamlFile { … }, XlyPackage { manifest: … } }
 - 推送前后：本地校验、目标版本兼容（可探测则比对）、导入回执、覆盖确认/备份。
 - 安全：局域网明文限用户主动开启的服务；P2P 走配对加密；无云服务。
 
-## 4. 错误码与流程
+## 4. 错误码与流程（首版已落地）
 
-TODO（阶段 7.1）：版本不兼容 / 包过大 / 资源非法 / 模式不匹配 / 上传失败 / 回执解析。
+编排收口 `xime-workspace::device`（CLI `device_cmds.rs` 与桌面 `device_push.rs` 同源）：
+`build_payload`（工程 → `.xly` / 单 yaml；xly 文件透传）→ `precheck`（`GET /config` 指纹）→
+`push`（`POST /upload` multipart + 回执解析）。
+
+| code | 退出码 | 触发 |
+| --- | --- | --- |
+| `device-not-found` | 3 | 来源既非工程（缺 `.ximecgen/project.toml`）也非文件 |
+| `device-unreachable` | 1 | TCP 连接失败/超时（预检或上传；实推致命，`--dry-run` 仅告警） |
+| `push-failed` | 1 | HTTP 层失败（无响应/非 200） |
+| `build` | 1 | 载荷构建失败（yaml/xly 解析或打包） |
+| `usage` | 1 | 地址非法 / 未知 `--format` |
+
+非 Xime 指纹（`/config` 200 但无 `mode`/`app:"xime"`）：告警继续推送（`data.warning` /
+`precheck.xime=false`）。版本不兼容 / 包过大 / 资源非法等门禁归后续（`doc compat` 可先行核查）。
 
 ## 5. 调研 TODO
 

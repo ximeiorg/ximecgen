@@ -5,7 +5,8 @@
 //! `xime.custom.yaml` → 回执（kind/message）。手填 URL 兜底
 //! （扫码/已知地址）。阻塞网络活走后台执行器（schedule_save 同款）。
 
-use xime_device_link::{DeviceCandidate, DeviceLink, LanHttpLink, LayoutPayload, PushReceipt};
+use xime_device_link::{DeviceCandidate, LayoutPayload, PushReceipt};
+use xime_workspace::device::{self, ScanTuning};
 
 use super::*;
 
@@ -33,7 +34,7 @@ impl Workspace {
         let weak = cx.entity().downgrade();
         gpui_kit::App::spawn(cx, async move |cx| {
             // 阻塞 LAN 扫描走后台执行器（~1s 量级，255 台并发）
-            let hits = xime_device_link::discover();
+            let hits = device::discover(&ScanTuning::default());
             cx.update(|cx| {
                 if let Some(t) = weak.upgrade() {
                     t.update(cx, |t, cx| {
@@ -80,15 +81,20 @@ impl Workspace {
         cx.notify();
         let weak = cx.entity().downgrade();
         gpui_kit::App::spawn(cx, async move |cx| {
-            let mut link = LanHttpLink {
-                base_url: device.clone(),
-            };
-            let result = link.push(&device, &payload);
+            // 推送编排与 CLI `device push` 同源：预检（不可达即错）+ multipart 上传
+            let result = device::push_checked(
+                &device,
+                &payload,
+                &ScanTuning {
+                    connect_ms: None,
+                    read_ms: None,
+                },
+            );
             cx.update(|cx| {
                 if let Some(t) = weak.upgrade() {
                     t.update(cx, |t, cx| {
                         t.device_push = Some(match result {
-                            Ok(r) => {
+                            Ok((_mode, r)) => {
                                 t.status = format!(
                                     "已推送 {}（{}）",
                                     device,

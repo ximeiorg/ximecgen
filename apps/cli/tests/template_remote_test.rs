@@ -35,22 +35,35 @@ fn tmp_dir(name: &str) -> std::path::PathBuf {
     dir
 }
 
+/// 隔离 `XIMECGEN_HOME`（模板索引缓存落临时目录）。
+fn run_home(home: &std::path::Path, args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_xcg"))
+        .args(args)
+        .env("XIMECGEN_HOME", home)
+        .output()
+        .expect("spawn")
+}
+
 fn index_sample() -> std::path::PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/remote-index-sample.yaml")
 }
 
-/// sync 本地样本索引：21 条 + remoteOnly 标记。
+/// sync 本地样本索引：21 条 + remoteOnly 标记；缓存落 `$XIMECGEN_HOME`。
 #[test]
 fn sync_index_report() {
-    let out = run(&[
-        "--json",
-        "template",
-        "sync",
-        "--index",
-        index_sample().to_str().unwrap(),
-        "--target",
-        "3.7.2",
-    ]);
+    let home = tmp_dir("home-sync");
+    let out = run_home(
+        &home,
+        &[
+            "--json",
+            "template",
+            "sync",
+            "--index",
+            index_sample().to_str().unwrap(),
+            "--target",
+            "3.7.2",
+        ],
+    );
     assert!(
         out.status.success(),
         "{}",
@@ -59,6 +72,9 @@ fn sync_index_report() {
     let data = json_of(&out);
     assert_eq!(data["count"], 21);
     assert_eq!(data["indexVersion"], 1);
+    assert_eq!(data["fromCache"], false);
+    // 缓存文件已写（$XIMECGEN_HOME/template_index.yaml）
+    assert!(home.join("template_index.yaml").is_file(), "索引缓存应落盘");
     let remote_only = data["remoteOnly"].as_array().unwrap();
     assert!(!remote_only.is_empty(), "应含内置快照外条目");
     // builtin 标记正确（colorful/liquidglass 在内置快照中；mimipc 不在）
@@ -69,6 +85,103 @@ fn sync_index_report() {
     let mimipc = layouts.iter().find(|l| l["id"] == "mimipc").unwrap();
     assert_eq!(mimipc["builtin"], false);
     assert_eq!(mimipc["remoteOnly"], true);
+}
+
+/// 缓存语义：--offline 读缓存；失效源回落缓存（warning）；--refresh 强制。
+#[test]
+fn sync_cache_offline_refresh() {
+    let home = tmp_dir("home-cache");
+    let sample = index_sample();
+    // 首次同步写缓存
+    let out = run_home(
+        &home,
+        &[
+            "--json",
+            "template",
+            "sync",
+            "--index",
+            sample.to_str().unwrap(),
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    assert_eq!(json_of(&out)["fromCache"], false);
+
+    // --offline：只读缓存
+    let out = run_home(
+        &home,
+        &[
+            "--json",
+            "template",
+            "sync",
+            "--offline",
+            "--index",
+            sample.to_str().unwrap(),
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = json_of(&out);
+    assert_eq!(data["fromCache"], true);
+    assert_eq!(data["count"], 21);
+
+    // 失效源 + 缺省模式 → 回落缓存（warning）
+    let missing = home.join("nope-index.yaml");
+    let out = run_home(
+        &home,
+        &[
+            "--json",
+            "template",
+            "sync",
+            "--index",
+            missing.to_str().unwrap(),
+        ],
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = json_of(&out);
+    assert_eq!(data["fromCache"], true);
+    assert!(data["warning"].as_str().is_some(), "回落缓存应有 warning");
+
+    // 失效源 + --refresh → 错误（不回落）
+    let out = run_home(
+        &home,
+        &[
+            "--json",
+            "template",
+            "sync",
+            "--refresh",
+            "--index",
+            missing.to_str().unwrap(),
+        ],
+    );
+    assert!(!out.status.success(), "--refresh 失效源应失败");
+
+    // 无缓存 + --offline → not-found
+    std::fs::remove_file(home.join("template_index.yaml")).unwrap();
+    let out = run_home(
+        &home,
+        &[
+            "--json",
+            "template",
+            "sync",
+            "--offline",
+            "--index",
+            sample.to_str().unwrap(),
+        ],
+    );
+    assert!(!out.status.success());
+    let env: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(env["error"]["code"], "not-found");
 }
 
 /// save-as → 本地 store → list 含本地 → use 本地模板。

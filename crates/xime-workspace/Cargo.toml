@@ -1,0 +1,18 @@
+[package]
+name = "xime-workspace"
+description = "Xime 配置生成器共享工作区层：工程文件操作 / 共享设置 / 模板缓存 / parity 清单"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+xime-config-core.workspace = true
+xime-versions.workspace = true
+xime-layouts.workspace = true
+xime-device-link.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true

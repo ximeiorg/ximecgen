@@ -51,6 +51,14 @@ impl LayoutPayload {
         }
     }
 
+    /// 资源清单条目数（YamlFile 恒 0）。
+    pub fn manifest_len(&self) -> usize {
+        match self {
+            LayoutPayload::YamlFile { .. } => 0,
+            LayoutPayload::XlyPackage { manifest, .. } => manifest.len(),
+        }
+    }
+
     fn bytes(&self) -> &[u8] {
         match self {
             LayoutPayload::YamlFile { yaml, .. } => yaml,
@@ -99,6 +107,27 @@ pub enum LinkError {
     Push(String),
     #[error("地址非法: {0}")]
     Address(String),
+    /// 设备不可达（TCP 连接失败/超时）。
+    #[error("设备不可达: {0}")]
+    Unreachable(String),
+}
+
+/// 扫描超时选项（`device scan --timeout`；缺省 150ms 连接 / 3s 读）。
+#[derive(Debug, Clone, Copy)]
+pub struct ScanOptions {
+    /// 单主机 TCP 连接超时。
+    pub connect: Duration,
+    /// `/config` 响应读超时。
+    pub read: Duration,
+}
+
+impl Default for ScanOptions {
+    fn default() -> Self {
+        Self {
+            connect: Duration::from_millis(150),
+            read: Duration::from_secs(3),
+        }
+    }
 }
 
 /// 统一抽象：`discover` / `push`。
@@ -173,9 +202,8 @@ fn decode_chunked(mut b: &[u8]) -> Vec<u8> {
 
 /// 最小 HTTP/1.1 交换：写请求 → 状态码 + 响应体
 /// （Content-Length 优先；chunked 解码；否则读到 EOF/超时为止）。
-fn http_exchange(st: &mut TcpStream, req: &[u8]) -> Option<(u16, String)> {
-    st.set_read_timeout(Some(Duration::from_millis(3000)))
-        .ok()?;
+fn http_exchange(st: &mut TcpStream, req: &[u8], read: Duration) -> Option<(u16, String)> {
+    st.set_read_timeout(Some(read)).ok()?;
     st.write_all(req).ok()?;
     let mut buf: Vec<u8> = Vec::new();
     let mut tmp = [0u8; 4096];
@@ -218,11 +246,11 @@ fn http_exchange(st: &mut TcpStream, req: &[u8]) -> Option<(u16, String)> {
 
 /// 单主机扫描：端口段逐个探测；**连续 3 次超时判主机不在**跳过
 ///（拒连 = 主机活着端口关着，不判死）。
-fn scan_host(host: Ipv4Addr, out: &Mutex<Vec<DeviceCandidate>>) {
+fn scan_host(host: Ipv4Addr, opts: &ScanOptions, out: &Mutex<Vec<DeviceCandidate>>) {
     let mut timeouts = 0u32;
     for port in PORT_MIN..=PORT_MAX {
         let addr = SocketAddr::V4(SocketAddrV4::new(host, port));
-        let mut st = match TcpStream::connect_timeout(&addr, Duration::from_millis(150)) {
+        let mut st = match TcpStream::connect_timeout(&addr, opts.connect) {
             Ok(st) => {
                 timeouts = 0;
                 st
@@ -241,7 +269,7 @@ fn scan_host(host: Ipv4Addr, out: &Mutex<Vec<DeviceCandidate>>) {
         let req = format!(
             "GET /config HTTP/1.1\r\nHost: {host}:{port}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
         );
-        if let Some((status, body)) = http_exchange(&mut st, req.as_bytes()) {
+        if let Some((status, body)) = http_exchange(&mut st, req.as_bytes(), opts.read) {
             if status == 200 {
                 if let Some(mode) = config_is_xime(&body) {
                     out.lock()
@@ -260,12 +288,12 @@ fn scan_host(host: Ipv4Addr, out: &Mutex<Vec<DeviceCandidate>>) {
 }
 
 /// 给定主机列表逐台扫描（发现核心；`discover` 用主网卡 /24 + 回环）。
-pub fn scan_hosts(hosts: &[Ipv4Addr]) -> Vec<DeviceCandidate> {
+pub fn scan_hosts_with(hosts: &[Ipv4Addr], opts: &ScanOptions) -> Vec<DeviceCandidate> {
     let out = std::sync::Arc::new(Mutex::new(Vec::new()));
     std::thread::scope(|s| {
         for h in hosts {
             let o = out.clone();
-            s.spawn(move || scan_host(*h, &o));
+            s.spawn(move || scan_host(*h, opts, &o));
         }
     });
     let mut v = out.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -273,14 +301,56 @@ pub fn scan_hosts(hosts: &[Ipv4Addr]) -> Vec<DeviceCandidate> {
     v
 }
 
+/// 给定主机列表逐台扫描（缺省超时）。
+pub fn scan_hosts(hosts: &[Ipv4Addr]) -> Vec<DeviceCandidate> {
+    scan_hosts_with(hosts, &ScanOptions::default())
+}
+
 /// LAN 发现：主网卡 /24 + 回环（本机跑 mock/真机同机调试）。
-pub fn discover() -> Result<Vec<DeviceCandidate>, LinkError> {
+pub fn discover_with(opts: &ScanOptions) -> Result<Vec<DeviceCandidate>, LinkError> {
     let mut hosts: Vec<Ipv4Addr> = vec![Ipv4Addr::LOCALHOST];
     if let Some(ip) = local_ipv4() {
         let [a, b, c, _] = ip.octets();
         hosts.extend((1..=254u8).map(|h| Ipv4Addr::new(a, b, c, h)));
     }
-    Ok(scan_hosts(&hosts))
+    Ok(scan_hosts_with(&hosts, opts))
+}
+
+/// LAN 发现（缺省超时）。
+pub fn discover() -> Result<Vec<DeviceCandidate>, LinkError> {
+    discover_with(&ScanOptions::default())
+}
+
+/// `GET /config` 预检（推送前验明设备）：
+/// `Ok(Some(mode))` = Xime 无线导入；`Ok(None)` = 可达但非 Xime；
+/// `Err(Unreachable)` = 连接失败/超时；`Err(Address)` = 地址非法。
+pub fn probe_config(device: &str) -> Result<Option<String>, LinkError> {
+    probe_config_with(device, &ScanOptions::default())
+}
+
+/// `probe_config` 可配超时（连接/读）。
+pub fn probe_config_with(device: &str, opts: &ScanOptions) -> Result<Option<String>, LinkError> {
+    let addr = parse_host_port(device)?;
+    let mut st = TcpStream::connect_timeout(&addr, opts.connect)
+        .map_err(|e| LinkError::Unreachable(format!("{addr} 连不上：{e}")))?;
+    st.set_nodelay(true).ok();
+    let host = device
+        .trim()
+        .trim_start_matches("http://")
+        .trim_start_matches("https://")
+        .trim_end_matches('/');
+    let req = format!(
+        "GET /config HTTP/1.1\r\nHost: {host}\r\nAccept: application/json\r\nConnection: close\r\n\r\n"
+    );
+    let Some((status, body)) = http_exchange(&mut st, req.as_bytes(), opts.read) else {
+        return Err(LinkError::Unreachable(format!(
+            "{addr} 无响应（超时/断连）"
+        )));
+    };
+    if status != 200 {
+        return Ok(None);
+    }
+    Ok(config_is_xime(&body))
 }
 
 // ── LAN 推送 ────────────────────────────────────────────
@@ -352,8 +422,8 @@ impl DeviceLink for LanHttpLink {
 
     fn push(&mut self, device: &str, payload: &LayoutPayload) -> Result<PushReceipt, LinkError> {
         let addr = parse_host_port(device)?;
-        let mut st = TcpStream::connect(addr)
-            .map_err(|e| LinkError::Push(format!("{} 连不上：{e}", addr)))?;
+        let mut st = TcpStream::connect_timeout(&addr, Duration::from_secs(3))
+            .map_err(|e| LinkError::Unreachable(format!("{addr} 连不上：{e}")))?;
         st.set_nodelay(true).ok();
         st.set_read_timeout(Some(Duration::from_secs(15))).ok();
         let boundary = "----ximecgenBoundary7MA4YWxk";
@@ -371,7 +441,7 @@ impl DeviceLink for LanHttpLink {
         st.write_all(&body)
             .map_err(|e| LinkError::Push(format!("写正文失败：{e}")))?;
         st.flush().ok();
-        let (status, resp) = http_exchange(&mut st, b"")
+        let (status, resp) = http_exchange(&mut st, b"", Duration::from_secs(15))
             .ok_or_else(|| LinkError::Push("无响应（超时/断连）".into()))?;
         if status != 200 {
             return Err(LinkError::Push(format!("HTTP {status}")));

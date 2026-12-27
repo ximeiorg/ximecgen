@@ -8608,6 +8608,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "xime-workspace"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "toml 0.8.23",
+ "xime-config-core",
+ "xime-device-link",
+ "xime-layouts",
+ "xime-versions",
+]
+
+[[package]]
 name = "ximecgen-cli"
 version = "0.1.0"
 dependencies = [
@@ -8622,6 +8635,7 @@ dependencies = [
  "xime-keyboard-render",
  "xime-layouts",
  "xime-versions",
+ "xime-workspace",
 ]
 
 [[package]]
@@ -8641,6 +8655,7 @@ dependencies = [
  "xime-keyboard-render",
  "xime-layouts",
  "xime-versions",
+ "xime-workspace",
 ]
 
 [[package]]

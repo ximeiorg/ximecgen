@@ -1,6 +1,10 @@
 //! 表单引擎接线：配置缓存 + 输入框懒建/订阅 + pointer 写回 + 徽标过滤 + 跳转定位。
+//!
+//! 写回归一化走共享字段提交 [`xime_config_core::fieldcommit`]（与 CLI `doc set --key`
+//! 同一函数：hex/标量/平台/剪枝），本文件只负责收集参数与管道。
 
 use super::*;
+use xime_config_core::fieldcommit;
 
 /// PC 生效的样式字段：右栏表单不渲染（文档标注仅 PC 生效；要编辑走
 /// YAML/CLI——descriptor 保留，别处照用）。
@@ -422,7 +426,8 @@ impl Workspace {
         e
     }
 
-    /// 表单提交：文本 → 类型 Value → pointer 写回 → mutate_custom 管道。
+    /// 表单提交：文本 → 类型 Value → 共享字段提交（fieldcommit，与 CLI `doc set`
+    /// 同源）→ pointer 写回 → mutate_custom 管道。
     /// 空输入 = 删字段（回退基座默认）。
     pub(super) fn commit_form_field(&mut self, path: &str, text: String, cx: &mut Context<Self>) {
         if !self.project.custom_text.trim().is_empty()
@@ -449,29 +454,23 @@ impl Workspace {
             }
             form::remove_at(&mut root, path);
         } else {
-            let mut v = form::text_value(&text, &ft);
-            // 数值型 Select 保持整数：cur 已是 Number（原形态），或选项
-            // 全为数字（如 style.dark_mode 0/1/2——Xime 原生整数，缺省
-            // 写入也不该落成字符串）
-            if matches!(ft, FieldType::Select)
-                && (matches!(cur, Some(Value::Number(_)))
-                    || self
-                        .descriptors
-                        .iter()
-                        .find(|d| d.path == path)
-                        .and_then(|d| d.options.as_ref())
-                        .is_some_and(|o| {
-                            !o.is_empty() && o.iter().all(|s| s.parse::<i64>().is_ok())
-                        }))
-            {
-                if let Ok(n) = text.parse::<i64>() {
-                    v = Value::Number(n.into());
+            // 共享字段提交：hex 落盘/数字布尔收敛/平台归一/空值剪枝
+            let d = self.descriptors.iter().find(|d| d.path == path);
+            let ctx = fieldcommit::FieldCtx::from_descriptor(path, d);
+            match fieldcommit::commit_value(cur, form::text_value(&text, &ft), &ctx).into_value() {
+                Some(v) => {
+                    if cur == Some(&v) {
+                        return;
+                    }
+                    form::apply_set(&mut root, path, v);
+                }
+                None => {
+                    if !form::is_set(cur) {
+                        return;
+                    }
+                    form::remove_at(&mut root, path);
                 }
             }
-            if cur == Some(&v) {
-                return;
-            }
-            form::apply_set(&mut root, path, v);
         }
         match parser::value_to_yaml(&root) {
             Ok(y) => self.mutate_custom(y, cx),
@@ -542,8 +541,8 @@ impl Workspace {
         cx.notify();
     }
 
-    /// 平台多选提交（`metadata.platform`）：0 = 清除（回退默认）、
-    /// 1 = 标量回写（Xime 原生形态）、≥2 = 数组。同值短路。
+    /// 平台多选提交（`metadata.platform`）：候选值交共享字段提交归一
+    /// （0 = 剪枝清除、单元素 → 标量、≥2 → 去重数组，Xime 原生形态）。
     pub(super) fn commit_platform(&mut self, path: &str, sel: Vec<String>, cx: &mut Context<Self>) {
         if !self.project.custom_text.trim().is_empty()
             && parser::yaml_to_value(&self.project.custom_text).is_err()
@@ -554,31 +553,26 @@ impl Workspace {
         }
         let mut root = self.cfg_value();
         let cur = ops::get_by_pointer(&root, path);
-        let value = match sel.len() {
-            0 => {
+        let candidate = if sel.len() == 1 {
+            Value::String(sel.into_iter().next().unwrap_or_default())
+        } else {
+            Value::Array(sel.into_iter().map(Value::String).collect::<Vec<Value>>())
+        };
+        let d = self.descriptors.iter().find(|d| d.path == path);
+        let ctx = fieldcommit::FieldCtx::from_descriptor(path, d);
+        match fieldcommit::commit_value(cur, candidate, &ctx).into_value() {
+            Some(v) => {
+                if cur == Some(&v) {
+                    return;
+                }
+                form::apply_set(&mut root, path, v);
+            }
+            None => {
                 if !form::is_set(cur) {
                     return;
                 }
-                None
+                form::remove_at(&mut root, path);
             }
-            1 => {
-                let v = Value::String(sel.into_iter().next().unwrap_or_default());
-                if cur == Some(&v) {
-                    return;
-                }
-                Some(v)
-            }
-            _ => {
-                let v = Value::Array(sel.into_iter().map(Value::String).collect::<Vec<Value>>());
-                if cur == Some(&v) {
-                    return;
-                }
-                Some(v)
-            }
-        };
-        match value {
-            Some(v) => form::apply_set(&mut root, path, v),
-            None => form::remove_at(&mut root, path),
         }
         match parser::value_to_yaml(&root) {
             Ok(y) => self.mutate_custom(y, cx),
@@ -1223,7 +1217,8 @@ impl Workspace {
         }
     }
 
-    /// 直接 pointer 写 Value（方案管理/自定义块共用）。
+    /// 直接 pointer 写 Value（方案管理/自定义块共用）；值同样过共享字段提交
+    /// （None = 显式删除；Some(剪枝值) 同样删键）。
     pub(super) fn commit_pointer(
         &mut self,
         path: &str,
@@ -1231,7 +1226,12 @@ impl Workspace {
         cx: &mut Context<Self>,
     ) {
         let mut root = self.cfg_value();
-        match value {
+        let committed = value.map(|v| {
+            let d = self.descriptors.iter().find(|d| d.path == path);
+            let ctx = fieldcommit::FieldCtx::from_descriptor(path, d);
+            fieldcommit::commit_value(ops::get_by_pointer(&root, path), v, &ctx).into_value()
+        });
+        match committed.flatten() {
             Some(v) => form::apply_set(&mut root, path, v),
             None => form::remove_at(&mut root, path),
         }

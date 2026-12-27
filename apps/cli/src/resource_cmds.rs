@@ -1,8 +1,9 @@
-//! `resource` 子命令：list / add / remove（TODO 3.3 资源管理）。
+//! `resource` 子命令：list / add / remove / replace（TODO 3.3 资源管理）。
 //!
 //! 模型：工程白名单目录（`sounds/ themes/ fonts/`）+ 配置引用校验
 //! （`xime-layouts::assets`）。`add` 接受文件/目录/zip 资源包（扩展名推断
-//! 目标目录，`--as` 显式）；`remove` 按工程相对路径删（`--yes` 确认）。
+//! 目标目录，`--as` 显式；目标已存在需 `--overwrite`）；`remove` 按工程相对
+//! 路径删（`--yes` 确认）；`replace` = 目标覆盖/清空 + 来源落位（共用收集实现）。
 
 use std::path::Path;
 
@@ -30,6 +31,9 @@ pub enum ResourceCommand {
         /// 显式目标目录（缺省按扩展名推断）
         #[arg(long)]
         r#as: Option<String>,
+        /// 目标已存在时覆盖（缺省拒绝并报告）
+        #[arg(long)]
+        overwrite: bool,
         /// 只报告不落盘
         #[arg(long)]
         dry_run: bool,
@@ -41,6 +45,22 @@ pub enum ResourceCommand {
         /// 资源路径（sounds/a.ogg）或目录名（themes）
         names: Vec<String>,
         /// 确认删除
+        #[arg(long)]
+        yes: bool,
+    },
+    /// 替换资源（目标 = 现有工程相对路径；文件目标要求来源恰一个文件，
+    /// 目录目标先清目录再按来源相对路径落位；zip/xly 条目剥白名单前缀）
+    Replace {
+        /// 工程目录
+        dir: String,
+        /// 目标资源路径（sounds/a.ogg 文件或 themes/x 目录）
+        target: String,
+        /// 来源（文件/目录/zip/xly）
+        source: String,
+        /// 只报告不落盘
+        #[arg(long)]
+        dry_run: bool,
+        /// 确认替换（目标会被覆盖/清空）
         #[arg(long)]
         yes: bool,
     },
@@ -69,6 +89,7 @@ pub fn run(command: ResourceCommand) -> Result<Output, CliError> {
             dir,
             sources,
             r#as,
+            overwrite,
             dry_run,
         } => {
             if sources.is_empty() {
@@ -82,6 +103,7 @@ pub fn run(command: ResourceCommand) -> Result<Output, CliError> {
                 collect_source(
                     Path::new(source),
                     r#as.as_deref(),
+                    overwrite,
                     base,
                     dry_run,
                     &mut added,
@@ -92,6 +114,7 @@ pub fn run(command: ResourceCommand) -> Result<Output, CliError> {
                 data: json!({
                     "dir": dir,
                     "dryRun": dry_run,
+                    "overwrite": overwrite,
                     "added": added,
                     "rejected": rejected,
                 }),
@@ -142,6 +165,106 @@ pub fn run(command: ResourceCommand) -> Result<Output, CliError> {
                 text: format!("已删除 {} 项，缺失 {}", removed.len(), missing.len()),
             })
         }
+        ResourceCommand::Replace {
+            dir,
+            target,
+            source,
+            dry_run,
+            yes,
+        } => {
+            let project = load_project(&dir)?;
+            if !yes {
+                return Err(CliError::new(
+                    "usage",
+                    "替换需 --yes 确认（目标会被覆盖/清空）",
+                ));
+            }
+            if let Err(why) = asset_range(&target) {
+                return Err(CliError::new(
+                    "usage",
+                    format!("目标路径非法（{why}）：{target}"),
+                ));
+            }
+            let target_path = project.dir.join(&target);
+            if !target_path.exists() {
+                return Err(CliError::not_found(format!("目标资源不存在：{target}")));
+            }
+            let target_is_dir = target_path.is_dir();
+            let (files, mut rejected) = source_files(Path::new(&source))?;
+            if files.is_empty() {
+                return Err(CliError::new("usage", format!("来源未产出文件：{source}")));
+            }
+
+            let mut replaced = Vec::new();
+            if target_is_dir {
+                // 目录替换：清空目标 → 来源文件按相对路径落位（剥白名单前缀）
+                if !dry_run {
+                    std::fs::remove_dir_all(&target_path).map_err(|e| {
+                        CliError::new("io", format!("{}: {e}", target_path.display()))
+                    })?;
+                }
+                for (rel, bytes) in &files {
+                    let tail = strip_asset_top(rel);
+                    let dest_rel = format!("{target}/{tail}");
+                    if let Err(why) = asset_range(&dest_rel) {
+                        rejected
+                            .push(json!({ "path": rel, "why": format!("目标落位非法（{why}）") }));
+                        continue;
+                    }
+                    replaced.push(json!({ "from": rel, "to": dest_rel, "bytes": bytes.len() }));
+                    if dry_run {
+                        continue;
+                    }
+                    let dst = project.dir.join(&dest_rel);
+                    if let Some(parent) = dst.parent() {
+                        std::fs::create_dir_all(parent).map_err(|e| {
+                            CliError::new("io", format!("{}: {e}", parent.display()))
+                        })?;
+                    }
+                    std::fs::write(&dst, bytes)
+                        .map_err(|e| CliError::new("io", format!("{}: {e}", dst.display())))?;
+                }
+            } else {
+                // 文件替换（与桌面 replace_asset 同语义）：来源恰一个文件 → 覆盖写目标
+                if files.len() != 1 {
+                    return Err(CliError::new(
+                        "usage",
+                        format!(
+                            "目标 {target} 是文件，来源产出 {} 项（应恰 1 个文件或指向单文件）",
+                            files.len()
+                        ),
+                    ));
+                }
+                let (rel, bytes) = &files[0];
+                replaced.push(json!({ "from": rel, "to": target, "bytes": bytes.len() }));
+                if !dry_run {
+                    std::fs::write(&target_path, bytes).map_err(|e| {
+                        CliError::new("io", format!("{}: {e}", target_path.display()))
+                    })?;
+                }
+            }
+            Ok(Output {
+                data: json!({
+                    "dir": dir,
+                    "target": target,
+                    "kind": if target_is_dir { "dir" } else { "file" },
+                    "dryRun": dry_run,
+                    "cleared": target_is_dir && !dry_run,
+                    "replaced": replaced,
+                    "rejected": rejected,
+                }),
+                text: format!(
+                    "{}{target}（{} 项，拒绝 {}）",
+                    if dry_run {
+                        "将替换资源"
+                    } else {
+                        "已替换资源"
+                    },
+                    replaced.len(),
+                    rejected.len()
+                ),
+            })
+        }
     }
 }
 
@@ -158,18 +281,16 @@ fn asset_ext_allowed_or_dir(name: &str) -> bool {
     !segs.any(|s| s == ".." || s == ".")
 }
 
-/// 来源收集：文件/目录/zip → added/rejected。
-fn collect_source(
-    source: &Path,
-    r#as: Option<&str>,
-    base: &Path,
-    dry_run: bool,
-    added: &mut Vec<Value>,
-    rejected: &mut Vec<Value>,
-) -> Result<(), CliError> {
+/// 来源收集：文件/目录/zip → (rel, bytes) 列表 + rejected（不落盘）。
+/// `add`（经 `place` 落位）与 `replace`（直接落位）共用。
+type SourceFiles = Vec<(String, Vec<u8>)>;
+
+fn source_files(source: &Path) -> Result<(SourceFiles, Vec<Value>), CliError> {
     if !source.exists() {
         return Err(CliError::not_found(format!("{} 不存在", source.display())));
     }
+    let mut files = Vec::new();
+    let mut rejected = Vec::new();
     if source.is_file() {
         let name = source
             .file_name()
@@ -182,45 +303,31 @@ fn collect_source(
             let contents = unpack_xly(&bytes, &XlyLimits::default())
                 .map_err(|e| CliError::new("xly", format!("{}: {e}", source.display())))?;
             for asset in contents.assets {
-                place(
-                    base,
-                    &asset.path,
-                    &asset.bytes,
-                    r#as,
-                    dry_run,
-                    added,
-                    rejected,
-                )?;
+                files.push((asset.path, asset.bytes));
             }
             for (path, reason) in contents.skipped {
                 rejected.push(json!({ "path": path, "why": format!("{reason}（已跳过）") }));
             }
-            return Ok(());
+        } else {
+            files.push((name, bytes));
         }
-        place(base, &name, &bytes, r#as, dry_run, added, rejected)?;
-        return Ok(());
+    } else {
+        // 目录：递归收集（保留 source 内相对路径）
+        walk_files(source, source, &mut files)?;
     }
-    // 目录：递归收集
-    collect_dir(source, source, r#as, base, dry_run, added, rejected)
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok((files, rejected))
 }
 
-/// 目录来源递归（保留 source 内相对路径）。
-fn collect_dir(
-    root: &Path,
-    dir: &Path,
-    r#as: Option<&str>,
-    base: &Path,
-    dry_run: bool,
-    added: &mut Vec<Value>,
-    rejected: &mut Vec<Value>,
-) -> Result<(), CliError> {
+/// 目录来源递归（保留 source 内相对路径；层级排序保证确定性）。
+fn walk_files(root: &Path, dir: &Path, out: &mut Vec<(String, Vec<u8>)>) -> Result<(), CliError> {
     let entries = std::fs::read_dir(dir)
         .map_err(|e| CliError::new("io", format!("{}: {e}", dir.display())))?;
     let mut names: Vec<_> = entries.flatten().map(|e| e.path()).collect();
     names.sort();
     for path in names {
         if path.is_dir() {
-            collect_dir(root, &path, r#as, base, dry_run, added, rejected)?;
+            walk_files(root, &path, out)?;
         } else if path.is_file() {
             let rel = path
                 .strip_prefix(root)
@@ -229,18 +336,46 @@ fn collect_dir(
                 .replace('\\', "/");
             let bytes = std::fs::read(&path)
                 .map_err(|e| CliError::new("io", format!("{}: {e}", path.display())))?;
-            place(base, &rel, &bytes, r#as, dry_run, added, rejected)?;
+            out.push((rel, bytes));
         }
     }
     Ok(())
 }
 
-/// 落位：目标目录推断 + 白名单校验 + 写入。
+/// 剥白名单顶层目录前缀（`sounds/` `themes/` `fonts/`；zip/xly 条目约定带前缀）。
+fn strip_asset_top(rel: &str) -> &str {
+    rel.strip_prefix("sounds/")
+        .or_else(|| rel.strip_prefix("themes/"))
+        .or_else(|| rel.strip_prefix("fonts/"))
+        .unwrap_or(rel)
+}
+
+/// 来源收集 + 落位（`resource add` 主体）。
+fn collect_source(
+    source: &Path,
+    r#as: Option<&str>,
+    overwrite: bool,
+    base: &Path,
+    dry_run: bool,
+    added: &mut Vec<Value>,
+    rejected: &mut Vec<Value>,
+) -> Result<(), CliError> {
+    let (files, mut source_rejected) = source_files(source)?;
+    rejected.append(&mut source_rejected);
+    for (rel, bytes) in &files {
+        place(base, rel, bytes, r#as, overwrite, dry_run, added, rejected)?;
+    }
+    Ok(())
+}
+
+/// 落位：目标目录推断 + 白名单校验 + 已存在门禁 + 写入。
+#[allow(clippy::too_many_arguments)]
 fn place(
     base: &Path,
     rel: &str,
     bytes: &[u8],
     r#as: Option<&str>,
+    overwrite: bool,
     dry_run: bool,
     added: &mut Vec<Value>,
     rejected: &mut Vec<Value>,
@@ -253,11 +388,7 @@ fn place(
                 return Ok(());
             }
             // zip 内已带 sounds/ 等前缀时不重复
-            let tail = rel
-                .strip_prefix("sounds/")
-                .or_else(|| rel.strip_prefix("themes/"))
-                .or_else(|| rel.strip_prefix("fonts/"))
-                .unwrap_or(rel);
+            let tail = strip_asset_top(rel);
             format!("{kind}/{tail}")
         }
         None => {
@@ -292,15 +423,25 @@ fn place(
             return Ok(());
         }
     }
+    // 已存在门禁：缺省拒绝（--overwrite 覆盖 / resource replace 显式替换）
+    let dst = base.join(&dest_rel);
+    let existed = dst.exists();
+    if existed && !overwrite {
+        rejected.push(json!({
+            "path": rel,
+            "why": "目标已存在（--overwrite 覆盖，或 resource replace 显式替换）",
+        }));
+        return Ok(());
+    }
     added.push(json!({
         "from": rel,
         "to": dest_rel,
         "bytes": bytes.len(),
+        "overwritten": existed,
     }));
     if dry_run {
         return Ok(());
     }
-    let dst = base.join(&dest_rel);
     if let Some(parent) = dst.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| CliError::new("io", format!("{}: {e}", parent.display())))?;

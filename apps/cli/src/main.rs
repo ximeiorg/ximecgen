@@ -3,12 +3,14 @@
 //! 命令树：`project` / `doc` / `version` / `tools` / `export`。
 //! 统一 JSON 信封 `{schemaVersion, ok, data, error}`；退出码 0/1/2/3/4。
 
+mod device_cmds;
 mod doc_cmds;
 mod import_cmds;
 mod preview_cmds;
 mod project_cmds;
 mod resource_cmds;
 mod selfdesc;
+mod settings_cmds;
 mod snapshot_cmds;
 mod template_cmds;
 mod version_cmds;
@@ -261,7 +263,7 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
-    /// 工程管理（init/import/info/set-version）
+    /// 工程管理（init/import/info/save/format/set-version/save-as/rename/duplicate/delete/reset-template）
     Project {
         #[command(subcommand)]
         command: project_cmds::ProjectCommand,
@@ -275,6 +277,11 @@ enum Command {
     Version {
         #[command(subcommand)]
         command: version_cmds::VersionCommand,
+    },
+    /// 设备推送（scan/push：Xime 无线导入 LAN 发现 + multipart 上传）
+    Device {
+        #[command(subcommand)]
+        command: device_cmds::DeviceCommand,
     },
     /// 自描述（help/commands/schema-version）
     Tools {
@@ -297,6 +304,15 @@ enum Command {
         /// 工程含自定义资源仍导出单文件 yaml（默认拒绝并提示 .xly）
         #[arg(long)]
         force: bool,
+        /// 导出前按目标版本清理不支持字段（与 GUI 导出弹窗同源）
+        #[arg(long)]
+        prune: bool,
+        /// 应用 `metadata.app_version` 建议值（不满足时）
+        #[arg(long)]
+        apply_app_version: bool,
+        /// 兼容判定目标版本（缺省工程 meta ?: latest）
+        #[arg(long)]
+        target: Option<String>,
     },
     /// 预览（scene/render/hitmap：配置 → SceneIR/PNG/命中图）
     Preview {
@@ -342,6 +358,11 @@ enum Command {
         /// 覆盖已存在的输出文件
         #[arg(long)]
         force: bool,
+    },
+    /// 应用设置（get/set/reset；与桌面设置对话框共用 $XIMECGEN_HOME/settings.json）
+    Settings {
+        #[command(subcommand)]
+        command: settings_cmds::SettingsCommand,
     },
 }
 
@@ -446,26 +467,39 @@ fn bundle_cmd(dir: String, out: String, force: bool) -> Result<Output, CliError>
     }
 }
 
+/// 导出基座：(custom 路径, 工程资源, meta 目标版本)。
+type ExportBase = (
+    Option<std::path::PathBuf>,
+    Vec<(String, Vec<u8>)>,
+    Option<String>,
+);
+
 /// 导出：yaml 规范化（不保留注释）/ xly 布局包（根级 custom + 白名单资源）。
+/// `--prune` / `--apply-app-version` 与 GUI 导出弹窗同源（compat 报告 + 清理 +
+/// app_version 建议；作用于导出值，不回写工程）。
+#[allow(clippy::too_many_arguments)]
 fn export_cmd(
     input: String,
     output: Option<String>,
     atomic: bool,
     format: &str,
     force: bool,
+    prune: bool,
+    apply_app_version: bool,
+    target_override: Option<String>,
 ) -> Result<Output, CliError> {
     // 工程 or 文件
     let base = Path::new(&input);
-    let (custom_path, project_assets): (Option<std::path::PathBuf>, Vec<(String, Vec<u8>)>) =
-        if base.is_dir() {
-            let project = project_cmds::load_project(&input)?;
-            (
-                Some(project.custom_path.clone()),
-                collect_project_assets(base)?,
-            )
-        } else {
-            (None, Vec::new())
-        };
+    let (custom_path, project_assets, meta_target): ExportBase = if base.is_dir() {
+        let project = project_cmds::load_project(&input)?;
+        (
+            Some(project.custom_path.clone()),
+            collect_project_assets(base)?,
+            Some(project.meta.target.clone()),
+        )
+    } else {
+        (None, Vec::new(), None)
+    };
 
     // custom 文本（工程 custom 或输入文件；xly 导入/导出走 read_bytes 嗅探）
     let text = match &custom_path {
@@ -477,6 +511,116 @@ fn export_cmd(
                 .map_err(|e| CliError::new("parse", format!("{input}: 非 UTF-8 文本: {e}")))?
         }
     };
+    let mut value =
+        parser::yaml_to_value(&text).map_err(|e| CliError::new("parse", format!("{e}")))?;
+
+    // 导出前清理 / app_version 建议（与 GUI 导出弹窗同源；只作用导出值）
+    let mut extra = serde_json::Map::new();
+    if prune || apply_app_version {
+        let catalog = xime_versions::Catalog::builtin();
+        let raw_target = target_override
+            .filter(|t| !t.trim().is_empty())
+            .or(meta_target.filter(|t| !t.trim().is_empty()))
+            .or_else(|| catalog.latest_version().map(|v| v.version.clone()))
+            .ok_or_else(|| CliError::new("version", "目录无版本条目"))?;
+        let target = xime_versions::normalize_version(&raw_target);
+        let report = xime_config_core::compat::compat_report(&value, &catalog, &target);
+
+        // warnings（人类/AI 可读摘要；完整报告随 data.compat）
+        let mut warnings: Vec<serde_json::Value> = Vec::new();
+        for u in &report.unsupported {
+            warnings.push(json!({
+                "kind": "unsupported",
+                "path": u.path,
+                "featureId": u.feature_id,
+                "introducedIn": u.introduced_in,
+            }));
+        }
+        if report.needs_xly {
+            warnings.push(json!({
+                "kind": "needs-xly",
+                "message": format!("资源要求 {} 项，建议 .xly 打包", report.resources.len()),
+            }));
+        }
+
+        // app_version 建议（共享字段提交；与 GUI「应用」按钮同源）
+        let mut app_version = json!({
+            "requested": apply_app_version,
+            "current": report.app_version.current,
+            "suggested": report.app_version.suggested,
+            "satisfied": report.app_version.satisfied,
+            "applied": false,
+        });
+        if apply_app_version && !report.app_version.satisfied {
+            let pointer = "/metadata/app_version";
+            let ctx = xime_config_core::fieldcommit::FieldCtx::from_descriptor(pointer, None);
+            let old = xime_config_core::ops::get_by_pointer(&value, pointer);
+            if let Some(v) = xime_config_core::fieldcommit::commit_value(
+                old,
+                serde_json::Value::String(report.app_version.suggested.clone()),
+                &ctx,
+            )
+            .into_value()
+            {
+                let segs = xime_config_core::keypath::parse_key_path("metadata.app_version")
+                    .map_err(|e| CliError::new("usage", e.to_string()))?;
+                xime_config_core::keypath::set_value(&mut value, &segs, v)
+                    .map_err(|e| CliError::new("usage", e.to_string()))?;
+                app_version["applied"] = json!(true);
+                warnings.push(json!({
+                    "kind": "app-version",
+                    "current": report.app_version.current,
+                    "suggested": report.app_version.suggested,
+                    "message": format!("已应用 app_version 建议 {}", report.app_version.suggested),
+                }));
+            }
+        }
+
+        // 按目标版本清理不支持字段
+        let mut prune_info = json!({ "requested": prune, "count": 0, "removed": [] });
+        if prune {
+            let (cleaned, removed) =
+                xime_config_core::compat::prune_for_target(&value, &catalog, &target);
+            let items: Vec<serde_json::Value> = removed
+                .iter()
+                .map(|u| {
+                    json!({
+                        "path": u.path,
+                        "featureId": u.feature_id,
+                        "introducedIn": u.introduced_in,
+                    })
+                })
+                .collect();
+            prune_info = json!({ "requested": true, "count": removed.len(), "removed": items });
+            value = cleaned;
+        }
+
+        extra.insert("target".into(), json!(target));
+        extra.insert("prune".into(), prune_info);
+        extra.insert("appVersion".into(), app_version);
+        extra.insert("warnings".into(), serde_json::Value::Array(warnings));
+        extra.insert(
+            "compat".into(),
+            serde_json::to_value(&report).unwrap_or_default(),
+        );
+    }
+
+    // 规范化（不保留注释）
+    let normalized =
+        parser::value_to_yaml(&value).map_err(|e| CliError::new("parse", format!("{e}")))?;
+
+    let mut note = String::new();
+    if let Some(t) = extra.get("target") {
+        note.push_str(&format!("（目标 {}）", t.as_str().unwrap_or("?")));
+    }
+    if let Some(p) = extra.get("prune") {
+        if p["count"].as_u64().unwrap_or(0) > 0 {
+            note.push_str(&format!(" · 清理 {} 个不支持字段", p["count"]));
+        }
+    }
+    if extra.get("appVersion").and_then(|a| a["applied"].as_bool()) == Some(true) {
+        note.push_str(" · 已应用 app_version 建议");
+    }
 
     match format {
         "xly" => {
@@ -484,11 +628,6 @@ fn export_cmd(
                 .as_deref()
                 .filter(|o| *o != "-")
                 .ok_or_else(|| CliError::new("usage", "xly 导出需要 -o 输出文件（二进制）"))?;
-            // 导出规范化（不保留注释，计划 §3.3.2/§3.3.4）
-            let value =
-                parser::yaml_to_value(&text).map_err(|e| CliError::new("parse", format!("{e}")))?;
-            let normalized = parser::value_to_yaml(&value)
-                .map_err(|e| CliError::new("parse", format!("{e}")))?;
             let assets: Vec<(&str, &[u8])> = project_assets
                 .iter()
                 .map(|(rel, data)| (rel.as_str(), data.as_slice()))
@@ -496,13 +635,15 @@ fn export_cmd(
             let xly = xime_layouts::export_xly(normalized.as_bytes(), &assets)
                 .map_err(|e| CliError::new("xly", e))?;
             write_output_bytes(Some(out), &xly, atomic)?;
+            let mut data = json!({
+                "format": "xly",
+                "output": out,
+                "assets": assets.len(),
+            });
+            merge_extra(&mut data, &extra);
             Ok(Output {
-                data: json!({
-                    "format": "xly",
-                    "output": out,
-                    "assets": assets.len(),
-                }),
-                text: format!("{input} → {out}（xly，资源 {}）", assets.len()),
+                data,
+                text: format!("{input} → {out}（xly，资源 {}{note}）", assets.len()),
             })
         }
         _ => {
@@ -517,16 +658,32 @@ fn export_cmd(
                 )
                 .with_hint("--format xly 导出布局包（或 --force 仍导出单文件）"));
             }
-            // 规范化（不保留注释）
-            let value =
-                parser::yaml_to_value(&text).map_err(|e| CliError::new("parse", format!("{e}")))?;
-            let yaml = parser::value_to_yaml(&value)
-                .map_err(|e| CliError::new("parse", format!("{e}")))?;
-            write_output(output.as_deref(), &yaml, atomic)?;
-            Ok(match output {
-                Some(out) if out != "-" => Output::text(format!("{input} → {out}")),
-                _ => Output::json(serde_json::json!({ "ok": true })),
+            write_output(output.as_deref(), &normalized, atomic)?;
+            // stdout 导出时 yaml 即输出（text 留空不污染）；写文件时给人读摘要
+            let to_file = matches!(output.as_deref(), Some(out) if out != "-");
+            let mut data = if to_file {
+                json!({ "output": output.as_deref().unwrap() })
+            } else {
+                json!({ "ok": true })
+            };
+            merge_extra(&mut data, &extra);
+            Ok(Output {
+                data,
+                text: if to_file {
+                    format!("{input} → {}{note}", output.as_deref().unwrap())
+                } else {
+                    String::new()
+                },
             })
+        }
+    }
+}
+
+/// 导出附加信息（target/prune/appVersion/warnings/compat）合入 data。
+fn merge_extra(data: &mut serde_json::Value, extra: &serde_json::Map<String, serde_json::Value>) {
+    if let Some(obj) = data.as_object_mut() {
+        for (k, v) in extra {
+            obj.insert(k.clone(), v.clone());
         }
     }
 }
@@ -577,6 +734,7 @@ fn main() -> ExitCode {
         Command::Project { command } => project_cmds::run(command),
         Command::Doc { command } => doc_cmds::run(command),
         Command::Version { command } => version_cmds::run(command),
+        Command::Device { command } => device_cmds::run(command),
         Command::Tools { command } => selfdesc::run(command),
         Command::Export {
             input,
@@ -584,7 +742,19 @@ fn main() -> ExitCode {
             atomic,
             format,
             force,
-        } => export_cmd(input, output, atomic, &format, force),
+            prune,
+            apply_app_version,
+            target,
+        } => export_cmd(
+            input,
+            output,
+            atomic,
+            &format,
+            force,
+            prune,
+            apply_app_version,
+            target,
+        ),
         Command::Preview { command } => preview_cmds::run(*command, json),
         Command::Import {
             file,
@@ -601,6 +771,7 @@ fn main() -> ExitCode {
         Command::Template { command } => template_cmds::run(command),
         Command::Snapshot { command } => snapshot_cmds::run(command),
         Command::Bundle { dir, out, force } => bundle_cmd(dir, out, force),
+        Command::Settings { command } => settings_cmds::run(command),
     };
     match result {
         Ok(out) => {

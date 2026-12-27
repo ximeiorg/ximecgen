@@ -10,19 +10,11 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::SharedString;
 use serde::{Deserialize, Serialize};
+use xime_workspace::session::{ProjectSession, SaveMode};
 
-/// 工程元数据（`.ximecgen/project.toml`；与 CLI ProjectMeta 同构）。
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-pub struct ProjectMeta {
-    pub schema_version: String,
-    pub target: String,
-    pub custom: String,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub created: Option<String>,
-    /// 模板来源（template use / import 派生记录）
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub template: Option<String>,
-}
+/// 工程元数据（`.ximecgen/project.toml`；与 CLI 共享 `xime-workspace::session`
+/// 类型，序列化键 `schemaVersion`，读时兼容旧文件小写 `schema_version`）。
+pub use xime_workspace::session::ProjectMeta;
 
 /// 已打开工程（目录 + 元数据 + custom 文本）。
 #[derive(Debug, Clone, Default)]
@@ -239,97 +231,21 @@ pub fn recent_remove(dir: &Path) {
     }
 }
 
-/// 应用设置（`~/.local/share/ximecgen/settings.json`）。
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AppSettings {
-    /// 外观：`light` | `dark` | `system`（system = 跟随系统，打开时取一次窗口外观）。
-    #[serde(default = "default_appearance")]
-    pub appearance: String,
-    /// 基础字号（px）。
-    #[serde(default = "default_font_size")]
-    pub font_size: u32,
-    /// 等宽字号（px，YAML 视图）。
-    #[serde(default = "default_mono_font_size")]
-    pub mono_font_size: u32,
-    /// UI 字族（空 = 系统默认）。
-    #[serde(default)]
-    pub ui_font: String,
-    /// 默认设备档（phone-portrait / phone-landscape / tablet）。
-    #[serde(default = "default_device")]
-    pub default_device: String,
-    /// 模板源（远端索引 URL 或本地路径）。
-    #[serde(default = "default_template_source")]
-    pub template_source: String,
-}
+/// 应用设置（`$XIMECGEN_HOME/settings.json`；与 `xcg settings` 共享
+/// `xime-workspace::settings` 类型与存储）。
+pub use xime_workspace::settings::AppSettings;
 
-fn default_template_source() -> String {
-    xime_layouts::remote::DEFAULT_INDEX_URL.into()
-}
-
-fn default_device() -> String {
-    "phone-portrait".into()
-}
-
-fn default_appearance() -> String {
-    "light".into()
-}
-fn default_font_size() -> u32 {
-    16
-}
-fn default_mono_font_size() -> u32 {
-    13
-}
-
-impl Default for AppSettings {
-    fn default() -> Self {
-        Self {
-            appearance: default_appearance(),
-            font_size: default_font_size(),
-            mono_font_size: default_mono_font_size(),
-            ui_font: String::new(),
-            default_device: default_device(),
-            template_source: default_template_source(),
-        }
-    }
-}
-
-fn settings_path() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|h| {
-        PathBuf::from(h)
-            .join(".local/share/ximecgen")
-            .join("settings.json")
-    })
-}
-
-/// 读设置（损坏/缺失 → 默认）。
-pub fn settings_load() -> AppSettings {
-    settings_path()
-        .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|t| serde_json::from_str::<AppSettings>(&t).ok())
-        .unwrap_or_default()
-}
-
-fn template_index_cache_path() -> Option<PathBuf> {
-    std::env::var_os("HOME").map(|h| {
-        PathBuf::from(h)
-            .join(".local/share/ximecgen")
-            .join("template_index.yaml")
-    })
-}
+// 模板索引缓存（`$XIMECGEN_HOME/template_index.yaml`；与 `xcg template sync`
+// 共享 `xime-workspace::templates` 存储）。
 
 /// 读取本地缓存的远端模板索引文本。
 pub fn template_index_cache_load() -> Option<String> {
-    template_index_cache_path().and_then(|p| std::fs::read_to_string(p).ok())
+    xime_workspace::templates::cache_load()
 }
 
 /// 写远端模板索引缓存（失败静默）。
 pub fn template_index_cache_write(text: &str) {
-    if let Some(p) = template_index_cache_path() {
-        if let Some(parent) = p.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        let _ = std::fs::write(p, text);
-    }
+    let _ = xime_workspace::templates::cache_write(text);
 }
 
 /// 未保存恢复缓冲区（`recovery.json`：导入写、保存/打开清、启动恢复一次）。
@@ -387,30 +303,24 @@ pub fn recovery_remove(dir: Option<&Path>) {
     }
 }
 
-/// 写设置（失败静默——非关键路径）。
-pub fn settings_save(s: &AppSettings) {
-    if let Some(path) = settings_path() {
-        if let Some(parent) = path.parent() {
-            let _ = std::fs::create_dir_all(parent);
-        }
-        if let Ok(text) = serde_json::to_string_pretty(s) {
-            let _ = std::fs::write(path, text);
-        }
-    }
+/// 读设置（损坏/缺失 → 默认；共享 `xime-workspace::settings`）。
+pub fn settings_load() -> AppSettings {
+    xime_workspace::settings::load()
 }
 
-/// 保存工程（custom + project.toml；导出语义不含元数据）。
+/// 写设置（失败静默——非关键路径；共享 `xime-workspace::settings`）。
+pub fn settings_save(s: &AppSettings) {
+    xime_workspace::settings::save(s)
+}
+
+/// 保存工程（custom + project.toml；导出语义不含元数据）。落盘走共享
+/// `ProjectSession::save`（Raw 模式：原样写回，不解析不校验）。
 pub fn save_project(project: &OpenProject) -> Result<(), String> {
-    let dir = project
-        .dir
-        .as_ref()
-        .ok_or_else(|| "未命名工程（尚无目录）".to_string())?;
-    std::fs::create_dir_all(dir.join(".ximecgen"))
-        .map_err(|e| format!("{}: {e}", dir.display()))?;
-    let toml_text = toml::to_string_pretty(&project.meta).map_err(|e| format!("toml: {e}"))?;
-    std::fs::write(dir.join(".ximecgen/project.toml"), toml_text)
-        .map_err(|e| format!("{}: {e}", dir.display()))?;
-    std::fs::write(dir.join(&project.meta.custom), &project.custom_text)
-        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    let session = ProjectSession {
+        dir: project.dir.clone(),
+        meta: project.meta.clone(),
+        custom_text: project.custom_text.clone(),
+    };
+    session.save(SaveMode::Raw).map_err(|e| e.message())?;
     Ok(())
 }

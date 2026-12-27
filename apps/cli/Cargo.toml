@@ -15,6 +15,7 @@ xime-keyboard-core.workspace = true
 xime-keyboard-render.workspace = true
 xime-versions.workspace = true
 xime-layouts.workspace = true
+xime-workspace.workspace = true
 clap = { version = "4", features = ["derive"] }
 serde.workspace = true
 serde_json.workspace = true
