@@ -55,9 +55,13 @@ jobs:
       - name: Install deps
         working-directory: web
         run: pnpm install --frozen-lockfile
-      - name: Build wasm
+      - name: Build wasm (config-core + preview 双包)
         working-directory: web
-        run: pnpm run wasm
+        # previewWasm.ts 静态动态 import pkg-preview：缺包在 vite transform 期
+        # 就崩（import-analysis 解析不了说明符），vitest/build 都依赖两包在位
+        run: |
+          pnpm run wasm
+          pnpm run wasm:preview
       - name: Run Vitest
         working-directory: web
         run: pnpm test
