@@ -159,27 +159,47 @@ enum PendingAction {
 const DEFAULT_CUSTOM_YAML: &str = include_str!("../../../fixtures/xime/default_custom.yaml");
 
 /// 预览字体文件：工程根 `assets/fonts`（与 CLI `preview render` 同规则）；
-/// 工程无字体/无工程回退仓库根 `assets/fonts`（dev 运行；打包字体随 4.4 资源批次）。
+/// 工程无字体/无工程回退随包字体（4.4 打包：exe 相对安装布局 → dev 仓库根）。
 fn preview_fonts(project_dir: Option<&std::path::Path>) -> Vec<PathBuf> {
-    let repo_root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts"));
     let roots: Vec<std::path::PathBuf> = match project_dir {
-        // 工程字体优先（`fonts/` 白名单目录 + `assets/fonts` 兼容）；空集回退仓库
+        // 工程字体优先（`fonts/` 白名单目录 + `assets/fonts` 兼容）；空集回退随包
         Some(dir) => {
             let mut projects = vec![dir.join("fonts"), dir.join("assets/fonts")];
             projects.retain(|p| !scan_fonts(p).is_empty());
             if projects.is_empty() {
-                vec![repo_root]
+                bundled_font_roots()
             } else {
                 projects
             }
         }
-        None => vec![repo_root],
+        None => bundled_font_roots(),
     };
     let mut out = Vec::new();
     for root in roots {
         out.extend(scan_fonts(&root));
     }
     out
+}
+
+/// 随包字体候选根（4.4）：exe 相对安装布局优先，缺失目录无操作；
+/// 末位 dev 仓库根（编译期路径，安装后不存在）。
+fn bundled_font_roots() -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    if let Ok(exe) = std::env::current_exe() {
+        if let Some(dir) = exe.parent() {
+            // 便携布局：exe 同级 fonts/（win zip / linux tar.gz / AppImage）
+            roots.push(dir.join("fonts"));
+            // Linux 系统安装：exe 在 ../bin，字体在 ../share/ximecgen/fonts
+            roots.push(dir.join("../share/ximecgen/fonts"));
+            // macOS .app：Contents/MacOS → Contents/Resources/fonts
+            roots.push(dir.join("../Resources/fonts"));
+        }
+    }
+    roots.push(PathBuf::from(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../assets/fonts"
+    )));
+    roots
 }
 
 fn scan_fonts(root: &std::path::Path) -> Vec<PathBuf> {
@@ -228,9 +248,10 @@ fn collect_asset_dir(
 const LATEST_LABEL: &str = "最新";
 
 /// 模板预览图：内嵌快照字节 → 解码 → **裁底部键区**（整屏截图上部是状态栏，
-/// 键盘在下半；竖屏按卡片纵横比裁底，方形图原样）→ `RenderImage` 纹理。
+/// 键盘在下半；竖屏按卡片纵横比裁底，横屏居中裁横，近 4:3 原样）→
+/// `RenderImage` 纹理（盒子与纹理同比例，PreviewImage 不二次 fit）。
 fn template_preview_image(rel: Option<&str>) -> Option<std::sync::Arc<gpui_kit::RenderImage>> {
-    const CARD_RATIO: f32 = 140.0 / 252.0; // 卡片缩略高/宽
+    const CARD_RATIO: f32 = 3.0 / 4.0; // 卡片缩略高/宽（4:3）
     let rel = rel?;
     let bytes = builtin_library().file_bytes(rel)?;
     let img = image::load_from_memory(bytes).ok()?.to_rgba8();
@@ -243,6 +264,10 @@ fn template_preview_image(rel: Option<&str>) -> Option<std::sync::Arc<gpui_kit::
         // 竖屏整屏截图：底部键区裁到卡片纵横比
         let ch = (w as f32 * CARD_RATIO).round() as u32;
         (0, h.saturating_sub(ch), w, ch)
+    } else if ratio < CARD_RATIO / 1.15 {
+        // 横屏：居中裁横到 4:3
+        let cw = ((h as f32 / CARD_RATIO).round() as u32).min(w);
+        ((w - cw) / 2, 0, cw, h)
     } else {
         (0, 0, w, h)
     };
@@ -255,7 +280,7 @@ fn template_preview_image(rel: Option<&str>) -> Option<std::sync::Arc<gpui_kit::
 fn template_thumb(colors: &ThemeColor, t: &TemplateCard) -> Div {
     match &t.preview {
         Some(p) => div()
-            .h(px(140.))
+            .h(px(189.))
             .w_full()
             .overflow_hidden()
             .bg(colors.sidebar)
@@ -266,10 +291,10 @@ fn template_thumb(colors: &ThemeColor, t: &TemplateCard) -> Div {
                 format!("thumb-{}", t.id),
                 p.clone(),
                 px(252.),
-                px(140.),
+                px(189.),
             )),
         None => div()
-            .h(px(140.))
+            .h(px(189.))
             .w_full()
             .flex()
             .items_center()

@@ -1,31 +1,48 @@
 {
   "description": "Xime-layouts 模板快照；上游 README/LICENSE 与 previews/scripts 开发工具不随快照",
-  "generated_at": "2026-12-25",
+  "generated_at": "2026-12-26",
   "upstream": "https://github.com/ximeiorg/xime-layouts",
   "templates": [
     "adcd",
-    "christmas",
-    "colorful",
-    "comma_period",
     "fcitx5",
-    "flypy",
-    "gboard",
-    "liquidglass",
-    "liquidglass-round",
-    "msdouble",
-    "newyear",
     "no_bubble",
-    "number_rows",
     "piano",
-    "pixel",
-    "sougou",
+    "number_rows",
+    "frizon",
     "wetype",
+    "sougou",
+    "flypy",
+    "newyear",
+    "jelly",
+    "msdouble",
+    "wind",
+    "goat",
+    "liquidglass-round",
+    "pudding",
+    "christmas",
+    "pixel",
+    "modernia",
+    "gboard",
+    "comma_period",
+    "stitch",
+    "liquidglass",
+    "colorful",
+    "snow",
+    "versa",
     "wubi_compact"
   ],
   "files": {
     "LICENSE": {
       "bytes": 35151,
       "sha256": "7fe14716ed31cc71fc3bf9af293c368d464a853a70ea86e9995388f6b9e929e5"
+    },
+    "SOURCE.json": {
+      "bytes": 2413,
+      "sha256": "83453490565080c8a3cb426557c5c6a1e029f38a5a1f114377274b7406e89d20"
+    },
+    "adcd/cover.jpg": {
+      "bytes": 97011,
+      "sha256": "ab50de0688bed2381047c60e933c3cd3f39e195a70e5c0c3b50b197dabdbd8ca"
     },
     "adcd/screenshots/0.jpg": {
       "bytes": 297245,
@@ -35,13 +52,21 @@
       "bytes": 26892,
       "sha256": "3f2fe85cfd3843367a1519c36bea5360b6f2b67904c35679477f8322f96846a5"
     },
+    "christmas/cover.jpg": {
+      "bytes": 127596,
+      "sha256": "f6f2a0d4d89a5f8c105d1dc02917fc5c4d9c4b82d384b3d5bf98a397310c4b76"
+    },
     "christmas/screenshots/0.jpg": {
       "bytes": 339595,
       "sha256": "0f171b46dfdde9c3e7f8bb2cd4762c37e87d83a8cf26930af412832ca566e583"
     },
     "christmas/xime.custom.yaml": {
-      "bytes": 7424,
-      "sha256": "3c3e9eacc74559d92dcdbf4947027c0c8de8d25856eed0bd0435b8903cb59cbb"
+      "bytes": 8465,
+      "sha256": "fce95fc49b71d76f4666077e9042d704d77687e049a8f585b9382a77203d92ed"
+    },
+    "colorful/cover.jpg": {
+      "bytes": 172997,
+      "sha256": "144c3d3b7b3c4847486d1c6a81edb3907790062376824d191c7e39e7a5a60072"
     },
     "colorful/screenshots/full-dark.png": {
       "bytes": 287004,
@@ -60,28 +85,100 @@
       "sha256": "3ca92f8eb2e1b5a7ae08d8d08e3d41de77714fa903cc3e3cdc8d471c8c523dc8"
     },
     "colorful/xime.custom.yaml": {
-      "bytes": 24296,
-      "sha256": "1a4729ff391c2fb919970a1f0a4a3c9c279bf128a3e285636e179925d68e9411"
+      "bytes": 42185,
+      "sha256": "6ff2798ae60ea9bbf8edd9e5d4e4bac320b048410af96f4f69ce55474dab27c6"
+    },
+    "comma_period/cover.jpg": {
+      "bytes": 72975,
+      "sha256": "f5a760d2e2c65bade25819f3794678b05878509759898f9065d43bce14e4ce23"
     },
     "comma_period/screenshots/0.jpg": {
       "bytes": 270589,
       "sha256": "78eaa197add29b4dabe7cc90fcf944287e6430b528f3c12e065b624c018f5c0e"
     },
     "comma_period/xime.custom.yaml": {
-      "bytes": 1478,
-      "sha256": "3727498bc94c0867affb14a4af1942572855d720a3cdbae2a93cd8ce651b4099"
+      "bytes": 1786,
+      "sha256": "9a977ddb88861572f3d3b77c6ba9471ff963e5e96eb981da92dd73a00c20ab14"
     },
     "fcitx5/xime.custom.yaml": {
-      "bytes": 27498,
-      "sha256": "1612416c72eccb87f86f31fb1caf100d5255cd300cd347c27eb6d5c8825a5373"
+      "bytes": 37613,
+      "sha256": "9a67b3ec2146eabc6881f8dbee63130d0c698b4c8625d44de284479d07bb8bd0"
+    },
+    "flypy/cover.jpg": {
+      "bytes": 86239,
+      "sha256": "3172f94aa7973165bb5591835f5290f4fcf02e58ea3de43c08801aefc20bef00"
     },
     "flypy/screenshots/0.jpg": {
       "bytes": 318605,
       "sha256": "8a2d7b5ae4dce018eafbaff0e49b3c9e2c024c191817dcb2d8c5ffc8bc8f241d"
     },
     "flypy/xime.custom.yaml": {
-      "bytes": 12145,
-      "sha256": "374436059654282d191cbaef10eeb2a33fc00d8566e268556a6434cb9429a7c4"
+      "bytes": 20398,
+      "sha256": "6a8d4cd84c868368111c92d17bfd4b9d22c39d40df78ef2c7ad76bdddc055ae0"
+    },
+    "frizon/banner.jpg": {
+      "bytes": 164792,
+      "sha256": "9256a6c19eb8d46bfd80053e4b4b89e70f9458f5a8014422d904a1416d46cf19"
+    },
+    "frizon/cover.jpg": {
+      "bytes": 191415,
+      "sha256": "e418937aa8acfe88a4f86f5ad32dfb46c0518e4b6672fb390d190e91d5632587"
+    },
+    "frizon/fonts/Frizon.ttf": {
+      "bytes": 29368,
+      "sha256": "c55c2d18cbffc4556bf483901a9fc546e84c313787ba061be094d258d03a865b"
+    },
+    "frizon/fonts/NOTICE.txt": {
+      "bytes": 165,
+      "sha256": "5673125a9171776339628ece5704961f964317b03e64c9bb8c263ef78a0a5b9d"
+    },
+    "frizon/screenshots/0.jpg": {
+      "bytes": 434538,
+      "sha256": "b2a109d7cd60d45db48a1ea727a42953075e81cbeeecebd1cdb1f638c26ebe84"
+    },
+    "frizon/screenshots/1.jpg": {
+      "bytes": 433689,
+      "sha256": "8f3346baf364bb5dda655f6fa6c3d599db02eab2740561deac0137f4ee1f57ec"
+    },
+    "frizon/screenshots/2.jpg": {
+      "bytes": 364371,
+      "sha256": "f17226d07afb2cf4c9f06352df2deb3c939f18d316afdd9199ea473423385f37"
+    },
+    "frizon/screenshots/3.jpg": {
+      "bytes": 419684,
+      "sha256": "f95173e7ecf0cc3043684197a34f653e89d955427ed3a3d3ca4f175c61fffdb6"
+    },
+    "frizon/screenshots/4.jpg": {
+      "bytes": 386333,
+      "sha256": "78886303e204e0e59be5520c088443b5ed3c5a77117ff166e87677b882ab4934"
+    },
+    "frizon/screenshots/5.jpg": {
+      "bytes": 403576,
+      "sha256": "ed5d82223c287048e06fa857230040a778098fb3bd5a738265bcfc812ae44e44"
+    },
+    "frizon/themes/frizon/key.9.png": {
+      "bytes": 2895,
+      "sha256": "8e2a1373ab8dad581335f1e5dbb51153f14d48a695c886089cb5788f420f3827"
+    },
+    "frizon/themes/frizon/key_dark.9.png": {
+      "bytes": 2834,
+      "sha256": "69d849678a49ad5ec9a521d5d03c3deb4e7dce4811e0230936439234e98962a6"
+    },
+    "frizon/themes/frizon/logo.svg": {
+      "bytes": 918,
+      "sha256": "8ce74d10e45202045f3c9cde6a9c9b8934d9ea763528e8d6dc917246d09088e5"
+    },
+    "frizon/themes/frizon/logo_dark.svg": {
+      "bytes": 918,
+      "sha256": "0e20b40fe99d6eee10769bd16f2c80dd50383a55bd296b3c81ac68858547e867"
+    },
+    "frizon/xime.custom.yaml": {
+      "bytes": 5107,
+      "sha256": "6de68c7465fd6c8cd1836cd292b4187327dbb29face1a1e69f314ee640374f31"
+    },
+    "gboard/cover.jpg": {
+      "bytes": 81980,
+      "sha256": "5f702ebfbe8ba3ce93c780d39b502791212a4aa46d0dfe3e4ccfa74509adee61"
     },
     "gboard/screenshots/0.jpg": {
       "bytes": 190459,
@@ -100,8 +197,264 @@
       "sha256": "141576db8bf56078098fcd8065e976c64fb5b66f958c1be5138d4a0773541fb4"
     },
     "gboard/xime.custom.yaml": {
-      "bytes": 46079,
-      "sha256": "4914450a590fa8c552ecf35987b3ee10a30a434b192605e05b6325a4172aa3fc"
+      "bytes": 64213,
+      "sha256": "0fd01f89c3c77ce9818ff6b6827d1c974f1727c11e89b4506c4fb75c669395b4"
+    },
+    "goat/banner.jpg": {
+      "bytes": 244498,
+      "sha256": "8fb331829199eb2ab59746441a3ab057401951897f4bff911e68e1c45c96cd2a"
+    },
+    "goat/cover.jpg": {
+      "bytes": 294214,
+      "sha256": "5da473373ed9eba7495c27690210f81dca5320f4bcc0d91cc816fd3d3aa19767"
+    },
+    "goat/screenshots/0.jpg": {
+      "bytes": 430997,
+      "sha256": "684bb3eb30b9472baac4422b93e69ba1a80b1c4c73adc07b1f616b1941033bd5"
+    },
+    "goat/screenshots/1.jpg": {
+      "bytes": 423856,
+      "sha256": "a5b3dd64da44011fd61f16fd22475fd72cf8a42fd8779d867f9e047c6456ee05"
+    },
+    "goat/screenshots/2.jpg": {
+      "bytes": 412571,
+      "sha256": "d27b82f0b0fdad86ed7d2b8bbf1aab9dc7acb9ea15280575c4992da03231a55f"
+    },
+    "goat/screenshots/3.jpg": {
+      "bytes": 313321,
+      "sha256": "bf7ce7df7550dbae30831b31a901bbca6fb0f525f1eccaf11c183b53adfeb3e6"
+    },
+    "goat/screenshots/4.jpg": {
+      "bytes": 377835,
+      "sha256": "b0673d27b77063faa0d82e2680610b30a7f5d12f4ae3b9ef6636a501e2f655b3"
+    },
+    "goat/screenshots/5.jpg": {
+      "bytes": 414922,
+      "sha256": "9b675400983e72d468117d4e01ff89b9a2e41f2ae00061c185b5a244e281516b"
+    },
+    "goat/themes/goat/bg.png": {
+      "bytes": 381803,
+      "sha256": "0b1c660731efa279713ffb92e4e4ece79006f33bb40282cb3c268a4f04668b17"
+    },
+    "goat/themes/goat/bg_dark.png": {
+      "bytes": 338893,
+      "sha256": "606bca8b01d8f3de2eba7d4668895c459bd86cc1b0b39548a5333095bfb0d728"
+    },
+    "goat/themes/goat/bg_jade.png": {
+      "bytes": 295426,
+      "sha256": "c61bb18764ebcc61022af1074d925595a7fe7e0e858a3e8a83043dceb7ad5284"
+    },
+    "goat/themes/goat/bg_jade_dark.png": {
+      "bytes": 267534,
+      "sha256": "c00ffc0d2915c77048864dc79264c7eabce14583b52b579abb868308820ce619"
+    },
+    "goat/themes/goat/key.9.png": {
+      "bytes": 2058,
+      "sha256": "1103c2bd71440e593a3aec00b1001357d9ad22f9534867463655fe7ee50bb0f9"
+    },
+    "goat/themes/goat/key_dark.9.png": {
+      "bytes": 2141,
+      "sha256": "7d86993b84e9464f739e146692e3764d03045d0dacfd9d096995e108207d842b"
+    },
+    "goat/themes/goat/key_jade.9.png": {
+      "bytes": 2080,
+      "sha256": "c02a94f438f5168a3deef2b3cf359d7da6e93c40266320062c85ef9278b10262"
+    },
+    "goat/themes/goat/key_jade_dark.9.png": {
+      "bytes": 2083,
+      "sha256": "8ecda417b108022aa43e63ced640584904c37467a8fdd95c3dd77da2b19c3f53"
+    },
+    "goat/themes/goat/logo.svg": {
+      "bytes": 2193,
+      "sha256": "c5fbb7982d195c7bc9b19ad95ad5187d410b0d241e57ca18b25f4e458832c08e"
+    },
+    "goat/themes/goat/logo_dark.svg": {
+      "bytes": 2193,
+      "sha256": "94dfad22fd44acb9eb0ead743a836d27ff6af43ebaba67fb0bb129e3769f5a5a"
+    },
+    "goat/xime.custom.yaml": {
+      "bytes": 5253,
+      "sha256": "69f0792d76f25af92797f4c5c58f2f0e88bcecf0da84817c0c3b0ec3ad87a802"
+    },
+    "jelly/banner.jpg": {
+      "bytes": 186664,
+      "sha256": "3c98e80d96b301c5370e93ec88b1956642e3f759b44cc8016489c1aa14936cef"
+    },
+    "jelly/cover.jpg": {
+      "bytes": 224197,
+      "sha256": "a0e0ce5b332ff01486037c3ecc5f2ffe601d15f7cf1b53c0af60b9f4bccd7978"
+    },
+    "jelly/fonts/JellyPop.ttf": {
+      "bytes": 34980,
+      "sha256": "9212f8666fbafb93eed341351b2e9a8e1a3e065a8aa5147c19c79666ef3c4956"
+    },
+    "jelly/fonts/NOTICE.txt": {
+      "bytes": 254,
+      "sha256": "a3e5251102e41ca4690c2d37805d3731d8867b9d6b60f3086a3a572d522fb096"
+    },
+    "jelly/fonts/OFL-Jua.txt": {
+      "bytes": 4342,
+      "sha256": "44a7c6e4c5572392ae122d3b1d8c6ba6fd640a7797e675384585d947f2773e3c"
+    },
+    "jelly/screenshots/0.jpg": {
+      "bytes": 350902,
+      "sha256": "4e3a48fd8458b71a5a641386cfd5e52fa46ec838a81502ad20df6620ecca7a8a"
+    },
+    "jelly/screenshots/1.jpg": {
+      "bytes": 355939,
+      "sha256": "051f7d0df5cc27809ed9e16716eccdf4ce0ff0710e60d6152975bca1b0a68b3d"
+    },
+    "jelly/screenshots/2.jpg": {
+      "bytes": 315212,
+      "sha256": "72cbda4df609094b7894398c7a8a4b732bbda42e1a125f7abd5aa8ce3deab500"
+    },
+    "jelly/screenshots/3.jpg": {
+      "bytes": 335204,
+      "sha256": "7230ba436e7f984d993f6fcf095fa6f6adb1edd37f6dc04e688d7b8ddc40d65e"
+    },
+    "jelly/screenshots/4.jpg": {
+      "bytes": 327522,
+      "sha256": "b61b21dba7260bb13a6a85dc58ec723f3a8e2b7043e90bebadd50dac23223caa"
+    },
+    "jelly/screenshots/5.jpg": {
+      "bytes": 298792,
+      "sha256": "fa2254d1ad89a36b4ea59c6857bb9dcd65e5e896870ac5164a4b96d8dea9019c"
+    },
+    "jelly/themes/jelly/bg.png": {
+      "bytes": 249969,
+      "sha256": "d5eb62b66a543546b8f22effc1df40e984fbc0c9064a7e9f6a1ce808a2717c46"
+    },
+    "jelly/themes/jelly/bg_dark.png": {
+      "bytes": 172771,
+      "sha256": "c7679d3a44266ce64455071cc02d834a8d43ebde435fc7a53fc39411a06f1b99"
+    },
+    "jelly/themes/jelly/icons/clipboard.svg": {
+      "bytes": 343,
+      "sha256": "27876f8acd1893b6924fbb9a70553a387066fdfaffc3f1041dd761ad7c8e121b"
+    },
+    "jelly/themes/jelly/icons/copy.svg": {
+      "bytes": 362,
+      "sha256": "445a94b6d5450b5b1a95954fa7c554132e318900055a218dac20599cc562cc01"
+    },
+    "jelly/themes/jelly/icons/edit.svg": {
+      "bytes": 330,
+      "sha256": "788bb7c1db0675332f0e710b07218c71536dc6f2e1a6c46731e259180a721296"
+    },
+    "jelly/themes/jelly/icons/emoji.svg": {
+      "bytes": 395,
+      "sha256": "f6105227a2c12c448f5de6dc2bf07bc8fa0f5d3be2048f5220d0674b522132d7"
+    },
+    "jelly/themes/jelly/icons/end.svg": {
+      "bytes": 270,
+      "sha256": "c4b4e95dff6171635e8b55702570e8ddbec5d4ea3b7ef6377c0e7ce3399637fb"
+    },
+    "jelly/themes/jelly/icons/float.svg": {
+      "bytes": 304,
+      "sha256": "fa1ddb2a22c87e3c2f346a1f6c7599bdab5c77e81af0287fe5952e40c4bda109"
+    },
+    "jelly/themes/jelly/icons/handwriting_lookup.svg": {
+      "bytes": 316,
+      "sha256": "50a0e1d6bd62422275c037f583ab3ae902167fea0c6815c2b1ff33715fd20164"
+    },
+    "jelly/themes/jelly/icons/hide_keyboard.svg": {
+      "bytes": 244,
+      "sha256": "4ce06a50a9c4426fd530681087b4b7197ad00aa72c5a33d6b62a4da015829234"
+    },
+    "jelly/themes/jelly/icons/home.svg": {
+      "bytes": 303,
+      "sha256": "ad96b415f4aa19052d11de7df3f459bf868ae1a39d8b9b0234c8e548e77c1238"
+    },
+    "jelly/themes/jelly/icons/paste.svg": {
+      "bytes": 352,
+      "sha256": "126c9b1e278d8f6964c867b9375884735e3dfdfee6fb769a675e2e5e9ea5e801"
+    },
+    "jelly/themes/jelly/icons/quick_phrase.svg": {
+      "bytes": 383,
+      "sha256": "1fd6f266d5108d7da68dc9899ceb2fe85b0ebe7e21f5ad35e15dc2579f436082"
+    },
+    "jelly/themes/jelly/icons/redo.svg": {
+      "bytes": 276,
+      "sha256": "a7ebdd0e62dbcc3777a0827d3211c6978dd1843141399c4fdfda8985f4cb247b"
+    },
+    "jelly/themes/jelly/icons/schema.svg": {
+      "bytes": 343,
+      "sha256": "3c20f6bf73d46cbc9bd98beafd09d9ff52b381f1fae549210cc5517ba51797b5"
+    },
+    "jelly/themes/jelly/icons/select_all.svg": {
+      "bytes": 275,
+      "sha256": "534ff3ac8a7323ae56af75b6ef4a2d79c3637b238e47ee137335899f788dc958"
+    },
+    "jelly/themes/jelly/icons/switches.svg": {
+      "bytes": 419,
+      "sha256": "708031f9c0d1ade44e7322c0bbe0b1b7ac9e12ac90cd1705bb920c378ccd3d7d"
+    },
+    "jelly/themes/jelly/icons/symbol.svg": {
+      "bytes": 363,
+      "sha256": "54f4ed0d43a2b0f5dfd997cb8aeb015fceae7fdcc3bf5e1055f1f4a477ff7104"
+    },
+    "jelly/themes/jelly/icons/undo.svg": {
+      "bytes": 276,
+      "sha256": "ffe006fe57f9e199ede495d13b2594b4dcabb1ee0778c656ba13aa864e3ff27a"
+    },
+    "jelly/themes/jelly/icons/voice.svg": {
+      "bytes": 363,
+      "sha256": "5fe2e5ac609dbbe323058ca689c22a941dae0d39907a56978b7f2df6c151222f"
+    },
+    "jelly/themes/jelly/key.9.png": {
+      "bytes": 6992,
+      "sha256": "a6624fb9a40d7c58aa1bc106d501f82663d53b0e5bce8fb586db2e58515f9679"
+    },
+    "jelly/themes/jelly/key_dark.9.png": {
+      "bytes": 7001,
+      "sha256": "24775bcfbc4ea463653dbb1a99d52ee0034db2ae6f54f8b3fe8d67156636f958"
+    },
+    "jelly/themes/jelly/key_icons/candy.svg": {
+      "bytes": 377,
+      "sha256": "4ef0d1a6acbbb9a59cfa3ca9234db1602dbee84df135d7b0c71a22a8871a8f27"
+    },
+    "jelly/themes/jelly/key_icons/clear.svg": {
+      "bytes": 408,
+      "sha256": "43a645792694b443521d80547be9ba4c3558984efaacbaa52096a210146eac18"
+    },
+    "jelly/themes/jelly/key_icons/delete.svg": {
+      "bytes": 480,
+      "sha256": "ba436622a026f961721aeb5991125fbfcbf3f8af9b03532bf89a1d9121995fda"
+    },
+    "jelly/themes/jelly/key_icons/enter.svg": {
+      "bytes": 276,
+      "sha256": "e9a637abc86333dbb5cd2875436d6b35b4ed0f00d3e39f296120f60f1fba6ad9"
+    },
+    "jelly/themes/jelly/key_icons/globe.svg": {
+      "bytes": 320,
+      "sha256": "cef08fbfff48311a96d1ba7562dc5047963eabc50b21c2848b5caee8653fe9d2"
+    },
+    "jelly/themes/jelly/key_icons/shift.svg": {
+      "bytes": 218,
+      "sha256": "67aebca384cb0aee1a6bd6ed20e4c42df611df5db7f7db93cd704ec37d950039"
+    },
+    "jelly/themes/jelly/key_icons/sparkle.svg": {
+      "bytes": 530,
+      "sha256": "be8802b3ec65d16cd69772f3620c767ee90fadd369d195be9bbf1a2ca9abde64"
+    },
+    "jelly/themes/jelly/logo.svg": {
+      "bytes": 843,
+      "sha256": "d31b2b18172e827ff298515d4426caf9db660a6f9410b90877b3723cff6b743b"
+    },
+    "jelly/themes/jelly/logo_dark.svg": {
+      "bytes": 843,
+      "sha256": "90edd41f4ccf0ad38bcd1d3c8a53edc5e52d41d040ff34f150ed32461610f8ad"
+    },
+    "jelly/themes/jelly/space.svg": {
+      "bytes": 9543,
+      "sha256": "c6972141cc01403766e00c864dfc6114df7c3407406a1099b4210c3b2f3e618a"
+    },
+    "jelly/xime.custom.yaml": {
+      "bytes": 14976,
+      "sha256": "0e8f0f84684ffacbb0f22f5e4662af434e76b60ef93134edd91f864ad8ed93e2"
+    },
+    "liquidglass-round/cover.jpg": {
+      "bytes": 106788,
+      "sha256": "d2ecbd7ab97a4fc5ccc8577b55f54ca7ec733407a3d2830d720f4c8e6f9d5092"
     },
     "liquidglass-round/screenshots/0.png": {
       "bytes": 1083216,
@@ -115,6 +468,10 @@
       "bytes": 1513,
       "sha256": "cf0292d04e5030acade45601121c6a8d8ffe1f6f52b2522092788f81452c22d6"
     },
+    "liquidglass/cover.jpg": {
+      "bytes": 92975,
+      "sha256": "8e3bf28c6ecad936dc80fcf2bcd7d5993997259430d1087dc3805d0883c9d555"
+    },
     "liquidglass/screenshots/0.png": {
       "bytes": 753882,
       "sha256": "4f13fa933b4d1462d9abb6ec528998ffa076cc458a1ed98d7117a2b2c84e0d08"
@@ -127,13 +484,97 @@
       "bytes": 1452,
       "sha256": "b2da4b6633baf697fb09d2deb615729daf91914dda3563667cb8d1edda9b6cdd"
     },
+    "modernia/banner.jpg": {
+      "bytes": 256269,
+      "sha256": "cf60a7bf9dd950015438d47dd7e09440808d0aac9d33e79cc3bb7d3c4da47b5c"
+    },
+    "modernia/cover.jpg": {
+      "bytes": 277798,
+      "sha256": "d683deb95820c1144cf7f79b0113c3cb79e0cda7ceec26e5fc7d379f5e1ccc72"
+    },
+    "modernia/fonts/Modernia.otf": {
+      "bytes": 6432,
+      "sha256": "93ec4070c64dcb7913a27b379c8488c7881b66ff79acaa842e833ec5c4353763"
+    },
+    "modernia/fonts/NOTICE.txt": {
+      "bytes": 154,
+      "sha256": "22aed8224075645729c1a2825f3f1cae6da7bd42f01b48cbe3c40b2f96529377"
+    },
+    "modernia/fonts/OFL.txt": {
+      "bytes": 4317,
+      "sha256": "5d36f62566d50555bd0ba3842f8926e08ee0e59a4f9d6568ffe35d66ab403b38"
+    },
+    "modernia/screenshots/0.jpg": {
+      "bytes": 416038,
+      "sha256": "db059dbb983f4cf057ce5362e215fdaa533c583bd2e970c3b3352ca3ec3b92a2"
+    },
+    "modernia/screenshots/1.jpg": {
+      "bytes": 415611,
+      "sha256": "34b365e36a047d14247aee6bf826d1c0cd391210554e5397895e03d1576b84fe"
+    },
+    "modernia/screenshots/2.jpg": {
+      "bytes": 394273,
+      "sha256": "c0e943dd49c687bf030a44e18fc4597e26770b6cf031c3a789bd61664037d7fe"
+    },
+    "modernia/screenshots/3.jpg": {
+      "bytes": 303863,
+      "sha256": "e1838ee3b5935085c5232dce0667976fc660aea103e1d1f60fbdb9ab06b5ffed"
+    },
+    "modernia/screenshots/4.jpg": {
+      "bytes": 371916,
+      "sha256": "da9c673560404f52ef44738c8d34b83b18471a4c2c88b8e02729aa61250e6024"
+    },
+    "modernia/screenshots/5.jpg": {
+      "bytes": 427638,
+      "sha256": "22847894987b8a760941faa55b71693fff05fd5ae6878e21dbacf4972c473ad4"
+    },
+    "modernia/themes/modernia/bg.png": {
+      "bytes": 231027,
+      "sha256": "bc907ad33624e2aae5b29bc06ff3f85d7e5ee6907d1cb8bfa1a02611f95bec91"
+    },
+    "modernia/themes/modernia/bg_dark.png": {
+      "bytes": 262283,
+      "sha256": "579bf673544db64fe6c5667723bfe6fec742a2a0dca5dd935e5584270b2dc380"
+    },
+    "modernia/themes/modernia/key.9.png": {
+      "bytes": 2056,
+      "sha256": "f7265345137b35a02286a61c01be609d0415219d558861d5f271d8314d1c05bb"
+    },
+    "modernia/themes/modernia/key_dark.9.png": {
+      "bytes": 1817,
+      "sha256": "7c1ee81a5fc09423b32f57637bb41cad9ead1760f1cc0642bf8f58b8964aec7a"
+    },
+    "modernia/themes/modernia/logo.svg": {
+      "bytes": 1135,
+      "sha256": "da00d581f67a1b38f187840f4bbeffa9c0f4e6b2c5cf827d6b4e5dbc86f3f0a3"
+    },
+    "modernia/themes/modernia/logo_dark.svg": {
+      "bytes": 1135,
+      "sha256": "cb7401dd331f0ddfc38d3dd9c3b27c2feabf7c264a4c49b5bf362b1c314b678c"
+    },
+    "modernia/xime.custom.yaml": {
+      "bytes": 5356,
+      "sha256": "09bdb865fcd5ded051dd53b0c3bfaab8aee65c7efd17eca19017bde79452e625"
+    },
+    "msdouble/cover.jpg": {
+      "bytes": 74413,
+      "sha256": "20b7b8d0820e810a851d639463238f18c76df0c5790589d6e99d8200dabd211d"
+    },
     "msdouble/screenshots/0.jpg": {
       "bytes": 273556,
       "sha256": "8c07d220e5a6c3dded5a8c7331704e8eea9e392ebf49edb98380cbdb3ecd0b00"
     },
     "msdouble/xime.custom.yaml": {
-      "bytes": 13974,
-      "sha256": "546818990de4e6ed93a4b7f3ea7534141d317b9f89b47d59ddd5d5a54142fb33"
+      "bytes": 23679,
+      "sha256": "32fa35a2ea385c974345717249edb38a2565df74365c8920be507e830ef07640"
+    },
+    "newyear/banner.jpg": {
+      "bytes": 220365,
+      "sha256": "4cafd55d5ffea132d8acf2f7c9b04afabdff7e3a1069157683b4ab29e3596eb1"
+    },
+    "newyear/cover.jpg": {
+      "bytes": 230546,
+      "sha256": "2d779e76d18d0dad64d50e460df78ca8b42cd95f3df9131790211447fd978e8e"
     },
     "newyear/screenshots/0.jpg": {
       "bytes": 497478,
@@ -256,28 +697,40 @@
       "sha256": "ed5366a9089fe4586aee495a62416375b0c58143b1d3bc3694272e9662201f31"
     },
     "newyear/xime.custom.yaml": {
-      "bytes": 5896,
-      "sha256": "1a2f091a9d022ec0d37dc6f4dcb541e9c1866530276cb0651f3b035ceeebaee2"
+      "bytes": 6186,
+      "sha256": "e12b7066cdc76dc96d78ede6885f27794aeae5541aee819782ec3fd560b61a3f"
+    },
+    "no_bubble/cover.jpg": {
+      "bytes": 74937,
+      "sha256": "2a19f308c7a84780abce9a19b56fcec837463e83ae94f9058eeb6cccc3f8d761"
     },
     "no_bubble/screenshots/0.jpg": {
       "bytes": 274126,
       "sha256": "04cfb29bc300096d391560d5bc18793cfe8bd4fae7147b2f8124c7e6ed757d4f"
     },
     "no_bubble/xime.custom.yaml": {
-      "bytes": 28335,
-      "sha256": "a2d9a4a389fbea72a0a641602ca3e0f967015f3c9b2a4d524d4f97fba420fa30"
+      "bytes": 43526,
+      "sha256": "93946a7d6b22b2d8818ba7ca017d2ce9891bf2e0e017d2f09e10aac83f5bf4d4"
     },
     "number_rows/LICENSE": {
       "bytes": 11357,
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "number_rows/cover.jpg": {
+      "bytes": 88953,
+      "sha256": "30da6ae8331a832177ff8eb7f09c816d37a89124827d6657031732b16315a04f"
     },
     "number_rows/screenshots/number_rows.jpg": {
       "bytes": 258922,
       "sha256": "793b8fc0651a4bfa2fb4f05062d362cab744d104bf30005c180d1489b44a4510"
     },
     "number_rows/xime.custom.yaml": {
-      "bytes": 2591,
-      "sha256": "88d6e994f193a74ae8be95e134f46cbccbb39d970aed68e6e720dff560b0e271"
+      "bytes": 4464,
+      "sha256": "5d5613e448f8b496dc28414722229da699cbed4e4ba3dd52488efd163ad8fbc0"
+    },
+    "piano/cover.jpg": {
+      "bytes": 101486,
+      "sha256": "2f78700d7ee2737be7d242a974e2f4beb212562c564455e15ea02e2f4868131b"
     },
     "piano/screenshots/full-dark.png": {
       "bytes": 217984,
@@ -428,8 +881,16 @@
       "sha256": "f1c65c819ad9cdf8e38a964af3619aa0980957c6b2272403ad019eb6de70c4a6"
     },
     "piano/xime.custom.yaml": {
-      "bytes": 19687,
-      "sha256": "4aaf813f7374b3fef887ed75101fbdf2b6684b90035af58745f4087e307350e6"
+      "bytes": 31420,
+      "sha256": "34b1dc21d9b8d89a3018a0e535a14c8afb1d4c38a8befd27c8445a7d0ed6d5f1"
+    },
+    "pixel/banner.jpg": {
+      "bytes": 167299,
+      "sha256": "8d9105f28d4e528be06f6c1d0977ddd3457b7b4fb992f902153b9c567574fc82"
+    },
+    "pixel/cover.jpg": {
+      "bytes": 101646,
+      "sha256": "221afcc1768680b7b637289bfd610c6d79785afab059935d730e0bb34505722c"
     },
     "pixel/fonts/OFL.txt": {
       "bytes": 4418,
@@ -564,8 +1025,248 @@
       "sha256": "453149ca536e2ba06ee8f9f929d25f266457ac557c7df839e7e210583fa40786"
     },
     "pixel/xime.custom.yaml": {
-      "bytes": 8545,
-      "sha256": "b4e1b8eff8c5a683d7bc2feea099927c83a485964c97dc5a7a89dd6131f20ba9"
+      "bytes": 9576,
+      "sha256": "c0f6e43677be2a86e9c771e22568310bf0e0d9a931e23c9afa7e258ade4b2bad"
+    },
+    "pudding/banner.jpg": {
+      "bytes": 139710,
+      "sha256": "c5c0952d0689aa50145a61fe080815ac2441870b76827a11393620b52438a0a4"
+    },
+    "pudding/cover.jpg": {
+      "bytes": 137193,
+      "sha256": "6f7fe809826a6bc2ec96fced01e2bd735112702a02f1adb3703ccdbf20e01710"
+    },
+    "pudding/fonts/NOTICE.txt": {
+      "bytes": 471,
+      "sha256": "c056fbb9e4a3e46b010d7b19e21de71268fdfc7fc8716863827aeba9f66cf22f"
+    },
+    "pudding/fonts/OFL-BlackHanSans.txt": {
+      "bytes": 4399,
+      "sha256": "c324192c8b3a988bae45a9a7e4ac1258b684739003bda114e0523423440457c9"
+    },
+    "pudding/fonts/OFL-Jua.txt": {
+      "bytes": 4342,
+      "sha256": "44a7c6e4c5572392ae122d3b1d8c6ba6fd640a7797e675384585d947f2773e3c"
+    },
+    "pudding/fonts/PuddingPop.ttf": {
+      "bytes": 24640,
+      "sha256": "436841e1d50f67e8191710d9e2749a08128bbfce6d998743ef27617e99f075d6"
+    },
+    "pudding/fonts/PuddingPopRound.ttf": {
+      "bytes": 35072,
+      "sha256": "419299917cc69724004d8f7ee9d9a38acb4420d027e6173dc6f7322f9a19a29b"
+    },
+    "pudding/screenshots/0.jpg": {
+      "bytes": 256937,
+      "sha256": "3f17c1fbdb5704b241f557bf5706bd105a84215edc3fa980b8595b7a0f706811"
+    },
+    "pudding/screenshots/1.jpg": {
+      "bytes": 263090,
+      "sha256": "5f7890789055689356d2a514455abd6f86633435df198907c33ae923d62bc898"
+    },
+    "pudding/screenshots/2.jpg": {
+      "bytes": 238634,
+      "sha256": "478462e6aa0d476826ac2fd5dd0dda06401a1e8fa43103d73f28a481b46a5e6f"
+    },
+    "pudding/screenshots/3.jpg": {
+      "bytes": 236745,
+      "sha256": "140e1bdcfb8d734ff2870020f6b225d58b65e9c85e6ddf315aeb26a174e47b47"
+    },
+    "pudding/screenshots/4.jpg": {
+      "bytes": 241189,
+      "sha256": "e6d03f677b5706988d580ba27f8e40cfa802626e807f43b69136146eed3705b5"
+    },
+    "pudding/screenshots/5.jpg": {
+      "bytes": 230166,
+      "sha256": "a9fee7e9d959fcfffd91b6154f0b15ab0dc7e5b651929dc2f736d0a2e531d114"
+    },
+    "pudding/themes/pudding/icons/clipboard.svg": {
+      "bytes": 343,
+      "sha256": "27876f8acd1893b6924fbb9a70553a387066fdfaffc3f1041dd761ad7c8e121b"
+    },
+    "pudding/themes/pudding/icons/copy.svg": {
+      "bytes": 362,
+      "sha256": "445a94b6d5450b5b1a95954fa7c554132e318900055a218dac20599cc562cc01"
+    },
+    "pudding/themes/pudding/icons/edit.svg": {
+      "bytes": 330,
+      "sha256": "788bb7c1db0675332f0e710b07218c71536dc6f2e1a6c46731e259180a721296"
+    },
+    "pudding/themes/pudding/icons/emoji.svg": {
+      "bytes": 395,
+      "sha256": "f6105227a2c12c448f5de6dc2bf07bc8fa0f5d3be2048f5220d0674b522132d7"
+    },
+    "pudding/themes/pudding/icons/end.svg": {
+      "bytes": 270,
+      "sha256": "c4b4e95dff6171635e8b55702570e8ddbec5d4ea3b7ef6377c0e7ce3399637fb"
+    },
+    "pudding/themes/pudding/icons/float.svg": {
+      "bytes": 304,
+      "sha256": "fa1ddb2a22c87e3c2f346a1f6c7599bdab5c77e81af0287fe5952e40c4bda109"
+    },
+    "pudding/themes/pudding/icons/handwriting_lookup.svg": {
+      "bytes": 316,
+      "sha256": "50a0e1d6bd62422275c037f583ab3ae902167fea0c6815c2b1ff33715fd20164"
+    },
+    "pudding/themes/pudding/icons/hide_keyboard.svg": {
+      "bytes": 244,
+      "sha256": "4ce06a50a9c4426fd530681087b4b7197ad00aa72c5a33d6b62a4da015829234"
+    },
+    "pudding/themes/pudding/icons/home.svg": {
+      "bytes": 303,
+      "sha256": "ad96b415f4aa19052d11de7df3f459bf868ae1a39d8b9b0234c8e548e77c1238"
+    },
+    "pudding/themes/pudding/icons/paste.svg": {
+      "bytes": 352,
+      "sha256": "126c9b1e278d8f6964c867b9375884735e3dfdfee6fb769a675e2e5e9ea5e801"
+    },
+    "pudding/themes/pudding/icons/quick_phrase.svg": {
+      "bytes": 383,
+      "sha256": "1fd6f266d5108d7da68dc9899ceb2fe85b0ebe7e21f5ad35e15dc2579f436082"
+    },
+    "pudding/themes/pudding/icons/redo.svg": {
+      "bytes": 276,
+      "sha256": "a7ebdd0e62dbcc3777a0827d3211c6978dd1843141399c4fdfda8985f4cb247b"
+    },
+    "pudding/themes/pudding/icons/schema.svg": {
+      "bytes": 343,
+      "sha256": "3c20f6bf73d46cbc9bd98beafd09d9ff52b381f1fae549210cc5517ba51797b5"
+    },
+    "pudding/themes/pudding/icons/select_all.svg": {
+      "bytes": 275,
+      "sha256": "534ff3ac8a7323ae56af75b6ef4a2d79c3637b238e47ee137335899f788dc958"
+    },
+    "pudding/themes/pudding/icons/switches.svg": {
+      "bytes": 419,
+      "sha256": "708031f9c0d1ade44e7322c0bbe0b1b7ac9e12ac90cd1705bb920c378ccd3d7d"
+    },
+    "pudding/themes/pudding/icons/symbol.svg": {
+      "bytes": 363,
+      "sha256": "54f4ed0d43a2b0f5dfd997cb8aeb015fceae7fdcc3bf5e1055f1f4a477ff7104"
+    },
+    "pudding/themes/pudding/icons/undo.svg": {
+      "bytes": 276,
+      "sha256": "ffe006fe57f9e199ede495d13b2594b4dcabb1ee0778c656ba13aa864e3ff27a"
+    },
+    "pudding/themes/pudding/icons/voice.svg": {
+      "bytes": 363,
+      "sha256": "5fe2e5ac609dbbe323058ca689c22a941dae0d39907a56978b7f2df6c151222f"
+    },
+    "pudding/themes/pudding/key_icons/clear.svg": {
+      "bytes": 408,
+      "sha256": "43a645792694b443521d80547be9ba4c3558984efaacbaa52096a210146eac18"
+    },
+    "pudding/themes/pudding/key_icons/delete.svg": {
+      "bytes": 480,
+      "sha256": "ba436622a026f961721aeb5991125fbfcbf3f8af9b03532bf89a1d9121995fda"
+    },
+    "pudding/themes/pudding/key_icons/globe.svg": {
+      "bytes": 320,
+      "sha256": "cef08fbfff48311a96d1ba7562dc5047963eabc50b21c2848b5caee8653fe9d2"
+    },
+    "pudding/themes/pudding/key_icons/pudding.svg": {
+      "bytes": 455,
+      "sha256": "63fcfeb6656fcc4b4321c3d1a08e2d23a45e5ace243db0c9a703a538c08b6eb7"
+    },
+    "pudding/themes/pudding/key_icons/send.svg": {
+      "bytes": 236,
+      "sha256": "3a38ac0c18c4f9cb45cbb7292f66a6420bc800eb99e072855dcc2a354fd86275"
+    },
+    "pudding/themes/pudding/key_icons/shift.svg": {
+      "bytes": 218,
+      "sha256": "67aebca384cb0aee1a6bd6ed20e4c42df611df5db7f7db93cd704ec37d950039"
+    },
+    "pudding/themes/pudding/key_icons/sparkle.svg": {
+      "bytes": 530,
+      "sha256": "be8802b3ec65d16cd69772f3620c767ee90fadd369d195be9bbf1a2ca9abde64"
+    },
+    "pudding/themes/pudding/logo.svg": {
+      "bytes": 602,
+      "sha256": "6515b81998cf5890a16b2dcce3a267b4c0b932042cc7ebcc09911801336356d3"
+    },
+    "pudding/themes/pudding/logo_dark.svg": {
+      "bytes": 602,
+      "sha256": "a60462fa2c580b4864456d7cfdafe70e4989b3c04f954fb84baffbe3e9d76e5d"
+    },
+    "pudding/themes/pudding/space.svg": {
+      "bytes": 5151,
+      "sha256": "58bc939ab14c42fd65b293274136bca0d5d69e34a24bec1f12992af457e41c45"
+    },
+    "pudding/xime.custom.yaml": {
+      "bytes": 13933,
+      "sha256": "86ab53f197f68c918af2013a74f76809d37fb6d114a875fdb320ba4aa4450bb8"
+    },
+    "snow/banner.jpg": {
+      "bytes": 190247,
+      "sha256": "977fc32a879946aa8bc0428115ef87f4d057b104243993141c80638ff89c14ca"
+    },
+    "snow/cover.jpg": {
+      "bytes": 246858,
+      "sha256": "c4eed5ff41106a0efd9699425578d8b58667b6cfc7f429b1fb5312908dbaa606"
+    },
+    "snow/screenshots/0.jpg": {
+      "bytes": 376272,
+      "sha256": "b5ca5d6794973e0eb9c11ce9f36d16d9ab8cf4fb0e15724f890a72f20ec2dd75"
+    },
+    "snow/screenshots/1.jpg": {
+      "bytes": 381476,
+      "sha256": "4f21032aa2f4ee2c430a754ec990e71812a6235a0fcff77187e3db67460d8c0a"
+    },
+    "snow/screenshots/2.jpg": {
+      "bytes": 354129,
+      "sha256": "e49056d57644bb4a9b70501b9e0fa941c8bd699a187c9eac86efb87169725fce"
+    },
+    "snow/screenshots/3.jpg": {
+      "bytes": 309088,
+      "sha256": "3a7997059f00f76df7dde2d1a00e90424d600ed270d596c979e84bc329307182"
+    },
+    "snow/screenshots/4.jpg": {
+      "bytes": 333247,
+      "sha256": "b2d7c5cb015d414119be4a54bb98003c7d10f517cdb9480fda46f928aa8a5f7c"
+    },
+    "snow/screenshots/5.jpg": {
+      "bytes": 388787,
+      "sha256": "ccbe6aa78ef40a7ded273b00b2740eb35146662f4435a59f2707b0f6b7450a97"
+    },
+    "snow/themes/snow/bg.png": {
+      "bytes": 131056,
+      "sha256": "41c738e6094d00ac76dd33754bfd6cf6bc0b148a3d8b1b07b2af496981b0b203"
+    },
+    "snow/themes/snow/bg_dark.png": {
+      "bytes": 132941,
+      "sha256": "d132a85cdaed5053b78820bf801042552bdf4e830066419d677406484edbd2cf"
+    },
+    "snow/themes/snow/key.9.png": {
+      "bytes": 5551,
+      "sha256": "8b691c0a372ec0f925e274abf0732a447f6140676f4e9a773cea14b4829caea3"
+    },
+    "snow/themes/snow/key_dark.9.png": {
+      "bytes": 5769,
+      "sha256": "779dfe1d45ec08bca4b9e37568a6bfa02bd1010eea6a5e4d9dccb39c85890b55"
+    },
+    "snow/themes/snow/key_fn.9.png": {
+      "bytes": 5642,
+      "sha256": "90a2a80093218a022fb2c0683f8eb242eddd8220791a42de86d6426638e83d2f"
+    },
+    "snow/themes/snow/key_fn_dark.9.png": {
+      "bytes": 5880,
+      "sha256": "11c143f756616a85d9bd4ff85782fe7c24254c458080cc3618e06cce6caef4df"
+    },
+    "snow/themes/snow/logo.svg": {
+      "bytes": 4480,
+      "sha256": "24bf0bda20716cd1feb90d8db6039d569295c5a80bd6d891435f920c1590291d"
+    },
+    "snow/themes/snow/logo_dark.svg": {
+      "bytes": 4480,
+      "sha256": "1048af3ec3ac8684b4a780cd97c12b40ebccff253029fc65756c38f7d86af3df"
+    },
+    "snow/xime.custom.yaml": {
+      "bytes": 4587,
+      "sha256": "baaae27014d67ffea887a9ed31ddd91f0d5a9979c1ab8d2106fa8735d5859c78"
+    },
+    "sougou/cover.jpg": {
+      "bytes": 107263,
+      "sha256": "33e1a1dc817e3605588bd9a944151136e9902205de9b2c22a021fb8821ab8550"
     },
     "sougou/screenshots/0.jpg": {
       "bytes": 274171,
@@ -580,8 +1281,136 @@
       "sha256": "b85dbc9c0f002096c19d5b79734c38f816b73019570e16ceb87b6372c344de42"
     },
     "sougou/xime.custom.yaml": {
-      "bytes": 22508,
-      "sha256": "704e346ca3ec149212a4c4d107b3f94d03c228d4187742f26e4d6fdb61b68967"
+      "bytes": 33309,
+      "sha256": "3e6cd69e003d9eb61c84dca0bf3b68f7a5faf6a3a7d774e9510699aabb1951dc"
+    },
+    "stitch/banner.jpg": {
+      "bytes": 245153,
+      "sha256": "ed9eb2adfc8420f12a72cc8de16a3d7d3af8d6b6285fa966eb4ef2b7aec02f10"
+    },
+    "stitch/cover.jpg": {
+      "bytes": 248023,
+      "sha256": "c12969bf7101977c0178e273128ceadaaaa36688eeb822be112cf7bc191f07e3"
+    },
+    "stitch/fonts/HovdenStitch.ttf": {
+      "bytes": 85088,
+      "sha256": "fe3429490ea772b48ed5a4227a61275021bca86b5364718cf36fe110cfe4eafa"
+    },
+    "stitch/fonts/OFL.txt": {
+      "bytes": 4397,
+      "sha256": "21c2575323a4333caaf5697f5bf561e5b535dd8c85ca0925f5f92aa16ffc1ac6"
+    },
+    "stitch/screenshots/0.jpg": {
+      "bytes": 510046,
+      "sha256": "05a4fc9f4ca943f2b12a5932738ba089e31472d19723bd12d873f434e88acf8c"
+    },
+    "stitch/screenshots/1.jpg": {
+      "bytes": 509567,
+      "sha256": "cc5d54d518faa3a4d89985dddd574ec9b7dbdf87fd27f1ea085f371eff47e4d5"
+    },
+    "stitch/screenshots/2.jpg": {
+      "bytes": 432201,
+      "sha256": "29f7a477bd2b05e4357443ba73f72e06c61d79dd1461a2dd337b42aa57bdf272"
+    },
+    "stitch/screenshots/3.jpg": {
+      "bytes": 493231,
+      "sha256": "d9c9c0cf6e75eb35a794dd60f521ec5667cdaa7f072db4cc5952fb1ea2f43979"
+    },
+    "stitch/screenshots/4.jpg": {
+      "bytes": 453094,
+      "sha256": "c8bc95384647c360ec4dbc5a0fe3ad4796dc82d3db4edead82ce4f45eb59fb4c"
+    },
+    "stitch/screenshots/5.jpg": {
+      "bytes": 513063,
+      "sha256": "38a89fcd7d03f414fac5815412570dbf0c41d9c3305da7c5c55e9c6179a81184"
+    },
+    "stitch/themes/stitch/bg.png": {
+      "bytes": 223200,
+      "sha256": "dcb8c564bf016765cdff5c6f88e991d43469e7533a303db81bf1bbae10456bbd"
+    },
+    "stitch/themes/stitch/bg_dark.png": {
+      "bytes": 168185,
+      "sha256": "3f24d6bf697fcf665eb7c7dd2a165c2600d8984c70117178691061dfaff7caad"
+    },
+    "stitch/themes/stitch/key.9.png": {
+      "bytes": 3613,
+      "sha256": "34335c8567bf2af5ed2f40d2f8faeee28e1f76a6b85608ba09dcafe1e2d10bc2"
+    },
+    "stitch/themes/stitch/key_dark.9.png": {
+      "bytes": 3784,
+      "sha256": "8917c63bb7da983817a9b37eb4bd5e93a6db2934592a8c825fddb4c11d136def"
+    },
+    "stitch/themes/stitch/logo.svg": {
+      "bytes": 1119,
+      "sha256": "334ae9575c85efa5b38b689f2f6fbcdaedfcee1a055e23ffacc2d70b7af73fc9"
+    },
+    "stitch/themes/stitch/logo_dark.svg": {
+      "bytes": 1119,
+      "sha256": "185b690fa419d1e99c70c5d09d522bf9fb9b7398cedfbaba31db90b2df76776a"
+    },
+    "stitch/xime.custom.yaml": {
+      "bytes": 5593,
+      "sha256": "111340635b0803946fb6297853e89cf6852c880afc7bff659c32563a95d0831b"
+    },
+    "versa/cover.jpg": {
+      "bytes": 171635,
+      "sha256": "6430ac486f099e8268112ee9258359c644399c7a56c18a7fb09ddf085d94ea7b"
+    },
+    "versa/fonts/NOTICE.txt": {
+      "bytes": 142,
+      "sha256": "6c99d21eadb488c392ea50337f3238dc683ab6d17a8ac357391260fffdbedc9b"
+    },
+    "versa/fonts/Versa.otf": {
+      "bytes": 31228,
+      "sha256": "0cac35bd8c00019f4e578e823303e9e0df24cd4e342cc5cf54fbeb40c3f43eed"
+    },
+    "versa/screenshots/0.jpg": {
+      "bytes": 422710,
+      "sha256": "524e8c54a3fea5c3d74f84da78bee89e067dd3b357e00b11ae31695f334f5e68"
+    },
+    "versa/screenshots/1.jpg": {
+      "bytes": 420988,
+      "sha256": "80ef92df71cf97540b65a6d38e85a0962840dad31292c4aecbdb7440056e4abc"
+    },
+    "versa/screenshots/2.jpg": {
+      "bytes": 362115,
+      "sha256": "d20451b4fd8faa7ab1a1f4f317f40e3548e3c48bbb659721900ca65b0c15c882"
+    },
+    "versa/screenshots/3.jpg": {
+      "bytes": 409435,
+      "sha256": "8d5d19a7ccc6479595e8d3ca7fb581cb5aa19c62b3056ffc611b15bc33a20069"
+    },
+    "versa/screenshots/4.jpg": {
+      "bytes": 381377,
+      "sha256": "2ab828132cdeea510844126f3b005e26dd44057e1c16f119fda529bb9ee879b6"
+    },
+    "versa/screenshots/5.jpg": {
+      "bytes": 425983,
+      "sha256": "dbcd79b847e98427ff970022c31430fdd3f21482dd9e54d1a3bafedd29c4c285"
+    },
+    "versa/themes/versa/key.9.png": {
+      "bytes": 1123,
+      "sha256": "ba1b761bdd4085500b3c2c2a240cc22e937eb11d32a2b25c41835a9ac58e879e"
+    },
+    "versa/themes/versa/key_dark.9.png": {
+      "bytes": 1121,
+      "sha256": "bac88ef89bd51cd5d78a148297b5c61433142354150d70cec5d090f6332d7caf"
+    },
+    "versa/themes/versa/logo.svg": {
+      "bytes": 968,
+      "sha256": "40c6e193f68563efcf75924a805d465b80d139a2670e931d38268ab6d110a01f"
+    },
+    "versa/themes/versa/logo_dark.svg": {
+      "bytes": 968,
+      "sha256": "0a7b1c5b09620a2e72faaaca68d89da38a019680f0cb0a2bd6e1f495a7f05737"
+    },
+    "versa/xime.custom.yaml": {
+      "bytes": 6223,
+      "sha256": "21a68125064f0d5b24ab3defe3059af9f84cd0edcb3eb1042baa02a020b960c4"
+    },
+    "wetype/cover.jpg": {
+      "bytes": 103658,
+      "sha256": "24ea87c292057074ea871eebb8995b79684b289a5f7c8d3a197695a74074de48"
     },
     "wetype/screenshots/0.jpg": {
       "bytes": 297106,
@@ -600,20 +1429,96 @@
       "sha256": "42e56dc3f886d06ab5e06aa9c346647e074acd78757a9caf1c41272e22bf2324"
     },
     "wetype/xime.custom.yaml": {
-      "bytes": 19440,
-      "sha256": "bc9a15b97e96702163eb9c2d069839b3155a8abd684db7f1314462a8071dac78"
+      "bytes": 28201,
+      "sha256": "1cca4f9ffb4a6ed8fad57081743ee6306daa17b854db1b06c26e6b876b8809ce"
+    },
+    "wind/banner.jpg": {
+      "bytes": 195184,
+      "sha256": "3b1a2aa3e17f99bee89e1e505274f97a811b9ce173147e3820843776d087897e"
+    },
+    "wind/cover.jpg": {
+      "bytes": 195033,
+      "sha256": "bfd21832d4972b03d1740cf8cf39eff35dcd77dcf4488fb002f42acac3e66aac"
+    },
+    "wind/fonts/Facon.ttf": {
+      "bytes": 36460,
+      "sha256": "b97f81d83fd8e3fffdd7749211028323043292c78bb1dbf0444c5900fa23bddd"
+    },
+    "wind/fonts/LICENSE-APACHE-2.0.txt": {
+      "bytes": 11358,
+      "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    },
+    "wind/fonts/NOTICE.txt": {
+      "bytes": 175,
+      "sha256": "71d9d8b2ab375196019a55d925e1627ad3140996f4b4a2e2a8ccb85cf651eaa5"
+    },
+    "wind/screenshots/0.jpg": {
+      "bytes": 441186,
+      "sha256": "14f1d2225c8d0a05e5f1bbb8f64780261bca13c0ce270de185a74b30e11d3a51"
+    },
+    "wind/screenshots/1.jpg": {
+      "bytes": 443002,
+      "sha256": "12b4846cbf470dce54320ad3243301be116d7d7fe188c4d0804cb54e3fd1b958"
+    },
+    "wind/screenshots/2.jpg": {
+      "bytes": 362565,
+      "sha256": "83442e1ce4b49b2c2f64182ec4ccf099f7223d5c1aae43f98fd43503bdb32aa7"
+    },
+    "wind/screenshots/3.jpg": {
+      "bytes": 421583,
+      "sha256": "91b0147f892242c9d4283553fc6da184d84df32ec598e505b00d69e448299815"
+    },
+    "wind/screenshots/4.jpg": {
+      "bytes": 395155,
+      "sha256": "d38a6dee44804c5e22871ad07989e0810ef4d500090b8d8c401a680f4c072e8c"
+    },
+    "wind/screenshots/5.jpg": {
+      "bytes": 443808,
+      "sha256": "ce91f1d5c235555c03d8c88fbb40f3a576f979b24f21b55c225eccd102e77982"
+    },
+    "wind/themes/wind/bg.png": {
+      "bytes": 101391,
+      "sha256": "bd16f3e98f2dd565941c84a01b92d510018aee027068f807b666b9d0dcb9d6cf"
+    },
+    "wind/themes/wind/bg_dark.png": {
+      "bytes": 164846,
+      "sha256": "69746dcb67d4efef31f7e069b6449db953f59969e6d2f7dab5e5774230b99b60"
+    },
+    "wind/themes/wind/key.9.png": {
+      "bytes": 3579,
+      "sha256": "194c2056219a12a2876be24e3121e74122d4f5947b980fbe20bc5ef03feb6394"
+    },
+    "wind/themes/wind/key_dark.9.png": {
+      "bytes": 3343,
+      "sha256": "0f6655dbd8fd29b638d5248633b991c7953333f996fda853ccf098c244d256e6"
+    },
+    "wind/themes/wind/logo.svg": {
+      "bytes": 9666,
+      "sha256": "4e19d910e7e11cd4abea685106d52d285f4f10fe7b38a574531f57f906bb1183"
+    },
+    "wind/themes/wind/logo_dark.svg": {
+      "bytes": 9666,
+      "sha256": "dbaae48d0e1c989396544bf1864624c82c8a1ad24ba8dae3971b26072d215ff1"
+    },
+    "wind/xime.custom.yaml": {
+      "bytes": 5120,
+      "sha256": "703f2c13c033e4b2a759f87457344e81ed39b1196d6a7852685f2aa338693f6e"
     },
     "wubi_compact/LICENSE": {
       "bytes": 11357,
       "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    },
+    "wubi_compact/cover.jpg": {
+      "bytes": 113453,
+      "sha256": "0ca3c661b960bbc27c8d922f37471e83d7043951444ac95438be0231491f045d"
     },
     "wubi_compact/screenshots/0.jpg": {
       "bytes": 348306,
       "sha256": "fe703480e6de672e2a1213cb56bfe9bcadfc148d758843f8e36d7fb7212f003a"
     },
     "wubi_compact/xime.custom.yaml": {
-      "bytes": 10685,
-      "sha256": "30684dc7767d5a654031f3c38dfb7b3973a70140e2fd1012468c59b18dbe10a9"
+      "bytes": 19322,
+      "sha256": "3e8fda61b88b42098884e674ca5653ca34aee5c7343b5ae59d8c0e0e6a9a60e2"
     }
   }
 }

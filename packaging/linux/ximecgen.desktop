@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Xime Config Generator
+GenericName=IME Config Editor
+Comment=Xime input-method config editor with live keyboard preview
+Exec=ximecgen-desktop
+Icon=ximecgen
+Terminal=false
+Categories=Utility;TextTools;
+Keywords=xime;input;method;rime;keyboard;config;
+StartupWMClass=ximecgen-desktop

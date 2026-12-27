@@ -1,6 +1,7 @@
 # CLI 规格（cli-spec）
 
 > 状态：阶段 1/2/3 已落地（源自计划 §3.11，落地 `apps/cli`，二进制名 **`xcg`**）；阶段 7（`device`）与少量收口项见 §8。输出信封/退出码/自描述 schema 为实现依据。
+> GUI 全能力对齐的开发计划见 [`xcg-gui-parity-plan.md`](xcg-gui-parity-plan.md)（配置编辑直接走 `doc` 的 YAML key/value）。
 > 定位：AI / 脚本 / CI 不经过 GUI 完成「读配置 → 查询字段与版本能力 → 修改 → 校验 → 渲染预览 → 导出/导入」闭环；与桌面端共享 core/versions/layouts/render，不依赖 GPUI。
 
 ## 1. 设计原则（实现约束）

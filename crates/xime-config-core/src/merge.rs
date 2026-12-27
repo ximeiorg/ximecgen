@@ -27,6 +27,7 @@ pub fn merge_document(base: &Value, custom: &Value) -> Value {
             "style" => merge_style(bv, cv),
             "color_schemes" => merge_color_schemes(bv, cv),
             "correction" | "fuzzy_pinyin" => merge_schemas_section(bv, cv),
+            "candidate_bar_icons" => merge_candidate_bar_icons(bv, cv),
             "keyboard" => merge_keyboard(bv, cv),
             // 未列入 XimeConfig 的顶层字段：文档层保留，custom 覆盖
             _ => cv.clone(),
@@ -64,6 +65,32 @@ fn merge_xime_index(base: Option<&Value>, custom: &Value) -> Value {
                 out.insert(k.clone(), cv.clone());
             }
             // 空列表/缺省 → 回退基座
+        } else {
+            out.insert(k.clone(), cv.clone());
+        }
+    }
+    Value::Object(out)
+}
+
+/// `candidate_bar_icons`：字段级合并；`toolbar_icons(_dark)` 按 id 合并（Q-34）。
+fn merge_candidate_bar_icons(base: Option<&Value>, custom: &Value) -> Value {
+    let (Some(b), Some(c)) = (base.and_then(|v| v.as_object()), custom.as_object()) else {
+        return custom.clone();
+    };
+    let mut out = b.clone();
+    for (k, cv) in c {
+        if k == "toolbar_icons" || k == "toolbar_icons_dark" {
+            let merged = match (out.get(k), cv.as_object()) {
+                (Some(Value::Object(bm)), Some(cm)) => {
+                    let mut m = bm.clone();
+                    for (ik, iv) in cm {
+                        m.insert(ik.clone(), iv.clone());
+                    }
+                    Value::Object(m)
+                }
+                _ => cv.clone(),
+            };
+            out.insert(k.clone(), merged);
         } else {
             out.insert(k.clone(), cv.clone());
         }

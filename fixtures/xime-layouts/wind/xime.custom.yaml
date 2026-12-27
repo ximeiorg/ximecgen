@@ -1,0 +1,129 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 清风（Facon · 风感）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/、fonts/
+#       一并放入 rime/，然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 字体：随包附带 Facon（fonts/Facon.ttf，原始 Facon-2.ttf，Apache-2.0，
+#     版权与许可见 fonts/NOTICE.txt / LICENSE-APACHE-2.0.txt）；
+#     键面字母、数字、符号使用斜掠笔触字形，中文回退系统字体。
+#   · 键盘底板：themes/wind/bg.png / bg_dark.png 风感背景图（流线风带、回旋风纹、
+#     飘散叶片），亮色晴空浅蓝 / 暗色夜风深蓝。
+#   · 键帽：themes/wind/key.9.png / key_dark.9.png 九宫格，柔和圆角 +
+#     渐变天青描边 + 四角风纹，透明中心透出底色。
+#   · 候选栏 logo：Facon 字形 Xime 字标 + 风线。
+#   · 亮色：云白键帽 + 天青强调；暗色：深蓝键帽 + 亮青强调。
+#   · 只改配色与外观，不改键位与手势；同一套配色覆盖面板、九键、笔画与手写。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.5.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-25"
+
+style:
+  color_scheme:
+    light: wind
+    dark: wind
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+candidate_bar_icons:
+  logo: "themes/wind/logo.svg"
+  logo_dark: "themes/wind/logo_dark.svg"
+  logo_background: false
+
+color_schemes:
+  wind:
+    name: "清风"
+    primary_color: 0x0E8FA3
+
+    keyboard_background:
+      type: image
+      src: themes/wind/bg.png
+      src_dark: themes/wind/bg_dark.png
+      fit: cover
+    keyboard_bg_color: 0xEAF7FF
+
+    key_bg_color: 0xFDFEFF
+    key_bg_color_dark: 0x1C2E40
+    special_key_bg_color: 0xE1F2FA
+    special_key_bg_color_dark: 0x274358
+
+    key_text_color: 0x16324A
+    key_text_color_dark: 0xEAF7FF
+    candidate_text_color: 0x16324A
+    candidate_text_color_dark: 0xEAF7FF
+
+    candidate_selected_text_color: 0x0E8FA3
+    candidate_selected_text_color_dark: 0x67E8F9
+    candidate_selected_bg_color: 0x260E8FA3
+    candidate_selected_bg_color_dark: 0x3367E8F9
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 0
+
+  key:
+    corner_radius: 8
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4.25
+    background_image: "themes/wind/key.9.png"
+    background_image_dark: "themes/wind/key_dark.9.png"
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 8
+
+  fonts:
+    key_font: "fonts/Facon.ttf"
+    key_label_font: "fonts/Facon.ttf"
+    candidate_font: ""
+    comment_font: ""
+
+  # 只强调 ?123 与回车：天青/海蓝强调键
+  qwerty:
+    keys:
+      mode_change: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  qwerty_en:
+    keys:
+      mode_change: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  qwerty_tablet:
+    keys:
+      mode_change: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  qwerty_en_tablet:
+    keys:
+      mode_change: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  number:
+    keys:
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  common_symbols:
+    keys:
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  t9:
+    keys:
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  stroke:
+    keys:
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  handwriting:
+    keys:
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  number_tablet:
+    keys:
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }
+  common_symbols_tablet:
+    keys:
+      enter: { background: 0x0E7C9C, background_dark: 0x27B0C9, text_color: 0xF8FDFF, text_color_dark: 0x061B24 }

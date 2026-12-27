@@ -1,0 +1,3 @@
+# macOS：让 `cargo run` 也以 .app 形式启动桌面端，Dock/⌘Tab 显示 ximecgen.icns 图标
+[target.'cfg(target_os = "macos")']
+runner = "scripts/cargo-runner-macos.sh"

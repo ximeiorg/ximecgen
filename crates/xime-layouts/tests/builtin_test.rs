@@ -15,9 +15,9 @@ fn manifest_and_index() {
     let lib = lib();
     let errors = lib.verify_manifest();
     assert!(errors.is_empty(), "清单校验失败: {errors:?}");
-    assert_eq!(lib.templates.len(), 18, "模板数");
+    assert_eq!(lib.templates.len(), 27, "模板数");
     assert_eq!(
-        lib.source_commit, "fde26dc44f6a3cc52d2c7a9aebaf2cffa808dae5",
+        lib.source_commit, "771235118d6563d1b34d403540f823e230c06240",
         "来源 commit 应与 SOURCE.json 一致"
     );
     assert_eq!(lib.license, "GPL-3.0");
@@ -25,7 +25,7 @@ fn manifest_and_index() {
     let mut ids: Vec<_> = lib.templates.iter().map(|t| t.id.as_str()).collect();
     ids.sort();
     ids.dedup();
-    assert_eq!(ids.len(), 18);
+    assert_eq!(ids.len(), 27);
 }
 
 /// 全部模板 yaml 可解析且含 keyboard 段。

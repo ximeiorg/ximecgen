@@ -197,8 +197,15 @@ fn build_and_render(kind: &str, shared: &Shared) -> Result<Built, CliError> {
 
     // 资源根（工程图片 themes/ 解析）+ 字体：显式 --font ?: 工程根/文件同级/cwd 的 fonts + assets/fonts
     let mut env = RenderEnv::default();
-    if let Target::Project(p) = &tgt {
-        env.images.set_root(&p.dir);
+    // 资源根：工程目录 ?: yaml 同级目录（File 目标同样解析 themes/ 图片）
+    match &tgt {
+        Target::Project(p) => env.images.set_root(&p.dir),
+        Target::File { path, .. } => {
+            if let Some(parent) = path.parent() {
+                env.images.set_root(parent);
+            }
+        }
+        Target::Stdin { .. } => {}
     }
     let mut roots = shared.fonts.clone();
     if roots.is_empty() {

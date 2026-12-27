@@ -416,3 +416,193 @@ keyboard:
       number: { width: 0.91 }
       space_key: { width: 4.55 }
       enter: { width: 2.18, tap: { action: send_rime, value: enter, label: "换行" }, background: accent }
+  qwerty_tablet:
+    button_layout: standard
+    keys:
+      # ── 第一行：上滑 1-0（键面右上角提示）──
+      q: { tap: "q", swipe_up: "1", long_press: { display: "bubble", values: ["q", "Q"] } }
+      w: { tap: "w", swipe_up: "2", long_press: { display: "bubble", values: ["w", "W"] } }
+      e: { tap: "e", swipe_up: "3", long_press: { display: "bubble", values: ["e", "E"] } }
+      r: { tap: "r", swipe_up: "4", long_press: { display: "bubble", values: ["r", "R"] } }
+      t: { tap: "t", swipe_up: "5", long_press: { display: "bubble", values: ["t", "T"] } }
+      y: { tap: "y", swipe_up: "6", long_press: { display: "bubble", values: ["y", "Y"] } }
+      u: { tap: "u", swipe_up: "7", long_press: { display: "bubble", values: ["u", "U"] } }
+      i: { tap: "i", swipe_up: "8", long_press: { display: "bubble", values: ["i", "I"] } }
+      o: { tap: "o", swipe_up: "9", long_press: { display: "bubble", values: ["o", "O"] } }
+      p: { tap: "p", swipe_up: "0", long_press: { display: "bubble", values: ["p", "P"] } }
+
+      # ── 第二行：上滑 ~ ! @ # % “ ” * ? ──
+      a: { tap: "a", swipe_up: "~", long_press: { display: "bubble", values: ["a", "A"] } }
+      s: { tap: "s", swipe_up: "!", long_press: { display: "bubble", values: ["s", "S"] } }
+      d: { tap: "d", swipe_up: "@", long_press: { display: "bubble", values: ["d", "D"] } }
+      f: { tap: "f", swipe_up: "#", long_press: { display: "bubble", values: ["f", "F"] } }
+      g: { tap: "g", swipe_up: "%", long_press: { display: "bubble", values: ["g", "G"] } }
+      h: { tap: "h", swipe_up: "“", long_press: { display: "bubble", values: ["h", "H"] } }
+      j: { tap: "j", swipe_up: "”", long_press: { display: "bubble", values: ["j", "J"] } }
+      k: { tap: "k", swipe_up: "*", long_press: { display: "bubble", values: ["k", "K"] } }
+      l: { tap: "l", swipe_up: "?", long_press: { display: "bubble", values: ["l", "L"] } }
+
+      # ── 第三行：上滑 ( ) - ~ : ; / ──
+      z: { tap: "z", swipe_up: "(", long_press: { display: "bubble", values: ["z", "Z"] } }
+      x: { tap: "x", swipe_up: ")", long_press: { display: "bubble", values: ["x", "X"] } }
+      c: { tap: "c", swipe_up: "-", long_press: { display: "bubble", values: ["c", "C"] } }
+      v: { tap: "v", swipe_up: "~", long_press: { display: "bubble", values: ["v", "V"] } }
+      b: { tap: "b", swipe_up: ":", long_press: { display: "bubble", values: ["b", "B"] } }
+      n: { tap: "n", swipe_up: ";", long_press: { display: "bubble", values: ["n", "N"] } }
+      m: { tap: "m", swipe_up: "/", long_press: { display: "bubble", values: ["m", "M"] } }
+
+      # ── 功能键 ──
+      # 底行按截图实测（以字母键为 1，合计正好 10 列，与 Q 行格子对齐）：
+      #   符 1.52 ：123 1.24 ：，0.94 ：空格 2.62 ：。0.94 ：中英 1.24 ：换行 1.50
+      shift: { width: 1.5 }   # 单击/双击大写；行为沿用内置
+      delete: { width: 1.5 }  # 退格；长按连删、上滑清空等沿用内置
+
+      # 符：自定义键 + 功能键底色（background: special），点按进本文件的常用符号面板。
+      # 不能用内置 open_symbols：它在主键盘上发的是 "symbol"，只会打开 Xime 自带的符号覆盖页，
+      # 不是 keyboard.common_symbols 这套布局。
+      fu:
+        width: 1.52
+        background: special
+        tap: { label: "符", action: command, value: mode_change_common_symbol, bubble: false }
+
+      # 123：必须挂在 mode_change 键位上。内置 number 键在主键盘发的是 "number"，
+      # 而 KeyboardView.fullScreenOnKeyPress 里没有 "number" 分支（只有 mode_change_number），
+      # 会落到 else 当成普通字符，点了没反应——这就是之前「进不去数字键盘」的原因。
+      mode_change:
+        width: 1.24
+        tap: { label: "123", action: command, value: mode_change_number, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "数字", action: command, value: mode_change_number }
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+
+      # 逗号：键面“，”，上滑“。”
+      comma:
+        width: 0.94
+        tap: { label: "，", value: "," }
+        swipe_up: { label: "。", value: "." }
+        long_press: { display: "bubble", values: [{ action: commit, value: "," }, { action: commit, value: "." }] }
+
+      space: { width: 2.62 }  # 空格：点按空格、长按语音等行为沿用内置
+
+      # 句号：键面“。”，长按可选 。 ， ？ ！
+      period:
+        width: 0.94
+        tap: { label: "。", value: "." }
+        long_press:
+          display: bubble
+          values:
+            - { action: commit, value: "。" }
+            - { action: commit, value: "，" }
+            - { action: commit, value: "？" }
+            - { action: commit, value: "！" }
+
+      # 中/英：用 Xime 默认地球图标（长按仍弹出“选择输入法”）
+      earth:
+        width: 1.24
+        tap: { icon: "language", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+
+      # 发送：搜狗这里是整颗强调色实心键（默认布局=橙 #FB6D12，蓝色布局=#007AFD）。
+      # background: accent 跟主题强调色走，文案仍由 Xime 按场景自动给（发送/换行/搜索）。
+      enter: { width: 1.5, background: accent }
+      shift_left: { width: 1.5 }
+      shift_right: { width: 1.5 }
+  qwerty_en_tablet:
+    button_layout: standard
+    keys:
+      q: { tap: "q", swipe_up: "1", long_press: { display: "bubble", values: ["q", "Q"] } }
+      w: { tap: "w", swipe_up: "2", long_press: { display: "bubble", values: ["w", "W"] } }
+      e: { tap: "e", swipe_up: "3", long_press: { display: "bubble", values: ["e", "E"] } }
+      r: { tap: "r", swipe_up: "4", long_press: { display: "bubble", values: ["r", "R"] } }
+      t: { tap: "t", swipe_up: "5", long_press: { display: "bubble", values: ["t", "T"] } }
+      y: { tap: "y", swipe_up: "6", long_press: { display: "bubble", values: ["y", "Y"] } }
+      u: { tap: "u", swipe_up: "7", long_press: { display: "bubble", values: ["u", "U"] } }
+      i: { tap: "i", swipe_up: "8", long_press: { display: "bubble", values: ["i", "I"] } }
+      o: { tap: "o", swipe_up: "9", long_press: { display: "bubble", values: ["o", "O"] } }
+      p: { tap: "p", swipe_up: "0", long_press: { display: "bubble", values: ["p", "P"] } }
+      a: { tap: "a", swipe_up: "~", long_press: { display: "bubble", values: ["a", "A"] } }
+      s: { tap: "s", swipe_up: "!", long_press: { display: "bubble", values: ["s", "S"] } }
+      d: { tap: "d", swipe_up: "@", long_press: { display: "bubble", values: ["d", "D"] } }
+      f: { tap: "f", swipe_up: "#", long_press: { display: "bubble", values: ["f", "F"] } }
+      g: { tap: "g", swipe_up: "%", long_press: { display: "bubble", values: ["g", "G"] } }
+      h: { tap: "h", swipe_up: "\"", long_press: { display: "bubble", values: ["h", "H"] } }
+      j: { tap: "j", swipe_up: "'", long_press: { display: "bubble", values: ["j", "J"] } }
+      k: { tap: "k", swipe_up: "*", long_press: { display: "bubble", values: ["k", "K"] } }
+      l: { tap: "l", swipe_up: "?", long_press: { display: "bubble", values: ["l", "L"] } }
+      z: { tap: "z", swipe_up: "(", long_press: { display: "bubble", values: ["z", "Z"] } }
+      x: { tap: "x", swipe_up: ")", long_press: { display: "bubble", values: ["x", "X"] } }
+      c: { tap: "c", swipe_up: "-", long_press: { display: "bubble", values: ["c", "C"] } }
+      v: { tap: "v", swipe_up: "~", long_press: { display: "bubble", values: ["v", "V"] } }
+      b: { tap: "b", swipe_up: ":", long_press: { display: "bubble", values: ["b", "B"] } }
+      n: { tap: "n", swipe_up: ";", long_press: { display: "bubble", values: ["n", "N"] } }
+      m: { tap: "m", swipe_up: "/", long_press: { display: "bubble", values: ["m", "M"] } }
+
+      shift: { width: 1.5 }
+      delete: { width: 1.5 }
+      fu:
+        width: 1.52
+        background: special
+        tap: { label: "符", action: command, value: mode_change_common_symbol, bubble: false }
+      mode_change:
+        width: 1.24
+        tap: { label: "123", action: command, value: mode_change_number, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "数字", action: command, value: mode_change_number }
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+      comma:
+        width: 0.94
+        tap: { label: ",", value: "," }
+        swipe_up: { label: ".", value: "." }
+        long_press: { display: "bubble", values: [{ action: commit, value: "," }, { action: commit, value: "." }] }
+      space: { width: 2.62 }
+      period:
+        width: 0.94
+        tap: { label: ".", value: "." }
+        long_press:
+          display: bubble
+          values:
+            - { action: commit, value: "." }
+            - { action: commit, value: "," }
+            - { action: commit, value: "?" }
+            - { action: commit, value: "!" }
+      earth:
+        width: 1.24
+        tap: { icon: "language", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+      enter: { width: 1.5, background: accent }
+      shift_left: { width: 1.5 }
+      shift_right: { width: 1.5 }
+  number_tablet:
+    keys:
+      # 数字面板的返回键：配置 label 后显示文字（不配是返回图标）
+      back: { tap: { label: "返回" } }
+      open_symbols: { tap: { label: "符" } }
+      # 换行：跟随主题强调色（搜狗原版是灰键，这里按「发送键用强调色」的统一约定）
+      enter: { tap: { action: send_rime, value: enter, label: "换行" }, background: accent }
+      # 搜狗数字面板里，左键柱 % / - + 和最右列的 . @ 都是功能键灰底，不是白键；
+      # background: special = special_key_bg_color（#CACBD6 / 暗色 #262628）
+      "%": { background: special }
+      "/": { background: special }
+      "-": { background: special }
+      "+": { background: special }
+      ".": { background: special }
+      "@": { background: special }
+  common_symbols_tablet:
+    keys:
+      open_symbols: { width: 1.2, tap: { label: "符" } }
+      delete: { width: 1.2 }
+      back: { width: 1.45, tap: { label: "返回" } }
+      emoji: { width: 0.91 }
+      number: { width: 0.91 }
+      space_key: { width: 4.55 }
+      enter: { width: 2.18, tap: { action: send_rime, value: enter, label: "换行" }, background: accent }

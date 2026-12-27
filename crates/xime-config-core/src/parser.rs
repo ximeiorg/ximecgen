@@ -372,6 +372,61 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
         "",
     ));
 
+    // ── 候选栏图标自定义（顶层段，Q-34）──
+    for (path, label, field_type, description, default) in [
+        (
+            "/candidate_bar_icons/logo",
+            "候选栏 logo",
+            Text,
+            "相对 rime/ 路径（PNG/WebP/JPG/SVG）；高 22dp 宽按比例最长 2.5 倍；失败回退内置",
+            "",
+        ),
+        (
+            "/candidate_bar_icons/logo_dark",
+            "候选栏 logo（暗色）",
+            Text,
+            "未配置复用 logo",
+            "",
+        ),
+        (
+            "/candidate_bar_icons/logo_background",
+            "logo 圆形按钮底",
+            Boolean,
+            "自定义 logo 是否套圆形按钮底",
+            "false",
+        ),
+        (
+            "/candidate_bar_icons/toolbar_icon_tint",
+            "工具栏图标随主题着色",
+            Boolean,
+            "false = 原图显示",
+            "false",
+        ),
+        (
+            "/candidate_bar_icons/toolbar_icons",
+            "工具栏图标映射",
+            Text,
+            "按按钮 id 覆盖（emoji/clipboard/schema/…/hide_keyboard）；{id: 路径}，字段级按 id 合并",
+            "",
+        ),
+        (
+            "/candidate_bar_icons/toolbar_icons_dark",
+            "工具栏图标映射（暗色）",
+            Text,
+            "可选，按 id 覆盖",
+            "",
+        ),
+    ] {
+        fields.push(FieldDescriptor::new(
+            path,
+            label,
+            "candidate_bar",
+            field_type,
+            description,
+            default,
+        ));
+    }
+
     // ── 键盘颜色（12 项）──
     let colors: &[(&str, &str, &str)] = &[
         ("key_bg_color", "按键底色（浅色）", "0xFFFFFF"),
@@ -529,6 +584,16 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
             "/keyboard/key/background_image_dark",
             "键帽背景图（暗色）",
             "暗色模式键帽背景图；未配置沿用 background_image",
+        ),
+        (
+            "/keyboard/key/background_image_special",
+            "功能键专用键帽图",
+            "特殊功能键（shift/delete/enter 等）专用；未配置回退 background_image",
+        ),
+        (
+            "/keyboard/key/background_image_special_dark",
+            "功能键专用键帽图（暗色）",
+            "未配置回退 background_image_special",
         ),
     ] {
         fields.push(FieldDescriptor::new(
@@ -808,6 +873,14 @@ pub fn get_field_descriptors() -> Vec<FieldDescriptor> {
             "右滑",
             Text,
             "同 tap；未配时横向滑动默认移光标",
+            "",
+            None,
+        ),
+        (
+            "/keyboard/{section}/keys/{key}/icon",
+            "按键图标",
+            Text,
+            "内置图标名 / 相对 rime/ 路径（单色 SVG/PNG/WebP）；仅写 icon = 外观覆盖保留手势（Q-35）",
             "",
             None,
         ),

@@ -343,3 +343,150 @@ keyboard:
       number: { width: 0.91 }
       space_key: { width: 4.55 }
       enter: { width: 2.18, tap: { action: send_rime, value: enter, label: "换行" } }
+  qwerty_tablet:
+    button_layout: standard
+    keys:
+      # ── 第一行：上滑 1-0（键面顶部提示）──
+      q: { tap: "q", swipe_up: "1", long_press: { display: "bubble", values: ["q", "Q"] } }
+      w: { tap: "w", swipe_up: "2", long_press: { display: "bubble", values: ["w", "W"] } }
+      e: { tap: "e", swipe_up: "3", long_press: { display: "bubble", values: ["e", "E"] } }
+      r: { tap: "r", swipe_up: "4", long_press: { display: "bubble", values: ["r", "R"] } }
+      t: { tap: "t", swipe_up: "5", long_press: { display: "bubble", values: ["t", "T"] } }
+      y: { tap: "y", swipe_up: "6", long_press: { display: "bubble", values: ["y", "Y"] } }
+      u: { tap: "u", swipe_up: "7", long_press: { display: "bubble", values: ["u", "U"] } }
+      i: { tap: "i", swipe_up: "8", long_press: { display: "bubble", values: ["i", "I"] } }
+      o: { tap: "o", swipe_up: "9", long_press: { display: "bubble", values: ["o", "O"] } }
+      p: { tap: "p", swipe_up: "0", long_press: { display: "bubble", values: ["p", "P"] } }
+
+      # ── 第二行：上滑 - / : ; ( ) ~ “ ” ──
+      a: { tap: "a", swipe_up: "-", long_press: { display: "bubble", values: ["a", "A"] } }
+      s: { tap: "s", swipe_up: "/", long_press: { display: "bubble", values: ["s", "S"] } }
+      d: { tap: "d", swipe_up: ":", long_press: { display: "bubble", values: ["d", "D"] } }
+      f: { tap: "f", swipe_up: ";", long_press: { display: "bubble", values: ["f", "F"] } }
+      g: { tap: "g", swipe_up: "(", long_press: { display: "bubble", values: ["g", "G"] } }
+      h: { tap: "h", swipe_up: ")", long_press: { display: "bubble", values: ["h", "H"] } }
+      j: { tap: "j", swipe_up: "~", long_press: { display: "bubble", values: ["j", "J"] } }
+      k: { tap: "k", swipe_up: "“", long_press: { display: "bubble", values: ["k", "K"] } }
+      l: { tap: "l", swipe_up: "”", long_press: { display: "bubble", values: ["l", "L"] } }
+
+      # ── 第三行：上滑 @ . # , ? ! … ──
+      z: { tap: "z", swipe_up: "@", long_press: { display: "bubble", values: ["z", "Z"] } }
+      x: { tap: "x", swipe_up: ".", long_press: { display: "bubble", values: ["x", "X"] } }
+      c: { tap: "c", swipe_up: "#", long_press: { display: "bubble", values: ["c", "C"] } }
+      v: { tap: "v", swipe_up: ",", long_press: { display: "bubble", values: ["v", "V"] } }
+      b: { tap: "b", swipe_up: "?", long_press: { display: "bubble", values: ["b", "B"] } }
+      n: { tap: "n", swipe_up: "!", long_press: { display: "bubble", values: ["n", "N"] } }
+      m: { tap: "m", swipe_up: "…", long_press: { display: "bubble", values: ["m", "M"] } }
+
+      # ── 功能键 ──
+      # 底行按微信键面实测比例（以字母键为 1）：
+      #   123 2.0 ：逗号 1.0 ：空格 3.73 ：中英 1.13 ：换行 2.14
+      # 合计正好 10 列，与 Q 行格子对齐；逗号与字母键同宽，空格不再过长。
+      # 微信 shift / delete 约为字母键的 1.45 倍宽
+      shift: { width: 1.45 } # 单击/双击大写；行为沿用内置
+      delete: { width: 1.45 } # 退格；长按连删、上滑清空等沿用内置
+
+      # 123：单击直接进数字面板（微信行为），长按可选数字/常用符号
+      mode_change:
+        width: 2.0
+        tap: { label: "123", action: command, value: mode_change_number, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "数字", action: command, value: mode_change_number }
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+
+      # 逗号：键面“，”，上滑“。”
+      comma:
+        width: 1.0
+        tap: { label: "，", value: "," }
+        swipe_up: { label: "。", value: "." }
+        long_press: { display: "bubble", values: [{ action: commit, value: "," }, { action: commit, value: "." }] }
+
+      # 空格：宽 3.73；点按空格、长按语音等行为沿用内置
+      space: { width: 3.73 }
+
+      # 中/英：用 Xime 默认地球图标（长按仍弹出“选择输入法”）
+      earth:
+        width: 1.13
+        tap: { icon: "language", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+
+      # 换行：保留 Xime 的自动文案（普通文本框显示“换行”，发送场景显示“发送”）
+      enter: { width: 2.14 }
+      shift_left: { width: 1.45 }
+      shift_right: { width: 1.45 }
+  qwerty_en_tablet:
+    button_layout: standard
+    keys:
+      q: { tap: "q", swipe_up: "1", long_press: { display: "bubble", values: ["q", "Q"] } }
+      w: { tap: "w", swipe_up: "2", long_press: { display: "bubble", values: ["w", "W"] } }
+      e: { tap: "e", swipe_up: "3", long_press: { display: "bubble", values: ["e", "E"] } }
+      r: { tap: "r", swipe_up: "4", long_press: { display: "bubble", values: ["r", "R"] } }
+      t: { tap: "t", swipe_up: "5", long_press: { display: "bubble", values: ["t", "T"] } }
+      y: { tap: "y", swipe_up: "6", long_press: { display: "bubble", values: ["y", "Y"] } }
+      u: { tap: "u", swipe_up: "7", long_press: { display: "bubble", values: ["u", "U"] } }
+      i: { tap: "i", swipe_up: "8", long_press: { display: "bubble", values: ["i", "I"] } }
+      o: { tap: "o", swipe_up: "9", long_press: { display: "bubble", values: ["o", "O"] } }
+      p: { tap: "p", swipe_up: "0", long_press: { display: "bubble", values: ["p", "P"] } }
+      a: { tap: "a", swipe_up: "-", long_press: { display: "bubble", values: ["a", "A"] } }
+      s: { tap: "s", swipe_up: "/", long_press: { display: "bubble", values: ["s", "S"] } }
+      d: { tap: "d", swipe_up: ":", long_press: { display: "bubble", values: ["d", "D"] } }
+      f: { tap: "f", swipe_up: ";", long_press: { display: "bubble", values: ["f", "F"] } }
+      g: { tap: "g", swipe_up: "(", long_press: { display: "bubble", values: ["g", "G"] } }
+      h: { tap: "h", swipe_up: ")", long_press: { display: "bubble", values: ["h", "H"] } }
+      j: { tap: "j", swipe_up: "~", long_press: { display: "bubble", values: ["j", "J"] } }
+      k: { tap: "k", swipe_up: "“", long_press: { display: "bubble", values: ["k", "K"] } }
+      l: { tap: "l", swipe_up: "”", long_press: { display: "bubble", values: ["l", "L"] } }
+      z: { tap: "z", swipe_up: "@", long_press: { display: "bubble", values: ["z", "Z"] } }
+      x: { tap: "x", swipe_up: ".", long_press: { display: "bubble", values: ["x", "X"] } }
+      c: { tap: "c", swipe_up: "#", long_press: { display: "bubble", values: ["c", "C"] } }
+      v: { tap: "v", swipe_up: ",", long_press: { display: "bubble", values: ["v", "V"] } }
+      b: { tap: "b", swipe_up: "?", long_press: { display: "bubble", values: ["b", "B"] } }
+      n: { tap: "n", swipe_up: "!", long_press: { display: "bubble", values: ["n", "N"] } }
+      m: { tap: "m", swipe_up: "…", long_press: { display: "bubble", values: ["m", "M"] } }
+      shift: { width: 1.45 }
+      delete: { width: 1.45 }
+      mode_change:
+        width: 2.0
+        tap: { label: "123", action: command, value: mode_change_number, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "数字", action: command, value: mode_change_number }
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+      comma:
+        width: 1.0
+        tap: { label: ",", value: "," }
+        swipe_up: { label: ".", value: "." }
+        long_press: { display: "bubble", values: [{ action: commit, value: "," }, { action: commit, value: "." }] }
+      space: { width: 3.73 }
+      earth:
+        width: 1.13
+        tap: { icon: "language", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+      enter: { width: 2.14 }
+      shift_left: { width: 1.45 }
+      shift_right: { width: 1.45 }
+  number_tablet:
+    keys:
+      enter: { tap: { action: send_rime, value: enter, label: "换行" } }
+      # 返回：微信这里是整颗微信绿实心键。background: accent = 主题强调色记号
+      # （本主题 primary_color 0x07C160），暗色自动取提亮版，字/图标色由渲染层按
+      # 背景亮度自动取（这里会取白）。
+      back: { background: accent }
+  common_symbols_tablet:
+    keys:
+      open_symbols: { width: 1.2 }
+      delete: { width: 1.2 }
+      back: { width: 1.45, background: accent }
+      emoji: { width: 0.91 }
+      number: { width: 0.91 }
+      space_key: { width: 4.55 }
+      enter: { width: 2.18, tap: { action: send_rime, value: enter, label: "换行" } }

@@ -12,7 +12,9 @@
 pub mod blur;
 pub mod cache;
 pub mod icons;
+pub mod nine_patch;
 pub mod render_cache;
+pub mod svg;
 pub mod text;
 
 pub use render_cache::{RenderCache, RevisionGate};
@@ -28,9 +30,11 @@ use cosmic_text::{Attrs, Buffer, Color as CtColor, Metrics, Shaping, SwashCache}
 use text::{ShapeCache, ShapeKey, ShapedGlyph, ShapedRun};
 use tiny_skia::{FillRule, IntRect, IntSize, Paint, PathBuilder, Pixmap, Transform as SkTransform};
 use xime_keyboard_core::{
-    Fill, GradientStop, IconId, ImageFit, ImageNode, InteractionFrame, KeyboardScene, Node, Rect,
-    RoundedRectNode, TextAlign, TextNode, TextVAlign,
+    Fill, GradientStop, IconId, IconNode, ImageFit, ImageNode, InteractionFrame, KeyboardScene,
+    KeycapNode, Node, Rect, RoundedRectNode, ShadowParams, TextAlign, TextNode, TextVAlign,
 };
+
+use nine_patch::draw_nine_patch;
 
 /// 气泡配色（宿主从 `KeyboardPalette` 提取；缺省特殊键近似）。
 #[derive(Debug, Clone, PartialEq)]
@@ -198,8 +202,9 @@ impl<'e> R<'e> {
             }
             Node::Clip(c) => self.render_clip(&c.rect, &c.content),
             Node::RoundedRect(rr) => self.render_round_rect(rr),
+            Node::Keycap(k) => self.render_keycap(k),
             Node::Text(t) => self.render_text(t),
-            Node::Icon(i) => self.render_icon(i.icon, &i.rect, i.color),
+            Node::Icon(i) => self.render_icon_node(i),
             Node::Image(img) => self.render_image_node(img),
             Node::Bubble(b) => self.render_bubble(b),
             Node::Overlay(o) => self.render_nodes(&o.content),
@@ -249,27 +254,7 @@ impl<'e> R<'e> {
 
         // 硬边阴影：同尺寸圆角矩形下移 elevation（crisp 色，不模糊）
         if let Some(sh) = &rr.shadow {
-            let elev = sh.elevation * self.scale;
-            let sr =
-                tiny_skia::Rect::from_ltrb(r.left(), r.top() + elev, r.right(), r.bottom() + elev);
-            if let Some(sr) = sr {
-                let shape_r = sh.shape_radius * self.scale;
-                if let Some(path) =
-                    rounded_rect_path(sr.left(), sr.top(), sr.width(), sr.height(), &[shape_r; 4])
-                {
-                    let (cr, cg, cb, ca) = color_bytes(sh.color);
-                    let a = ((ca as f32) * sh.alpha).round().clamp(0.0, 255.0) as u8;
-                    let mut paint = Paint::default();
-                    paint.set_color_rgba8(cr, cg, cb, a);
-                    self.pixmap.fill_path(
-                        &path,
-                        &paint,
-                        FillRule::Winding,
-                        SkTransform::identity(),
-                        None,
-                    );
-                }
-            }
+            self.draw_shadow_rect(r, sh);
         }
 
         // 键帽填充（纯色 / 渐变遮罩 / 图片）
@@ -295,8 +280,8 @@ impl<'e> R<'e> {
             Fill::Gradient { stops, angle } => {
                 self.fill_gradient(r, &radii, stops, *angle, opacity);
             }
-            Fill::Image { src, fit } => {
-                self.fill_image(r, &radii, src, *fit, opacity);
+            Fill::Image { src, fit, tint } => {
+                self.fill_image(r, &radii, src, *fit, opacity, *tint);
             }
         }
 
@@ -321,32 +306,167 @@ impl<'e> R<'e> {
         // rim 高光边（0.85dp；顶白 0.40×s / 底白 0.17×s 近似，玻璃态由宿主置值）
         if let Some(rim) = rr.rim {
             if rim > 0.0 {
-                let t = (0.85_f32 * self.scale).max(1.0);
-                let mut pb = PathBuilder::new();
-                let top_a = (0.40 * rim * 255.0).round() as u8;
-                let bot_a = (0.17 * rim * 255.0).round() as u8;
-                let add_bar = |pb: &mut PathBuilder, y: f32| {
-                    pb.move_to(r.left(), y);
-                    pb.line_to(r.right(), y);
-                    pb.line_to(r.right(), y + t);
-                    pb.line_to(r.left(), y + t);
-                    pb.close();
-                };
-                add_bar(&mut pb, r.top());
-                add_bar(&mut pb, r.bottom() - t);
-                if let Some(path) = pb.finish() {
-                    let mut paint = Paint::default();
-                    // 上下同色近似（顶 0.40 / 底 0.17 取顶值主导；阶段 5 精细化）
-                    paint.set_color_rgba8(255, 255, 255, top_a);
-                    self.pixmap.fill_path(
-                        &path,
-                        &paint,
-                        FillRule::Winding,
-                        SkTransform::identity(),
-                        None,
-                    );
-                    let _ = bot_a;
+                self.draw_rim(r, rim);
+            }
+        }
+    }
+
+    /// 硬边阴影：同尺寸圆角矩形下移 elevation（crisp 色，不模糊）。
+    fn draw_shadow_rect(&mut self, r: tiny_skia::Rect, sh: &ShadowParams) {
+        let elev = sh.elevation * self.scale;
+        let sr = tiny_skia::Rect::from_ltrb(r.left(), r.top() + elev, r.right(), r.bottom() + elev);
+        if let Some(sr) = sr {
+            let shape_r = sh.shape_radius * self.scale;
+            if let Some(path) =
+                rounded_rect_path(sr.left(), sr.top(), sr.width(), sr.height(), &[shape_r; 4])
+            {
+                let (cr, cg, cb, ca) = color_bytes(sh.color);
+                let a = ((ca as f32) * sh.alpha).round().clamp(0.0, 255.0) as u8;
+                let mut paint = Paint::default();
+                paint.set_color_rgba8(cr, cg, cb, a);
+                self.pixmap.fill_path(
+                    &path,
+                    &paint,
+                    FillRule::Winding,
+                    SkTransform::identity(),
+                    None,
+                );
+            }
+        }
+    }
+
+    /// rim 高光边（0.85dp；上下同色近似取顶值主导；阶段 5 精细化）。
+    fn draw_rim(&mut self, r: tiny_skia::Rect, rim: f32) {
+        let t = (0.85_f32 * self.scale).max(1.0);
+        let mut pb = PathBuilder::new();
+        let top_a = (0.40 * rim * 255.0).round() as u8;
+        let add_bar = |pb: &mut PathBuilder, y: f32| {
+            pb.move_to(r.left(), y);
+            pb.line_to(r.right(), y);
+            pb.line_to(r.right(), y + t);
+            pb.line_to(r.left(), y + t);
+            pb.close();
+        };
+        add_bar(&mut pb, r.top());
+        add_bar(&mut pb, r.bottom() - t);
+        if let Some(path) = pb.finish() {
+            let mut paint = Paint::default();
+            paint.set_color_rgba8(255, 255, 255, top_a);
+            self.pixmap.fill_path(
+                &path,
+                &paint,
+                FillRule::Winding,
+                SkTransform::identity(),
+                None,
+            );
+        }
+    }
+
+    /// 键帽单元（Q-37）：轮廓阴影（蒙版九宫格）+ 填充区纯色底 + 九宫格图片；
+    /// 缺图回退纯色键帽。对照 Xime `keyFaceBackground` + `keyCapShadowModifier`。
+    fn render_keycap(&mut self, k: &KeycapNode) {
+        let r = self.rect_px(&k.rect);
+        if r.width() <= 0.0 || r.height() <= 0.0 {
+            return;
+        }
+        let radii = [
+            k.radii[0] * self.s * self.scale,
+            k.radii[1] * self.s * self.scale,
+            k.radii[2] * self.s * self.scale,
+            k.radii[3] * self.s * self.scale,
+        ];
+        let src = k.image.clone();
+        let Some(decoded) = self.env.images.get_key_bg(&src) else {
+            // 缺图 → 纯色键帽兜底
+            if let Some(sh) = &k.shadow {
+                self.draw_shadow_rect(r, sh);
+            }
+            if let Some(path) = rounded_rect_path(r.left(), r.top(), r.width(), r.height(), &radii)
+            {
+                let (cr, cg, cb, ca) = color_bytes(k.base);
+                let mut paint = Paint::default();
+                paint.set_color_rgba8(cr, cg, cb, ca);
+                self.pixmap.fill_path(
+                    &path,
+                    &paint,
+                    FillRule::Winding,
+                    SkTransform::identity(),
+                    None,
+                );
+            }
+            if let Some(rim) = k.rim {
+                if rim > 0.0 {
+                    self.draw_rim(r, rim);
                 }
+            }
+            return;
+        };
+        let (x0, y0) = (r.left().round() as i32, r.top().round() as i32);
+        let (dw, dh) = (r.width().round() as i32, r.height().round() as i32);
+        // 阴影：键帽轮廓蒙版九宫格（下移 elevation）；无蒙版 → 矩形
+        if let Some(sh) = &k.shadow {
+            let elev = (sh.elevation * self.scale).round() as i32;
+            let (cr, cg, cb, ca) = color_bytes(sh.color);
+            let sa = ((ca as f32) * sh.alpha).round().clamp(0.0, 255.0) as u8;
+            match decoded.shadow_mask.as_deref() {
+                Some(mask) => draw_nine_patch(
+                    &mut self.pixmap,
+                    &decoded.pix,
+                    &decoded.nine,
+                    Some(mask),
+                    x0,
+                    y0 + elev,
+                    dw,
+                    dh,
+                    Some(([cr, cg, cb], sa)),
+                ),
+                None => self.draw_shadow_rect(r, sh),
+            }
+        }
+        // 纯色底：填充区蒙版 tint（避免溢出切角），无蒙版整键面
+        let (br, bgc, bb, ba) = color_bytes(k.base);
+        match decoded.fill_mask.as_deref() {
+            Some(mask) => draw_nine_patch(
+                &mut self.pixmap,
+                &decoded.pix,
+                &decoded.nine,
+                Some(mask),
+                x0,
+                y0,
+                dw,
+                dh,
+                Some(([br, bgc, bb], ba)),
+            ),
+            None => {
+                if let Some(rect) = tiny_skia::Rect::from_ltrb(
+                    x0 as f32,
+                    y0 as f32,
+                    (x0 + dw) as f32,
+                    (y0 + dh) as f32,
+                ) {
+                    let mut paint = Paint::default();
+                    paint.set_color_rgba8(br, bgc, bb, ba);
+                    self.pixmap
+                        .fill_rect(rect, &paint, SkTransform::identity(), None);
+                }
+            }
+        }
+        // 图片叠层（九宫格，最近邻）
+        draw_nine_patch(
+            &mut self.pixmap,
+            &decoded.pix,
+            &decoded.nine,
+            None,
+            x0,
+            y0,
+            dw,
+            dh,
+            None,
+        );
+        // rim 高光边
+        if let Some(rim) = k.rim {
+            if rim > 0.0 {
+                self.draw_rim(r, rim);
             }
         }
     }
@@ -440,7 +560,8 @@ impl<'e> R<'e> {
         composite(&mut self.pixmap, &mask, x0, y0);
     }
 
-    /// 图片填充（fit 缩放 + 圆角遮罩裁剪）。
+    /// 图片填充（fit 缩放 + 圆角遮罩裁剪；`tint` = 单色 tint，
+    /// `ColorFilter.tint` 同语义：RGB ← tint 色、A ← 原 alpha × tint alpha）。
     fn fill_image(
         &mut self,
         r: tiny_skia::Rect,
@@ -448,6 +569,7 @@ impl<'e> R<'e> {
         src: &str,
         fit: ImageFit,
         opacity: f32,
+        tint: Option<u32>,
     ) {
         let Some(img) = self.env.images.get(src).cloned() else {
             return; // 缺图：布局层兜底色
@@ -490,16 +612,30 @@ impl<'e> R<'e> {
             Some(p) => p,
             None => return,
         };
-        let scaled = image::imageops::resize(
-            &img,
-            sw.round().max(1.0) as u32,
-            sh.round().max(1.0) as u32,
-            image::imageops::FilterType::Triangle,
-        );
+        let (sw_px, sh_px) = (sw.round().max(1.0) as u32, sh.round().max(1.0) as u32);
+        let scaled =
+            image::imageops::resize(&img, sw_px, sh_px, image::imageops::FilterType::Triangle);
+        // 单色 tint：预乘输出（composite 约定，同 render_icon_image）。
+        let scaled = match tint {
+            Some(t) => {
+                let (tr, tg, tb, ta) = color_bytes(t);
+                let ta = ta as f32 / 255.0;
+                let mut out = vec![0u8; scaled.as_raw().len()];
+                for (p, o) in scaled.pixels().zip(out.chunks_mut(4)) {
+                    let a = p[3] as f32 * ta;
+                    o[0] = (tr as f32 * a / 255.0).round() as u8;
+                    o[1] = (tg as f32 * a / 255.0).round() as u8;
+                    o[2] = (tb as f32 * a / 255.0).round() as u8;
+                    o[3] = a.round() as u8;
+                }
+                image::RgbaImage::from_raw(scaled.width(), scaled.height(), out)
+                    .expect("tint buffer size")
+            }
+            None => scaled,
+        };
         if let Some(pm) = Pixmap::from_vec(
             scaled.into_raw(),
-            IntSize::from_wh(sw.round().max(1.0) as u32, sh.round().max(1.0) as u32)
-                .expect("icon size"),
+            IntSize::from_wh(sw_px, sh_px).expect("icon size"),
         ) {
             composite(
                 &mut tmp,
@@ -530,6 +666,49 @@ impl<'e> R<'e> {
         composite(&mut self.pixmap, &tmp, x0, y0);
     }
 
+    /// 图标节点：自定义 src（Q-35 `keys.<id>.icon`）优先，缺图回退内置矢量。
+    fn render_icon_node(&mut self, i: &IconNode) {
+        if let Some(src) = &i.src {
+            if let Some(img) = self.env.images.get(src).cloned() {
+                self.render_icon_image(&img, &i.rect, i.color);
+                return;
+            }
+        }
+        self.render_icon(i.icon, &i.rect, i.color);
+    }
+
+    /// 自定义图标位图：contain 居中，单色随 `color` 着色（app IconKeyButton
+    /// `tint = iconColor` 同规则）；空格宽幅插画走 `Node::Image` Fill。
+    fn render_icon_image(&mut self, img: &RgbaImage, rect: &Rect, color: u32) {
+        let r = self.rect_px(rect);
+        let (iw, ih) = (img.width() as f32, img.height() as f32);
+        if iw <= 0.0 || ih <= 0.0 || r.width() <= 0.0 || r.height() <= 0.0 {
+            return;
+        }
+        let s = r.width().min(r.height()) / iw.max(ih);
+        let (sw, sh) = (iw * s, ih * s);
+        let x0 = (r.left() + (r.width() - sw) / 2.0).round() as i32;
+        let y0 = (r.top() + (r.height() - sh) / 2.0).round() as i32;
+        let (dw, dh) = (sw.round().max(1.0) as u32, sh.round().max(1.0) as u32);
+        let scaled = image::imageops::resize(img, dw, dh, image::imageops::FilterType::Triangle);
+        // 单色 tint + premultiply（composite 约定）
+        let (cr, cg, cb, _) = color_bytes(color);
+        let mut out = vec![0u8; (dw as usize) * (dh as usize) * 4];
+        for (p, o) in scaled.pixels().zip(out.chunks_mut(4)) {
+            let a = p[3];
+            o[0] = (cr as u32 * a as u32 / 255) as u8;
+            o[1] = (cg as u32 * a as u32 / 255) as u8;
+            o[2] = (cb as u32 * a as u32 / 255) as u8;
+            o[3] = a;
+        }
+        let Some(size) = IntSize::from_wh(dw, dh) else {
+            return;
+        };
+        if let Some(pm) = Pixmap::from_vec(out, size) {
+            composite(&mut self.pixmap, &pm, x0, y0);
+        }
+    }
+
     /// 图标（24×24 设计空间等比缩放居中）。
     fn render_icon(&mut self, icon: IconId, rect: &Rect, color: u32) {
         let Some(path) = icons::icon_path(icon) else {
@@ -556,7 +735,7 @@ impl<'e> R<'e> {
     fn render_image_node(&mut self, img: &ImageNode) {
         let r = self.rect_px(&img.rect);
         let opacity = img.overlay_alpha.unwrap_or(1.0).clamp(0.0, 1.0);
-        self.fill_image(r, &[0.0; 4], &img.src, img.fit, opacity);
+        self.fill_image(r, &[0.0; 4], &img.src, img.fit, opacity, None);
     }
 
     /// 文本整形 + 字形合成（SwashCache 复用）。
@@ -1015,6 +1194,7 @@ pub fn nodes_bounds_dp(nodes: &[Node]) -> Option<Rect> {
                 }
             }
             Node::RoundedRect(r) => add(out, &r.rect),
+            Node::Keycap(k) => add(out, &k.rect),
             Node::Text(t) => add(out, &t.rect),
             Node::Icon(i) => add(out, &i.rect),
             Node::Image(i) => add(out, &i.rect),

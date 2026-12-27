@@ -280,7 +280,8 @@ pub(super) fn emit_t9_key(
     let mut content = Vec::new();
     let is_digit = id.chars().all(|c| c.is_ascii_digit()) && !id.is_empty();
 
-    if is_digit {
+    let custom_src = super::rows::custom_icon(binding);
+    if is_digit && custom_src.is_none() {
         // 数字键：主字母组 + 右上角数字角标
         let label = main_label(tap).unwrap_or_else(|| id.to_string());
         content.push(text_node(
@@ -332,79 +333,139 @@ pub(super) fn emit_t9_key(
             }
         }
     } else if is_fn {
-        // 功能键
-        match id {
-            "delete" | "enter" | "earth" => {
-                let icon = match id {
-                    "delete" => IconId::Delete,
-                    "enter" => IconId::Enter,
-                    _ => IconId::Earth,
-                };
-                let s = 20.0;
-                content.push(Node::Icon(IconNode {
-                    icon,
-                    rect: Rect {
-                        x: cap.x + (cap.w - s) / 2.0,
-                        y: cap.y + (cap.h - s) / 2.0,
-                        w: s,
-                        h: s,
-                    },
-                    color: text_color,
-                }));
-            }
-            "space" => {
-                // Xime T9SpaceKey：方案名居中（静态预览兜底「明月拼音」）
-                // + 左下「空格」小标——同 qwerty 空格键帽
-                let label = if lctx.ctx.is_ascii {
-                    "English".to_string()
-                } else {
-                    "明月拼音".to_string()
-                };
-                content.push(text_node(
-                    &label,
-                    cap,
-                    size,
-                    text_color,
-                    fonts.key,
-                    false,
-                    TextAlign::Center,
-                ));
-                content.push(text_node(
-                    "空格",
-                    Rect {
-                        x: cap.x + 6.0,
-                        y: cap.y + cap.h - 16.0,
-                        w: 40.0,
-                        h: 12.0,
-                    },
-                    10.0,
-                    apply_alpha(text_color, 0.3),
-                    fonts.label,
-                    false,
-                    TextAlign::Left,
-                ));
-            }
-            _ => {
-                // Xime T9 number 格 text="123"（qwerty 的 mode_change 才是 ?123）
-                let label = if id == "number" {
-                    "123".to_string()
-                } else {
-                    main_label(tap)
-                        .or_else(|| fn_text_default(id).map(str::to_string))
-                        .unwrap_or_else(|| id.to_string())
-                };
-                let ctrl = 13.0;
-                content.push(text_node(
-                    &label,
-                    cap,
-                    ctrl,
-                    text_color,
-                    fonts.key,
-                    false,
-                    TextAlign::Center,
-                ));
+        // 功能键（自定义图标覆盖键面；space 键另走 FillBounds 插画）
+        let custom = if id != "space" {
+            super::rows::custom_icon(binding)
+        } else {
+            None
+        };
+        if let Some(src) = custom {
+            let s = 20.0;
+            content.push(Node::Icon(IconNode {
+                icon: IconId::Space,
+                rect: Rect {
+                    x: cap.x + (cap.w - s) / 2.0,
+                    y: cap.y + (cap.h - s) / 2.0,
+                    w: s,
+                    h: s,
+                },
+                color: text_color,
+                src: Some(src),
+            }));
+        } else {
+            match id {
+                "delete" | "enter" | "earth" => {
+                    let icon = match id {
+                        "delete" => IconId::Delete,
+                        "enter" => IconId::Enter,
+                        _ => IconId::Earth,
+                    };
+                    let s = 20.0;
+                    let src = super::rows::custom_icon(binding);
+                    content.push(Node::Icon(IconNode {
+                        icon,
+                        rect: Rect {
+                            x: cap.x + (cap.w - s) / 2.0,
+                            y: cap.y + (cap.h - s) / 2.0,
+                            w: s,
+                            h: s,
+                        },
+                        color: text_color,
+                        src,
+                    }));
+                }
+                "space" => {
+                    // 空格插画（app T9SpaceKey customArt FillBounds 无 tint）
+                    if let Some(src) = super::rows::custom_icon(binding) {
+                        content.push(Node::Image(crate::ir::ImageNode {
+                            src,
+                            rect: cell_rect,
+                            fit: crate::ir::ImageFit::Fill,
+                            overlay_alpha: None,
+                        }));
+                    } else {
+                        // Xime T9SpaceKey：方案名居中（静态预览兜底「明月拼音」）
+                        // + 左下「空格」小标——同 qwerty 空格键帽
+                        let label = if lctx.ctx.is_ascii {
+                            "English".to_string()
+                        } else {
+                            "明月拼音".to_string()
+                        };
+                        content.push(text_node(
+                            &label,
+                            cap,
+                            size,
+                            text_color,
+                            fonts.key,
+                            false,
+                            TextAlign::Center,
+                        ));
+                        content.push(text_node(
+                            "空格",
+                            Rect {
+                                x: cap.x + 6.0,
+                                y: cap.y + cap.h - 16.0,
+                                w: 40.0,
+                                h: 12.0,
+                            },
+                            10.0,
+                            apply_alpha(text_color, 0.3),
+                            fonts.label,
+                            false,
+                            TextAlign::Left,
+                        ));
+                    }
+                }
+                _ => {
+                    // Xime T9 number 格 text="123"（qwerty 的 mode_change 才是 ?123）
+                    let label = if id == "number" {
+                        "123".to_string()
+                    } else {
+                        main_label(tap)
+                            .or_else(|| fn_text_default(id).map(str::to_string))
+                            .unwrap_or_else(|| id.to_string())
+                    };
+                    let ctrl = 13.0;
+                    content.push(text_node(
+                        &label,
+                        cap,
+                        ctrl,
+                        text_color,
+                        fonts.key,
+                        false,
+                        TextAlign::Center,
+                    ));
+                }
             }
         }
+    } else if is_digit {
+        // 数字键自定义图标（app NineKeyButton：iconSize 26dp、badgeText 有 icon 时消失）
+        let s = 26.0;
+        content.push(Node::Icon(IconNode {
+            icon: IconId::Space,
+            rect: Rect {
+                x: cap.x + (cap.w - s) / 2.0,
+                y: cap.y + (cap.h - s) / 2.0,
+                w: s,
+                h: s,
+            },
+            color: text_color,
+            src: custom_src,
+        }));
+    } else if let Some(src) = custom_src {
+        // 文本键图标覆盖（app CustomKey customKeyIcon）：替键面文字，20dp 单色
+        let s = 20.0;
+        content.push(Node::Icon(IconNode {
+            icon: IconId::Space,
+            rect: Rect {
+                x: cap.x + (cap.w - s) / 2.0,
+                y: cap.y + (cap.h - s) / 2.0,
+                w: s,
+                h: s,
+            },
+            color: text_color,
+            src: Some(src),
+        }));
     } else {
         // 自定义键：键面 = tap.label ?: id（小写转大写）
         let label =

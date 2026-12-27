@@ -1,0 +1,134 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 十字绣（Hovden Stitch 绣线风）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/、fonts/
+#       一并放入 rime/，然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 字体：Hovden Stitch（Rasmus Andersson，SIL OFL 1.1，见 fonts/OFL.txt），
+#     键面字母、数字、符号使用十字绣针脚字形；缺少的中文字符自动回退系统字体。
+#     为适配英文小写键帽，随包字体补充了 a-z 映射到对应大写字形。
+#   · 键帽背景图：themes/stitch/key.9.png / key_dark.9.png 九宫格资源，
+#     绣线描边 + 金线内圈 + 四角十字绣 X，透明中心透出按键底色。
+#   · 键盘底板：themes/stitch/bg.png / bg_dark.png 亚麻织物背景（织纹、虚线绣边、四角绣花）。
+#   · 候选栏 logo：绣绷、十字绣 X 与针线；工具栏使用主题色着色。
+#   · 亮色：亚麻底 + 米白绣布键帽 + 砖红强调；暗色：靛蓝绣布底 + 深灰蓝键帽 + 暖金选中。
+#   · 只改配色与外观，不改变键位与手势；同一套配色覆盖面板、九键、笔画与手写。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.5.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-25"
+
+style:
+  color_scheme:
+    light: stitch
+    dark: stitch
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+# ── 候选栏：绣绷针线 logo ──
+candidate_bar_icons:
+  logo: "themes/stitch/logo.svg"
+  logo_dark: "themes/stitch/logo_dark.svg"
+  logo_background: false
+
+color_schemes:
+  stitch:
+    name: "十字绣"
+    primary_color: 0xA84338
+
+    keyboard_background:
+      type: image
+      src: themes/stitch/bg.png
+      src_dark: themes/stitch/bg_dark.png
+      fit: cover
+    keyboard_bg_color: 0xEFE4D0
+
+    # 米白绣布键帽 / 亚麻暖灰功能键；暗色为靛蓝深灰绣布
+    key_bg_color: 0xFFFAF0
+    key_bg_color_dark: 0x2D3541
+    special_key_bg_color: 0xE7D7BD
+    special_key_bg_color_dark: 0x3B4553
+
+    # 深墨线文字；暗色为暖米白
+    key_text_color: 0x2E3540
+    key_text_color_dark: 0xF4E8D4
+    candidate_text_color: 0x332B24
+    candidate_text_color_dark: 0xF4E8D4
+
+    # 候选选中：亮色砖红，暗色暖金
+    candidate_selected_text_color: 0xA84338
+    candidate_selected_text_color_dark: 0xFFD27D
+    candidate_selected_bg_color: 0x26A84338
+    candidate_selected_bg_color_dark: 0x33FFD27D
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 0
+
+  # 键帽：绣线描边 + 透明中心透出底色
+  key:
+    corner_radius: 6
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4.25
+    background_image: "themes/stitch/key.9.png"
+    background_image_dark: "themes/stitch/key_dark.9.png"
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 6
+
+  # Hovden Stitch 十字绣字体（中文回退系统字体）
+  fonts:
+    key_font: "fonts/HovdenStitch.ttf"
+    key_label_font: "fonts/HovdenStitch.ttf"
+    candidate_font: ""
+    comment_font: ""
+
+  # 只强调 ?123 与回车：砖红绣线键 + 米白字
+  qwerty:
+    keys:
+      mode_change: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  qwerty_en:
+    keys:
+      mode_change: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  qwerty_tablet:
+    keys:
+      mode_change: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  qwerty_en_tablet:
+    keys:
+      mode_change: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  number:
+    keys:
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  common_symbols:
+    keys:
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  t9:
+    keys:
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  stroke:
+    keys:
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  handwriting:
+    keys:
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  number_tablet:
+    keys:
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }
+  common_symbols_tablet:
+    keys:
+      enter: { background: 0xA84338, background_dark: 0x9E3A33, text_color: 0xFFF6E7, text_color_dark: 0xFFF3E2 }

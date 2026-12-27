@@ -1,0 +1,226 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 焦糖布丁（暖奶茶色 · 圆润胶囊键帽）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/、fonts/
+#       一并放入 rime/，然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 自带定制字体 fonts/PuddingPop.ttf 与 fonts/PuddingPopRound.ttf
+#     （由 Black Han Sans / Jua 子集改名，SIL OFL 1.1，许可见 fonts/）。
+#   · 浅色：燕麦奶底色 #F5EDE1 + 白色大圆角胶囊键帽 + 可可棕粗体字 + 焦糖强调；
+#     深色：浓缩咖啡底色 + 深可可键帽 + 暖奶白字 + 焦糖高光。
+#   · 空格键为焦糖底 + 奶白 "space" 字标与珍珠、星芒点缀；回车为可可底 + 奶白发送箭头。
+#   · 26 键底行保持 [?123, 逗号, 空格, 句号, 中/英, 回车]，逗号句号分列；不设额外装饰键。
+#   · 九键左侧符号栏 + 布丁图标键，主区 1 键为星芒分词图标，右侧退格 / 橡皮清空 / 跨两行发送。
+#   · 候选栏：布丁杯 Logo + 圆润线条工具图标；覆盖 26 键、平板 26 键、数字/常用符号面板、九键、笔画与手写。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.8.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-26"
+
+style:
+  color_scheme:
+    light: pudding
+    dark: pudding
+  dark_mode: 2
+
+candidate_bar_icons:
+  logo: "themes/pudding/logo.svg"
+  logo_dark: "themes/pudding/logo_dark.svg"
+  logo_background: false
+  toolbar_icon_tint: true
+  toolbar_icons:
+    emoji: "themes/pudding/icons/emoji.svg"
+    clipboard: "themes/pudding/icons/clipboard.svg"
+    schema: "themes/pudding/icons/schema.svg"
+    switches: "themes/pudding/icons/switches.svg"
+    quick_phrase: "themes/pudding/icons/quick_phrase.svg"
+    symbol: "themes/pudding/icons/symbol.svg"
+    float: "themes/pudding/icons/float.svg"
+    select_all: "themes/pudding/icons/select_all.svg"
+    undo: "themes/pudding/icons/undo.svg"
+    redo: "themes/pudding/icons/redo.svg"
+    copy: "themes/pudding/icons/copy.svg"
+    paste: "themes/pudding/icons/paste.svg"
+    home: "themes/pudding/icons/home.svg"
+    end: "themes/pudding/icons/end.svg"
+    handwriting_lookup: "themes/pudding/icons/handwriting_lookup.svg"
+    edit: "themes/pudding/icons/edit.svg"
+    voice: "themes/pudding/icons/voice.svg"
+    hide_keyboard: "themes/pudding/icons/hide_keyboard.svg"
+
+color_schemes:
+  pudding:
+    name: "焦糖布丁"
+    primary_color: 0xC08558
+
+    keyboard_background:
+      type: solid
+      color: 0xF5EDE1
+      color_dark: 0x221E1A
+    keyboard_bg_color: 0xF5EDE1
+
+    key_bg_color: 0xFFFFFF
+    key_bg_color_dark: 0x322B24
+    special_key_bg_color: 0xFFFFFF
+    special_key_bg_color_dark: 0x383028
+
+    key_text_color: 0x4A3A2E
+    key_text_color_dark: 0xF5EBDE
+    candidate_text_color: 0x4A3A2E
+    candidate_text_color_dark: 0xF5EBDE
+
+    candidate_selected_text_color: 0xA8673A
+    candidate_selected_text_color_dark: 0xF0C792
+    candidate_selected_bg_color: 0x33C08558
+    candidate_selected_bg_color_dark: 0x4DCF9A62
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 28
+
+  key:
+    corner_radius: 14
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4
+    t9: { spacing_x: 2, spacing_y: 4.5 }
+    number: { spacing_x: 2, spacing_y: 4.5 }
+    stroke: { spacing_x: 2, spacing_y: 4.5 }
+    symbol: { spacing_x: 2, spacing_y: 4.5 }
+    qwerty_tablet: { corner_radius: 16, spacing_x: 2, spacing_y: 5.5 }
+    qwerty_en_tablet: { corner_radius: 16, spacing_x: 2, spacing_y: 5.5 }
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 14
+
+  fonts:
+    key_font: "fonts/PuddingPop.ttf"
+    key_label_font: "fonts/PuddingPopRound.ttf"
+    candidate_font: ""
+    comment_font: ""
+
+  qwerty:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      shift: { width: 1.45, icon: "themes/pudding/key_icons/shift.svg", background: 0xFFFBEBD7, background_dark: 0xFF3B3128, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      delete: { width: 1.45, icon: "themes/pudding/key_icons/delete.svg", background: 0xFFF4D9C2, background_dark: 0xFF5A4638, text_color: 0xFF4A3A2E, text_color_dark: 0xFFFFF3E6 }
+      mode_change: { width: 1.2, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: "123", action: command, value: mode_change, bubble: false } }
+      comma: { width: 0.88, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: "，", value: ",", bubble: false } }
+      space: { width: 2.9, icon: "themes/pudding/space.svg", background: 0xFFD9A468, background_dark: 0xFFB98250, text_color: 0xFFFFF7EC, text_color_dark: 0xFFFFF7EC }
+      period: { width: 0.88, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: "。", value: ".", bubble: false } }
+      earth: { width: 1.1, icon: "themes/pudding/key_icons/globe.svg", background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      enter: { width: 1.4, icon: "themes/pudding/key_icons/send.svg", background: 0xFF4A3A2E, background_dark: 0xFFE4B27B, text_color: 0xFFFFF7EC, text_color_dark: 0xFF2E241C }
+
+  qwerty_en:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      shift: { width: 1.45, icon: "themes/pudding/key_icons/shift.svg", background: 0xFFFBEBD7, background_dark: 0xFF3B3128, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      delete: { width: 1.45, icon: "themes/pudding/key_icons/delete.svg", background: 0xFFF4D9C2, background_dark: 0xFF5A4638, text_color: 0xFF4A3A2E, text_color_dark: 0xFFFFF3E6 }
+      mode_change: { width: 1.2, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: "123", action: command, value: mode_change, bubble: false } }
+      comma: { width: 0.88, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: ",", value: ",", bubble: false } }
+      space: { width: 2.9, icon: "themes/pudding/space.svg", background: 0xFFD9A468, background_dark: 0xFFB98250, text_color: 0xFFFFF7EC, text_color_dark: 0xFFFFF7EC }
+      period: { width: 0.88, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: ".", value: ".", bubble: false } }
+      earth: { width: 1.1, icon: "themes/pudding/key_icons/globe.svg", background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      enter: { width: 1.4, icon: "themes/pudding/key_icons/send.svg", background: 0xFF4A3A2E, background_dark: 0xFFE4B27B, text_color: 0xFFFFF7EC, text_color_dark: 0xFF2E241C }
+
+  qwerty_tablet:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      shift: { width: 1.45, icon: "themes/pudding/key_icons/shift.svg", background: 0xFFFBEBD7, background_dark: 0xFF3B3128, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      delete: { width: 1.45, icon: "themes/pudding/key_icons/delete.svg", background: 0xFFF4D9C2, background_dark: 0xFF5A4638, text_color: 0xFF4A3A2E, text_color_dark: 0xFFFFF3E6 }
+      mode_change: { width: 1.2, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: "123", action: command, value: mode_change, bubble: false } }
+      comma: { width: 0.88, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: "，", value: ",", bubble: false } }
+      space: { width: 2.9, icon: "themes/pudding/space.svg", background: 0xFFD9A468, background_dark: 0xFFB98250, text_color: 0xFFFFF7EC, text_color_dark: 0xFFFFF7EC }
+      period: { width: 0.88, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: "。", value: ".", bubble: false } }
+      earth: { width: 1.1, icon: "themes/pudding/key_icons/globe.svg", background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      enter: { width: 1.4, icon: "themes/pudding/key_icons/send.svg", background: 0xFF4A3A2E, background_dark: 0xFFE4B27B, text_color: 0xFFFFF7EC, text_color_dark: 0xFF2E241C }
+
+  qwerty_en_tablet:
+    button_layout: standard
+    layout:
+      columns: 10
+      row_align: uniform
+      rows:
+        - [q, w, e, r, t, y, u, i, o, p]
+        - [a, s, d, f, g, h, j, k, l]
+        - [shift, z, x, c, v, b, n, m, delete]
+        - [mode_change, comma, space, period, earth, enter]
+    keys:
+      shift: { width: 1.45, icon: "themes/pudding/key_icons/shift.svg", background: 0xFFFBEBD7, background_dark: 0xFF3B3128, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      delete: { width: 1.45, icon: "themes/pudding/key_icons/delete.svg", background: 0xFFF4D9C2, background_dark: 0xFF5A4638, text_color: 0xFF4A3A2E, text_color_dark: 0xFFFFF3E6 }
+      mode_change: { width: 1.2, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: "123", action: command, value: mode_change, bubble: false } }
+      comma: { width: 0.88, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: ",", value: ",", bubble: false } }
+      space: { width: 2.9, icon: "themes/pudding/space.svg", background: 0xFFD9A468, background_dark: 0xFFB98250, text_color: 0xFFFFF7EC, text_color_dark: 0xFFFFF7EC }
+      period: { width: 0.88, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { label: ".", value: ".", bubble: false } }
+      earth: { width: 1.1, icon: "themes/pudding/key_icons/globe.svg", background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      enter: { width: 1.4, icon: "themes/pudding/key_icons/send.svg", background: 0xFF4A3A2E, background_dark: 0xFFE4B27B, text_color: 0xFFFFF7EC, text_color_dark: 0xFF2E241C }
+
+  number:
+    keys:
+      delete: { icon: "themes/pudding/key_icons/delete.svg", background: 0xFFF4D9C2, background_dark: 0xFF5A4638, text_color: 0xFF4A3A2E, text_color_dark: 0xFFFFF3E6 }
+      enter: { icon: "themes/pudding/key_icons/send.svg", background: 0xFF4A3A2E, background_dark: 0xFFE4B27B, text_color: 0xFFFFF7EC, text_color_dark: 0xFF2E241C }
+      emoji: { icon: "themes/pudding/icons/emoji.svg", background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+  common_symbols:
+    keys:
+      delete: { icon: "themes/pudding/key_icons/delete.svg", background: 0xFFF4D9C2, background_dark: 0xFF5A4638, text_color: 0xFF4A3A2E, text_color_dark: 0xFFFFF3E6 }
+      enter: { icon: "themes/pudding/key_icons/send.svg", background: 0xFF4A3A2E, background_dark: 0xFFE4B27B, text_color: 0xFFFFF7EC, text_color_dark: 0xFF2E241C }
+      emoji: { icon: "themes/pudding/icons/emoji.svg", background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+
+  t9:
+    layout:
+      left: [candidates, symbol]
+      rows:
+        - ["1", "2", "3"]
+        - ["4", "5", "6"]
+        - ["7", "8", "9"]
+        - [number, space, earth]
+      right: [delete, wipe, enter]
+    side_symbols:
+      - "，"
+      - "。"
+      - "？"
+      - "！"
+    keys:
+      "1": { icon: "themes/pudding/key_icons/sparkle.svg" }
+      number: { width: 1, background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      space: { width: 1.9, icon: "themes/pudding/space.svg", background: 0xFFD9A468, background_dark: 0xFFB98250, text_color: 0xFFFFF7EC, text_color_dark: 0xFFFFF7EC }
+      earth: { width: 1.2, icon: "themes/pudding/key_icons/globe.svg", background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      symbol: { icon: "themes/pudding/key_icons/pudding.svg", background: 0xFFFFF0D9, background_dark: 0xFF3B3128, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE }
+      delete: { icon: "themes/pudding/key_icons/delete.svg", background: 0xFFF4D9C2, background_dark: 0xFF5A4638, text_color: 0xFF4A3A2E, text_color_dark: 0xFFFFF3E6 }
+      wipe: { width: 1, icon: "themes/pudding/key_icons/clear.svg", background: 0xFFFFFFFF, background_dark: 0xFF322B24, text_color: 0xFF4A3A2E, text_color_dark: 0xFFF5EBDE, tap: { action: command, value: clear_composition, bubble: false } }
+      enter: { icon: "themes/pudding/key_icons/send.svg", background: 0xFF4A3A2E, background_dark: 0xFFE4B27B, text_color: 0xFFFFF7EC, text_color_dark: 0xFF2E241C }

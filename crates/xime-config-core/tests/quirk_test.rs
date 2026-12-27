@@ -4,7 +4,7 @@
 
 use serde_json::{json, Value};
 use xime_config_core::resolved::ResolveOptions;
-use xime_config_core::{bases, gesture, parser, resolved, rows, validator, warning::code};
+use xime_config_core::{bases, gesture, merge, parser, resolved, rows, validator, warning::code};
 use xime_versions::Catalog;
 
 fn yaml(s: &str) -> Value {
@@ -590,4 +590,185 @@ fn validator_sections_and_glass() {
         "{paths:?}"
     );
     assert!(paths.contains(&"keyboard/number/layout/left"), "{paths:?}");
+}
+
+// ── 2026-12-26 Xime HEAD 对齐（Q-34–Q-37 模型层；渲染层归 parity 阶段）──
+
+/// Q-37：`keyboard.key.background_image×4` 解析（trim + 空→null）+ 3.7.2 门控。
+#[test]
+fn q37_key_background_image_fields() {
+    let cfg = resolve(
+        r#"
+keyboard:
+  key:
+    background_image: "themes/snow/key.9.png"
+    background_image_dark: ""
+    background_image_special: " themes/snow/key_fn.9.png "
+    background_image_special_dark: null
+"#,
+        default_opts(),
+    );
+    let key = &cfg.keyboard.key;
+    assert_eq!(
+        key.background_image.as_deref(),
+        Some("themes/snow/key.9.png")
+    );
+    assert_eq!(key.background_image_dark, None, "空串 → null");
+    assert_eq!(
+        key.background_image_special.as_deref(),
+        Some("themes/snow/key_fn.9.png"),
+        "trim 生效"
+    );
+    assert_eq!(key.background_image_special_dark, None);
+    // 特性 glass.key-background-image 引入于 3.7.3-dev → 3.7.2 报不支持
+    assert!(
+        cfg.unsupported_fields
+            .iter()
+            .any(|u| u.path == "/keyboard/key/background_image"),
+        "3.7.2 能力集应报不支持"
+    );
+}
+
+/// Q-37：文档层字段级合并——custom 只写 `_special`，基座 `background_image` 保留。
+#[test]
+fn q37_background_image_merge_field_level() {
+    let base = yaml(
+        r#"
+keyboard:
+  key:
+    corner_radius: 8
+    background_image: "themes/a/key.9.png"
+"#,
+    );
+    let custom = yaml(
+        r#"
+keyboard:
+  key:
+    background_image_special: "themes/a/key_fn.9.png"
+"#,
+    );
+    let merged = merge::merge_document(&base, &custom);
+    let key = merged["keyboard"]["key"].as_object().unwrap();
+    assert_eq!(key["background_image"], json!("themes/a/key.9.png"));
+    assert_eq!(
+        key["background_image_special"],
+        json!("themes/a/key_fn.9.png")
+    );
+    assert_eq!(key["corner_radius"], json!(8));
+}
+
+/// Q-35：`keys.<id>.icon` 解析 + style-only 覆盖保留基座手势。
+#[test]
+fn q35_key_icon_style_only() {
+    let cfg = resolve(
+        r#"
+keyboard:
+  qwerty:
+    keys:
+      z:
+        icon: "themes/jelly/key_icons/sparkle.svg"
+      space:
+        icon: ""
+"#,
+        default_opts(),
+    );
+    let qwerty = cfg
+        .keyboard
+        .sections
+        .iter()
+        .find(|s| s.id == "qwerty")
+        .unwrap();
+    let z = qwerty.keys.get("z").unwrap();
+    assert_eq!(
+        z.icon.as_deref(),
+        Some("themes/jelly/key_icons/sparkle.svg")
+    );
+    assert!(z.tap.is_some(), "style-only 应保留基座 tap");
+    assert!(z.long_press.is_some(), "style-only 应保留基座长按气泡");
+    let space = qwerty.keys.get("space").unwrap();
+    assert_eq!(space.icon, None, "空串 → null");
+    assert!(
+        space.tap.is_some(),
+        "空 icon 在文档层仍按 raw key 存在视为 style-only"
+    );
+}
+
+/// Q-36：`style.inherit_default_color_schemes` 解析（未配置 = None）。
+#[test]
+fn q36_inherit_default_color_schemes() {
+    let cfg = resolve(
+        r#"
+style:
+  inherit_default_color_schemes: true
+"#,
+        default_opts(),
+    );
+    assert_eq!(cfg.style.inherit_default_color_schemes, Some(true));
+    assert_eq!(
+        resolve("", default_opts())
+            .style
+            .inherit_default_color_schemes,
+        None
+    );
+}
+
+/// Q-34：`candidate_bar_icons` 顶层段模型 + 3.7.2 门控。
+#[test]
+fn q34_candidate_bar_icons_model() {
+    let cfg = resolve(
+        r#"
+candidate_bar_icons:
+  logo: "themes/jelly/logo.svg"
+  logo_dark: "  "
+  logo_background: false
+  toolbar_icon_tint: true
+  toolbar_icons:
+    emoji: "themes/jelly/icons/emoji.svg"
+    symbol: "themes/jelly/icons/symbol.svg"
+"#,
+        default_opts(),
+    );
+    let icons = cfg
+        .candidate_bar_icons
+        .as_ref()
+        .expect("candidate_bar_icons");
+    assert_eq!(icons.logo.as_deref(), Some("themes/jelly/logo.svg"));
+    assert_eq!(icons.logo_dark, None, "空串 → null");
+    assert_eq!(icons.logo_background, Some(false));
+    assert_eq!(icons.toolbar_icon_tint, Some(true));
+    assert_eq!(icons.toolbar_icons.len(), 2);
+    assert!(icons.toolbar_icons_dark.is_empty());
+    assert!(resolve("", default_opts()).candidate_bar_icons.is_none());
+    // 特性 candidate-bar.icons 引入于 3.7.3-dev → 3.7.2 报不支持
+    assert!(
+        cfg.unsupported_fields
+            .iter()
+            .any(|u| u.path.starts_with("/candidate_bar_icons")),
+        "3.7.2 能力集应报不支持"
+    );
+}
+
+/// Q-34：文档层字段级合并——标量 custom 覆盖、`toolbar_icons` 按 id 合并。
+#[test]
+fn q34_candidate_bar_icons_merge_by_id() {
+    let base = json!({
+        "candidate_bar_icons": {
+            "logo": "themes/base/logo.svg",
+            "toolbar_icons": { "emoji": "themes/base/emoji.svg", "symbol": "themes/base/symbol.svg" },
+        },
+    });
+    let custom = json!({
+        "candidate_bar_icons": {
+            "logo": "themes/custom/logo.svg",
+            "toolbar_icons": { "symbol": "themes/custom/symbol.svg", "voice": "themes/custom/voice.svg" },
+        },
+    });
+    let merged = merge::merge_document(&base, &custom);
+    let cbi = merged.get("candidate_bar_icons").unwrap();
+    assert_eq!(cbi["logo"], json!("themes/custom/logo.svg"));
+    let ti = cbi["toolbar_icons"].as_object().unwrap();
+    assert_eq!(ti.len(), 3, "emoji 保留 / symbol 覆盖 / voice 新增");
+    assert_eq!(ti["emoji"], json!("themes/base/emoji.svg"));
+    assert_eq!(ti["symbol"], json!("themes/custom/symbol.svg"));
+    assert_eq!(ti["voice"], json!("themes/custom/voice.svg"));
 }

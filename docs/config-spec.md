@@ -66,7 +66,7 @@
 | `key.spacing_x` / `key.spacing_y` | float | null（各布局自身默认：QWERTY 2/4.25、面板 4/2 等） | 键面内衬（视觉间距 = 2×）；平板 QWERTY 固定 4/6 忽略此项 |
 | `key.alpha` / `key.alpha_dark` | int | 100（dark 沿用 alpha） | 键帽不透明度上限%（10–100）；只压低不抬高；暗色半透明键帽按底板 alpha 等比压低 |
 | `key.rim` | float | 0 | 0–1；玻璃态高光边强度；上下两条边亮、左右中段归零 |
-| `key.background_image` / `background_image_dark` | string? | null（纯色键帽） | **3.7.3-dev.eca73d57 起**（工作区未提交）：键帽九宫格背景图（`.9.png`，路径规则同主题图片）；先铺纯色键帽底再叠图，透明区露出底色（保留按键级配色），固定角 1:1 最近邻；按压叠黑 0.18/高亮 0.12；`_dark` 未配置回退 `background_image`（Q-37） |
+| `key.background_image` / `background_image_dark` / `background_image_special` / `background_image_special_dark` | string? | null（纯色键帽） | **3.7.3-dev.eca73d57 起**：键帽九宫格背景图（`.9.png`，路径规则同主题图片）；先铺纯色键帽底再叠图，透明区露出底色（保留按键级配色），固定角 1:1 最近邻；按压叠黑 0.18/高亮 0.12；`_dark` 未配置回退 `background_image`；`_special(_dark)` 为功能键变体（`FUNCTION_KEY_IDS`/T9 集），未配置回退普通源（`FunctionKeyCell` 接线，Q-37）；方案级 `key_background`(image) 优先于全局（ximecgen 超集语义） |
 | `key.<keyboard>.corner_radius` / `spacing_x` / `spacing_y` | 覆盖对象 | null | `<keyboard>`：`qwerty`/`t9`/`number`/`stroke`/`symbol`（`handwriting` 圆角也被 `keyCornerRadiusFor` 识别）；字段级 custom→base 合并 |
 | `key.<keyboard>_tablet.*` | 覆盖对象 | null | 仅平板加载时生效：`applyTabletKeyOverrides` 用 tablet 条目**整体替换**同名基础条目（实际非字段合并） |
 

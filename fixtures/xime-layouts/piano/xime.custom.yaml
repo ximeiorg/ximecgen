@@ -268,3 +268,148 @@ keyboard:
       ime_switch: { sound: sounds/piano/a3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
       enter: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
       exit: { sound: sounds/piano/c3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+  qwerty_tablet:
+    keys:
+      q: { sound: sounds/piano/c4.ogg }
+      w: { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      e: { sound: sounds/piano/d4.ogg }
+      r: { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      t: { sound: sounds/piano/e4.ogg }
+      y: { sound: sounds/piano/f4.ogg }
+      u: { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      i: { sound: sounds/piano/g4.ogg }
+      o: { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      p: { sound: sounds/piano/a4.ogg }
+      a: { sound: sounds/piano/as4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      s: { sound: sounds/piano/b4.ogg }
+      d: { sound: sounds/piano/c5.ogg }
+      f: { sound: sounds/piano/cs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      g: { sound: sounds/piano/d5.ogg }
+      h: { sound: sounds/piano/ds5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      j: { sound: sounds/piano/e5.ogg }
+      k: { sound: sounds/piano/f5.ogg }
+      l: { sound: sounds/piano/fs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      z: { sound: sounds/piano/g5.ogg }
+      x: { sound: sounds/piano/gs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      c: { sound: sounds/piano/a5.ogg }
+      v: { sound: sounds/piano/as5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      b: { sound: sounds/piano/b5.ogg }
+      n: { sound: sounds/piano/c6.ogg }
+      m: { sound: sounds/piano/cs6.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      shift: { sound: sounds/piano/c3.ogg }
+      delete: { sound: sounds/piano/d3.ogg }
+      mode_change: { sound: sounds/piano/e3.ogg }
+      comma: { sound: sounds/piano/f3.ogg }
+      space: { sound: sounds/piano/g3.ogg }
+      earth: { sound: sounds/piano/a3.ogg }
+      enter: { sound: sounds/piano/b3.ogg }
+      shift_left: { sound: sounds/piano/c3.ogg }
+      shift_right: { sound: sounds/piano/c3.ogg }
+      tab: { sound: sounds/piano/c3.ogg }
+      caps: { sound: sounds/piano/c3.ogg }
+      emoji: { sound: sounds/piano/a3.ogg }
+      cursor_left: { sound: sounds/piano/e3.ogg }
+      cursor_right: { sound: sounds/piano/e3.ogg }
+      period: { sound: sounds/piano/f3.ogg }
+  qwerty_en_tablet:
+    keys:
+      q: { sound: sounds/piano/c4.ogg }
+      w: { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      e: { sound: sounds/piano/d4.ogg }
+      r: { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      t: { sound: sounds/piano/e4.ogg }
+      y: { sound: sounds/piano/f4.ogg }
+      u: { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      i: { sound: sounds/piano/g4.ogg }
+      o: { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      p: { sound: sounds/piano/a4.ogg }
+      a: { sound: sounds/piano/as4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      s: { sound: sounds/piano/b4.ogg }
+      d: { sound: sounds/piano/c5.ogg }
+      f: { sound: sounds/piano/cs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      g: { sound: sounds/piano/d5.ogg }
+      h: { sound: sounds/piano/ds5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      j: { sound: sounds/piano/e5.ogg }
+      k: { sound: sounds/piano/f5.ogg }
+      l: { sound: sounds/piano/fs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      z: { sound: sounds/piano/g5.ogg }
+      x: { sound: sounds/piano/gs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      c: { sound: sounds/piano/a5.ogg }
+      v: { sound: sounds/piano/as5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      b: { sound: sounds/piano/b5.ogg }
+      n: { sound: sounds/piano/c6.ogg }
+      m: { sound: sounds/piano/cs6.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      shift: { sound: sounds/piano/c3.ogg }
+      delete: { sound: sounds/piano/d3.ogg }
+      mode_change: { sound: sounds/piano/e3.ogg }
+      comma: { sound: sounds/piano/f3.ogg }
+      space: { sound: sounds/piano/g3.ogg }
+      earth: { sound: sounds/piano/a3.ogg }
+      enter: { sound: sounds/piano/b3.ogg }
+      shift_left: { sound: sounds/piano/c3.ogg }
+      shift_right: { sound: sounds/piano/c3.ogg }
+      tab: { sound: sounds/piano/c3.ogg }
+      caps: { sound: sounds/piano/c3.ogg }
+      emoji: { sound: sounds/piano/a3.ogg }
+      cursor_left: { sound: sounds/piano/e3.ogg }
+      cursor_right: { sound: sounds/piano/e3.ogg }
+      period: { sound: sounds/piano/f3.ogg }
+  number_tablet:
+    keys:
+      "1": { sound: sounds/piano/c4.ogg }
+      "2": { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "3": { sound: sounds/piano/d4.ogg }
+      "4": { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "5": { sound: sounds/piano/e4.ogg }
+      "6": { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "7": { sound: sounds/piano/g4.ogg }
+      "8": { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "9": { sound: sounds/piano/a4.ogg }
+      "0": { sound: sounds/piano/b4.ogg }
+      ".": { sound: sounds/piano/as4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "+": { sound: sounds/piano/cs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "-": { sound: sounds/piano/d5.ogg }
+      "*": { sound: sounds/piano/ds5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "/": { sound: sounds/piano/e5.ogg }
+      back: { sound: sounds/piano/c3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      open_symbols: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      delete: { sound: sounds/piano/d3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      space_bar: { sound: sounds/piano/g3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      emoji: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      enter: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      space_key: { sound: sounds/piano/g3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+  common_symbols_tablet:
+    keys:
+      "1": { sound: sounds/piano/c4.ogg }
+      "2": { sound: sounds/piano/cs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "3": { sound: sounds/piano/d4.ogg }
+      "4": { sound: sounds/piano/ds4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "5": { sound: sounds/piano/e4.ogg }
+      "6": { sound: sounds/piano/fs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "7": { sound: sounds/piano/g4.ogg }
+      "8": { sound: sounds/piano/gs4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "9": { sound: sounds/piano/a4.ogg }
+      "0": { sound: sounds/piano/as4.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "@": { sound: sounds/piano/b4.ogg }
+      "＃": { sound: sounds/piano/cs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "＄": { sound: sounds/piano/d5.ogg }
+      "＆": { sound: sounds/piano/ds5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "＿": { sound: sounds/piano/e5.ogg }
+      "－": { sound: sounds/piano/fs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "＋": { sound: sounds/piano/g5.ogg }
+      "（": { sound: sounds/piano/gs5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "）": { sound: sounds/piano/a5.ogg }
+      "／": { sound: sounds/piano/as5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "＊": { sound: sounds/piano/a5.ogg }
+      "“": { sound: sounds/piano/as5.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      "”": { sound: sounds/piano/b5.ogg }
+      "！": { sound: sounds/piano/c6.ogg }
+      "？": { sound: sounds/piano/cs6.ogg, background: 0xFF2B2118, background_dark: 0xFF1A130E, text_color: 0xFFF5EDE0, text_color_dark: 0xFFCFC3AD }
+      ",": { sound: sounds/piano/f3.ogg }
+      ".": { sound: sounds/piano/g3.ogg }
+      open_symbols: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      delete: { sound: sounds/piano/d3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      back: { sound: sounds/piano/c3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      number: { sound: sounds/piano/e3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      space_key: { sound: sounds/piano/g3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }
+      enter: { sound: sounds/piano/b3.ogg, background: 0xFF4A3728, background_dark: 0xFF3D2D20, text_color: 0xFFF5EDE0, text_color_dark: 0xFFE6DAC5 }

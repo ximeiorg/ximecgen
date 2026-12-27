@@ -475,12 +475,13 @@
 
 ### 4.4 打包与发布准备
 
-- [ ] 应用标识 / 版本 / 图标 / 许可文本
-- [ ] macOS `.app` / `.dmg` 打包、签名与公证脚本
-- [ ] Windows zip / Inno Setup 脚本与签名流程
-- [ ] Linux tar.gz / `.deb` 打包
-- [ ] CI 三端构建与产物上传
-- [ ] 干净环境安装、启动、升级、卸载冒烟验证
+- [x] 应用标识 / 版本 / 图标 / 许可文本 —— `com.ximeiorg.ximecgen`；版本单一来源 `packaging/version.sh`（workspace Cargo.toml）；图标键帽+X+雪花（`packaging/icons/` SVG → icns/ico/hicolor 产物已提交，`generate-icons.sh` 可重生成）；`LICENSES/THIRD-PARTY.md`（字体来源/模板语料/基座快照）+ 根 LICENSE 随包 —— 见 `docs/packaging.md` §1/§5
+- [x] macOS `.app` / `.dmg` 打包、签名与公证脚本 —— `packaging/macos/make-app.sh`（Info.plist + icns + 随包字体 + **ad-hoc 签名**（`SIGN_IDENTITY` 环境变量钩子，无证书口径）+ hdiutil Applications 拖放 dmg）；公证留接口（Developer ID + notarytool，packaging.md §4）
+- [x] Windows zip / Inno Setup 脚本与签名流程 —— `packaging/windows/ximecgen.iss`（per-user、字体/图标/许可、xcg 随包、AppId GUID 固定）；签名流程留注释钩子（signtool，packaging.md §4）
+- [x] Linux tar.gz / `.deb` 打包 —— `packaging/linux/make-linux.sh` 单入口：tar.gz + **deb**（dpkg-deb）+ **rpm**（fpm）+ **AppImage**（linuxdeploy，缺工具跳过并提示）；desktop/appdata/hicolor 图标齐套；deb/rpm/AppImage 同构安装布局（usr/share/ximecgen/fonts）
+- [x] CI 三端构建与产物上传 —— `.github/workflows/release.yml`：tag `v*`/dispatch；macos（arm64+x86_64 同机交叉）/ linux（x86_64+aarch64）/ windows 矩阵；内嵌冒烟（dmg 挂载+codesign verify / deb 安装+xcg --version+xvfb 启动 / iss 编译）；release job 汇总 + SHA256SUMS + GitHub Release
+- [x] 干净环境安装、启动、升级、卸载冒烟验证 —— CI 内嵌冒烟（上述）+ 手动清单 `docs/packaging.md` §7（发版前逐项）
+- [x] 附带：随包字体运行时解析 —— `preview_fonts` 此前编译期 `CARGO_MANIFEST_DIR` 硬编码（安装后失效）→ exe 相对安装布局（`../fonts`、`../share/ximecgen/fonts`、`../Resources/fonts`）优先，dev 仓库根兜底
 
 ### 4.5 阶段 4 测试与验收
 
@@ -626,6 +627,18 @@
   - 模板库同步：`fixtures/xime-layouts` → 上游工作区（快照 commit 记 `fde26dc`，18 模板：新增 christmas/newyear/pixel；预览图迁 `screenshots/`；adcd 手势更新 ecb1709）；`builtin.rs` META +3、预览图扫描补 `screenshots/`；`.xly` 扩展名白名单 + `themes/*.svg`（图标）、`fonts/*.txt`（随包许可）
   - 验证：workspace 315 passed / fmt / clippy 0 告警 / wasm OK
   - 遗留：参考截图未重采；引擎未补 `keys.<id>.icon` 渲染、`candidate_bar_icons` 空闲态占位、键帽九宫格背景（均标 unsupported/后续）
+
+- [x] **2026-12-26 跟进 Xime `59890e48` + layouts `7712351`（Xime 适配轮，上述遗留全部收口）**：
+  - 模板库同步：`fixtures/xime-layouts` 19 → 28 条目（27 模板，+9：frizon/goat/jelly/modernia/pudding/snow/stitch/versa/wind）；快照工具 3 bug 修复（MANIFEST 不再自记录、SOURCE.json 先于 MANIFEST 写入、新增 `git_commit_date`）；`builtin.rs` META +9；硬编码 18/commit → 27/`7712351`（lib/builtin/tests ×4 文件）；`snapshot xime` 复核 base/config_examples 零漂移
+  - Q-34~37 配置建模：`StyleInfo.inherit_default_color_schemes`；`KeyGeometry.background_image(_dark|_special|_special_dark)` 四变体；`CandidateBarIcons` 六字段（顶层段 + 字段级合并 + `toolbar_icons(_dark)` 按 id 合并）；`KeyBinding.icon`（style-only + merge）；parser/validator/features.toml 同步；quirk 测试 +6（config-core 117 → 123）
+  - SVG 光栅化：`resvg 0.49`（default-features off + `text`）入工作区依赖；`svg.rs::rasterize_svg`（长边 ≤1024 超采样、scale clamp 1–4）；`cache.load_rgba` 按扩展名分发；wasm OK
+  - 键帽九宫格（Q-37）：`nine_patch.rs` 1:1 移植 `KeyBackground.kt`（引导线解析/填充蒙版 BFS/阴影蒙版/最近邻九宫格/tint）；IR 新变体 `KeycapNode`；`render_keycap`（轮廓阴影 + 填充区底色 + 图片叠层 + rim，缺图回退纯色）；layout `keycap_bg_image`（scheme `key_background`(image) > 全局 `background_image`；功能键 special ?: 普通，接 Xime `FUNCTION_KEY_IDS`/`T9_FUNCTION_KEY_IDS`）；`emit_key` 有图发 Keycap
+  - 候选栏（B6+B9）：底色三型（`candidate_bar_background` 对象 > `candidate_bar_bg_color(_dark)` token > 透明；Q-27 对象在 app 无渲染消费者，ximecgen 取超集语义）；空闲态 18 工具栏按钮 id 全映射 + logo 55×22 槽 + tint 载体 `Fill::Image.tint`；core 测 15 + render 测 3
+  - 按键图标（Q-35）+ 空格插画：`IconNode.src`；rows/t9/columns 图标位接线；文本键图标覆盖（app `customKeyIcon`）；空格键 `customArt` FillBounds 整键面**无 tint**（qwerty + T9）；T9 数字键 26dp 图标且角标消失（`NineKeyButton` 语义）
+  - CLI 修复：`preview render/scene/hitmap` File 目标此前不设 `set_root`（仅 Project）→ yaml 同级目录同样解析 `themes/` 图片
+  - 语料测试挂具（27 模板）：scene 层 10 用例（resolve × 12 场景档 × 明暗 + 确定性 + 告警白名单 + 资源完整性 557 引用 0 缺失）+ 渲染层 54 帧（非空白阈值，26.9s ≪ 120s 预算）
+  - 验证：workspace **359 passed / 0 failed** + fmt + clippy -D warnings 0 + wasm OK；jelly/snow/pudding/T9 渲染目检（九宫格键帽/空格插画/special 键图/背景图全部出图）
+  - 遗留（后续）：键帽九宫格渲染层专项测试（现仅 nine_patch 单测 + corpus_render 非空白级）；T9 symbol 键内置图标形态（现文字兜底）；工具栏图标空闲态视觉快照基线；声音预览（piano 33 sound）；真机截图大矩阵（P2-04）
 
 ---
 

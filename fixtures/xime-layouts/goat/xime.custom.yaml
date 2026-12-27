@@ -1,0 +1,160 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 羊年新春（红运羊年 / 青草羊年 · 2027 丁未羊年春节）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/ 一并放入 rime/，
+#       然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 农历羊年新春主题，内置两套配色方案（设置 → 主题与定制可切换）：
+#       - 羊年新春（默认）：朱砂红底 + 奶油羊毛纹 + 青玉草坡，正红春节氛围；
+#       - 青草羊年：奶油杏底 + 青草绿坡 + 青玉 / 珊瑚橘，软萌清爽备选。
+#   · 键盘底板：红版 themes/goat/bg.png / bg_dark.png；
+#     青草版 themes/goat/bg_jade.png / bg_jade_dark.png（均带萌羊立绘与祥云梅花）。
+#   · 键帽背景图：themes/goat/key.9.png / key_dark.9.png 九宫格资源，
+#     大圆角青玉外框 + 珊瑚内框 + 四角三瓣羊毛云团 + 金点，透明中心透出按键底色。
+#   · 候选栏 logo：鎏金 2027 + 羊角玉环 0（红底/奶油底通用）。
+#   · 覆盖手机/平板 26 键、数字面板、常用符号面板、九键、笔画与手写。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.8.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-26"
+
+style:
+  color_scheme:
+    light: goat
+    dark: goat
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+candidate_bar_icons:
+  logo: "themes/goat/logo.svg"
+  logo_dark: "themes/goat/logo_dark.svg"
+  logo_background: false
+
+color_schemes:
+  goat:
+    name: "羊年新春"
+    primary_color: 0xC6282E
+
+    keyboard_background:
+      type: image
+      src: themes/goat/bg.png
+      src_dark: themes/goat/bg_dark.png
+      fit: cover
+    keyboard_bg_color: 0xB5222C
+
+    key_bg_color: 0xFFFBF0
+    key_bg_color_dark: 0x2A1317
+    special_key_bg_color: 0xF4DDB0
+    special_key_bg_color_dark: 0x3D1F22
+
+    key_text_color: 0x461612
+    key_text_color_dark: 0xF9E9CC
+
+    candidate_text_color: 0xFFF5DE
+    candidate_text_color_dark: 0xFFF1D6
+
+    candidate_selected_text_color: 0xFFD67A
+    candidate_selected_text_color_dark: 0xFFD98A
+    candidate_selected_bg_color: 0x40FFD67A
+    candidate_selected_bg_color_dark: 0x40FFD98A
+
+    key_background:
+      type: image
+      src: themes/goat/key.9.png
+      src_dark: themes/goat/key_dark.9.png
+
+  goat_jade:
+    name: "青草羊年"
+    primary_color: 0x238C72
+
+    keyboard_background:
+      type: image
+      src: themes/goat/bg_jade.png
+      src_dark: themes/goat/bg_jade_dark.png
+      fit: cover
+    keyboard_bg_color: 0xFFF3DC
+
+    key_bg_color: 0xFFFFFF
+    key_bg_color_dark: 0x243D38
+    special_key_bg_color: 0xFFE4B8
+    special_key_bg_color_dark: 0x35574E
+
+    key_text_color: 0x23463D
+    key_text_color_dark: 0xF7EFD9
+
+    candidate_text_color: 0x23463D
+    candidate_text_color_dark: 0xF7EFD9
+
+    candidate_selected_text_color: 0xD9542F
+    candidate_selected_text_color_dark: 0xFFC978
+    candidate_selected_bg_color: 0x33E7794D
+    candidate_selected_bg_color_dark: 0x33FFC978
+
+    key_background:
+      type: image
+      src: themes/goat/key_jade.9.png
+      src_dark: themes/goat/key_jade_dark.9.png
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 20
+
+  key:
+    corner_radius: 4
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4.25
+    background_image: "themes/goat/key.9.png"
+    background_image_dark: "themes/goat/key_dark.9.png"
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 4
+
+  # 强调键跟随当前配色方案 primary_color（红版为朱砂红，青草版为青玉绿）
+  qwerty:
+    keys:
+      mode_change: { background: accent, background_dark: accent }
+      enter: { background: accent, background_dark: accent }
+  qwerty_en:
+    keys:
+      mode_change: { background: accent, background_dark: accent }
+      enter: { background: accent, background_dark: accent }
+  qwerty_tablet:
+    keys:
+      mode_change: { background: accent, background_dark: accent }
+      enter: { background: accent, background_dark: accent }
+  qwerty_en_tablet:
+    keys:
+      mode_change: { background: accent, background_dark: accent }
+      enter: { background: accent, background_dark: accent }
+  number:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  number_tablet:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  common_symbols:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  common_symbols_tablet:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  t9:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  stroke:
+    keys:
+      enter: { background: accent, background_dark: accent }
+  handwriting:
+    keys:
+      enter: { background: accent, background_dark: accent }

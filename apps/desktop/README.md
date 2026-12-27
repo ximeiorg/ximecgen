@@ -208,6 +208,10 @@ GPUI Kit API 要点（踩坑记录）：
 cargo run -p ximecgen-desktop
 ```
 
+macOS 上 `.cargo/config.toml` 配置了 `scripts/cargo-runner-macos.sh`：`cargo run` 会先把
+二进制封装成 `Xime Config Generator.app`（复制 `packaging/icons/ximecgen.icns` 与
+Info.plist）再执行，Dock/⌘Tab 才能显示新应用图标；`xcg` 与测试二进制直接透传执行。
+
 ## 审查修正批（2026-12）
 
 - **校验器真相源**：`validator.rs` re-export `gesture.rs` 的 `GESTURE_ACTIONS/COMMAND_VALUES/SWITCH_ROUTE_VALUES`

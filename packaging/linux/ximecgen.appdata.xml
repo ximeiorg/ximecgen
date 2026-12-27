@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.ximeiorg.ximecgen</id>
+  <name>Xime Config Generator</name>
+  <summary>Visual editor for Xime input-method configuration</summary>
+  <summary xml:lang="zh">Xime 输入法配置可视化编辑器</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <description>
+    <p>
+      Xime Config Generator edits xime.custom.yaml / xime.yaml with a form-based
+      inspector, a raw YAML editor with diagnostics, version compatibility
+      reporting, and an interactive keyboard preview rendered by a shared
+      software renderer.
+    </p>
+    <p xml:lang="zh">
+      三栏工作台：模板库 / 检查器（常规、主题配色、键盘外观、布局与手势）/
+      实时预览舞台（设备档、明暗、方案试看、手势模拟），附版本兼容校验与
+      .yaml / .xly 导出。内置 27 个模板语料（GPL-3.0）。
+    </p>
+  </description>
+  <launchable type="desktop-id">ximecgen.desktop</launchable>
+  <url type="homepage">https://github.com/ximeiorg/ximecgen</url>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <provides>
+    <binary>ximecgen-desktop</binary>
+  </provides>
+  <releases>
+    <release version="__VERSION__" date="__DATE__"/>
+  </releases>
+  <content_rating type="oars-1.1"/>
+  <update_contact>kingzcheung@users.noreply.github.com</update_contact>
+</component>

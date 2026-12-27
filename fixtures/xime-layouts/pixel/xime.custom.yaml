@@ -150,16 +150,23 @@ keyboard:
       shift: { icon: "themes/pixel/key_icons/shift.svg" }
       delete: { icon: "themes/pixel/key_icons/delete.svg" }
       earth: { icon: "themes/pixel/key_icons/globe.svg" }
+      comma: { width: 0.8, tap: { label: "，", value: "," } }
+      period: { width: 0.8, tap: { label: "。", value: "." } }
       mode_change: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
       enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+      shift_left: { icon: "themes/pixel/key_icons/shift.svg" }
+      shift_right: { icon: "themes/pixel/key_icons/shift.svg" }
   qwerty_en_tablet:
     keys:
       shift: { icon: "themes/pixel/key_icons/shift.svg" }
       delete: { icon: "themes/pixel/key_icons/delete.svg" }
       earth: { icon: "themes/pixel/key_icons/globe.svg" }
+      comma: { width: 0.8, tap: { label: ",", value: "," } }
+      period: { width: 0.8, tap: { label: ".", value: "." } }
       mode_change: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
       enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
-
+      shift_left: { icon: "themes/pixel/key_icons/shift.svg" }
+      shift_right: { icon: "themes/pixel/key_icons/shift.svg" }
   # ── 数字 / 常用符号面板 ──
   number:
     keys:
@@ -185,3 +192,13 @@ keyboard:
   handwriting:
     keys:
       "enter": { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+  number_tablet:
+    keys:
+      back: { icon: "themes/pixel/key_icons/back.svg" }
+      delete: { icon: "themes/pixel/key_icons/delete.svg" }
+      emoji: { icon: "themes/pixel/key_icons/emoji.svg" }
+      enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }
+  common_symbols_tablet:
+    keys:
+      delete: { icon: "themes/pixel/key_icons/delete.svg" }
+      enter: { background: 0xD9480F, background_dark: 0xC2410C, text_color: 0xFFF8E7, text_color_dark: 0xFFFFF4E6 }

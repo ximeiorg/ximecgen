@@ -557,3 +557,237 @@ keyboard:
         background: accent
         tap: { action: send_rime, value: enter, label: "换行" }
 
+  qwerty_tablet:
+    button_layout: standard
+    keys:
+      # ── 第一行：alt = 1…0 ──
+      q: { tap: "q", swipe_up: { label: "1", value: "1" } }
+      w: { tap: "w", swipe_up: { label: "2", value: "2" } }
+      e: { tap: "e", swipe_up: { label: "3", value: "3" } }
+      r: { tap: "r", swipe_up: { label: "4", value: "4" } }
+      t: { tap: "t", swipe_up: { label: "5", value: "5" } }
+      y: { tap: "y", swipe_up: { label: "6", value: "6" } }
+      u: { tap: "u", swipe_up: { label: "7", value: "7" } }
+      i: { tap: "i", swipe_up: { label: "8", value: "8" } }
+      o: { tap: "o", swipe_up: { label: "9", value: "9" } }
+      p: { tap: "p", swipe_up: { label: "0", value: "0" } }
+
+      # ── 第二行：alt = @ * + - = / # ( ) ──
+      a: { tap: "a", swipe_up: { label: "@", value: "@" } }
+      s: { tap: "s", swipe_up: { label: "*", value: "*" } }
+      d: { tap: "d", swipe_up: { label: "+", value: "+" } }
+      f: { tap: "f", swipe_up: { label: "-", value: "-" } }
+      g: { tap: "g", swipe_up: { label: "=", value: "=" } }
+      h: { tap: "h", swipe_up: { label: "/", value: "/" } }
+      j: { tap: "j", swipe_up: { label: "#", value: "#" } }
+      k: { tap: "k", swipe_up: { label: "(", value: "(" } }
+      l: { tap: "l", swipe_up: { label: ")", value: ")" } }
+
+      # ── 第三行：alt = ' : " ? ! ~ \ ──
+      z: { tap: "z", swipe_up: { label: "'", value: "'" } }
+      x: { tap: "x", swipe_up: { label: ":", value: ":" } }
+      c: { tap: "c", swipe_up: { label: '"', value: '"' } }
+      v: { tap: "v", swipe_up: { label: "?", value: "?" } }
+      b: { tap: "b", swipe_up: { label: "!", value: "!" } }
+      n: { tap: "n", swipe_up: { label: "~", value: "~" } }
+      m: { tap: "m", swipe_up: { label: "\\", value: "\\" } }
+
+      # ── 功能键 ──
+      # fcitx5：CapsKey（点=首次大写，双击/长按=锁定）宽 0.15 → 1.5 列
+      # keys 是整键覆盖，行为必须一并写出，只写 width 会把点按行为丢掉
+      shift:
+        width: 1.5
+        tap: { action: command, value: shift_single }
+        double_tap: { action: command, value: shift_caps }
+        long_press: { action: command, value: shift_caps, bubble: false }
+      # BackspaceKey：点删、长按连删；上滑清空 / 下滑撤回沿用基座
+      delete:
+        width: 1.5
+        tap: { action: delete }
+        long_press: { values: [{ action: delete, label: "删除" }] }
+        swipe_up: { action: clear_all, label: "上滑清空" }
+        swipe_down: { action: undo_clear, label: "下滑撤回" }
+        swipe_left: { action: command, value: clear_composition }
+        swipe_right: { action: command, value: clear_composition }
+
+      # ?123：fcitx5 的 LayoutSwitchKey("?123")，单击进数字键盘
+      # 长按给「常用符号」留一个入口（fcitx5 里符号在数字键盘的 !?# 里）
+      mode_change:
+        width: 1.5
+        tap: { label: "?123", action: command, value: mode_change_number, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+
+      # 逗号：fcitx5 的 CommaKey 键面画着表情图标（ImageText + ic_baseline_tag_faces），
+      # 长按弹 Emoji / QuickPhrase / Unicode 菜单。Xime 用 emoji 字符画在键面、
+      # 上滑进表情面板；长按保留标点候选。
+      comma:
+        width: 1.0
+        tap: { label: "，", value: "," }
+        swipe_up: { label: "😊", action: switch_route, value: emoji, display: key, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { action: commit, value: "，" }
+            - { action: commit, value: "、" }
+            - { action: commit, value: "," }
+
+      # 地球：fcitx5 的 LanguageKey —— 点按切中英、长按选择输入法
+      earth:
+        width: 1.0
+        tap: { label: "@language", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+
+      # 空格：fcitx5 的空格权重 0（吃掉剩余宽度）→ 4.0 列；长按语音
+      space:
+        width: 4.0
+        tap: { action: space }
+        long_press: { label: "语音", action: voice, bubble: false }
+
+      # 句号：fcitx5 的 SymbolKey(".") 宽 0.1
+      period:
+        width: 1.0
+        tap: { label: "。", value: "." }
+        long_press:
+          display: bubble
+          values:
+            - { action: commit, value: "。" }
+            - { action: commit, value: "，" }
+            - { action: commit, value: "？" }
+            - { action: commit, value: "！" }
+
+      # 回车：fcitx5 是「圆形 + accentKeyBackground」按钮，用按键级外观复刻
+      # （corner_radius 40 会被夹到键宽/键高的一半，即能多圆就多圆）
+      enter:
+        width: 1.5
+        corner_radius: 40
+        background: accent
+        tap: { action: enter, bubble: false }
+      shift_left: { width: 1.5 }
+      shift_right: { width: 1.5 }
+  qwerty_en_tablet:
+    button_layout: standard
+    keys:
+      q: { tap: "q", swipe_up: { label: "1", value: "1" } }
+      w: { tap: "w", swipe_up: { label: "2", value: "2" } }
+      e: { tap: "e", swipe_up: { label: "3", value: "3" } }
+      r: { tap: "r", swipe_up: { label: "4", value: "4" } }
+      t: { tap: "t", swipe_up: { label: "5", value: "5" } }
+      y: { tap: "y", swipe_up: { label: "6", value: "6" } }
+      u: { tap: "u", swipe_up: { label: "7", value: "7" } }
+      i: { tap: "i", swipe_up: { label: "8", value: "8" } }
+      o: { tap: "o", swipe_up: { label: "9", value: "9" } }
+      p: { tap: "p", swipe_up: { label: "0", value: "0" } }
+      a: { tap: "a", swipe_up: { label: "@", value: "@" } }
+      s: { tap: "s", swipe_up: { label: "*", value: "*" } }
+      d: { tap: "d", swipe_up: { label: "+", value: "+" } }
+      f: { tap: "f", swipe_up: { label: "-", value: "-" } }
+      g: { tap: "g", swipe_up: { label: "=", value: "=" } }
+      h: { tap: "h", swipe_up: { label: "/", value: "/" } }
+      j: { tap: "j", swipe_up: { label: "#", value: "#" } }
+      k: { tap: "k", swipe_up: { label: "(", value: "(" } }
+      l: { tap: "l", swipe_up: { label: ")", value: ")" } }
+      z: { tap: "z", swipe_up: { label: "'", value: "'" } }
+      x: { tap: "x", swipe_up: { label: ":", value: ":" } }
+      c: { tap: "c", swipe_up: { label: '"', value: '"' } }
+      v: { tap: "v", swipe_up: { label: "?", value: "?" } }
+      b: { tap: "b", swipe_up: { label: "!", value: "!" } }
+      n: { tap: "n", swipe_up: { label: "~", value: "~" } }
+      m: { tap: "m", swipe_up: { label: "\\", value: "\\" } }
+
+      shift:
+        width: 1.5
+        tap: { action: command, value: shift_single }
+        double_tap: { action: command, value: shift_caps }
+        long_press: { action: command, value: shift_caps, bubble: false }
+      delete:
+        width: 1.5
+        tap: { action: delete }
+        long_press: { values: [{ action: delete, label: "删除" }] }
+        swipe_up: { action: clear_all, label: "上滑清空" }
+        swipe_down: { action: undo_clear, label: "下滑撤回" }
+        swipe_left: { action: command, value: clear_composition }
+        swipe_right: { action: command, value: clear_composition }
+      mode_change:
+        width: 1.5
+        tap: { label: "?123", action: command, value: mode_change_number, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "常用符号", action: command, value: mode_change_common_symbol }
+      # 英文态的手势提示取的是 value（"emoji"），display: key 会把路由名印在键上，
+      # 所以只绑动作不画提示（与 gboard 那份同样的处理）
+      comma:
+        width: 1.0
+        tap: { label: ",", value: "," }
+        swipe_up: { label: "😊", action: switch_route, value: emoji, display: bubble, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { action: commit, value: "," }
+            - { action: commit, value: "." }
+      earth:
+        width: 1.0
+        tap: { label: "@language", action: toggle_ascii, bubble: false }
+        long_press:
+          display: bubble
+          values:
+            - { label: "选择输入法", action: command, value: show_ime_picker }
+      space:
+        width: 4.0
+        tap: { action: space }
+        long_press: { label: "语音", action: voice, bubble: false }
+      period:
+        width: 1.0
+        tap: { label: ".", value: "." }
+        long_press:
+          display: bubble
+          values:
+            - { action: commit, value: "." }
+            - { action: commit, value: "," }
+            - { action: commit, value: "?" }
+            - { action: commit, value: "!" }
+      enter:
+        width: 1.5
+        corner_radius: 40
+        background: accent
+        tap: { action: enter, bubble: false }
+      shift_left: { width: 1.5 }
+      shift_right: { width: 1.5 }
+  number_tablet:
+    keys:
+      # 运算符号列（fcitx5 的 NumPadKey 0.15 → 1.5）
+      "+": { width: 1.5 }
+      "-": { width: 1.5 }
+      "*": { width: 1.5 }
+      "/": { width: 1.5 }
+      # 数字与 0 列（权重 0 均分 → 2.333）
+      "1": { width: 2.333 }
+      "2": { width: 2.333 }
+      "3": { width: 2.333 }
+      "4": { width: 2.333 }
+      "5": { width: 2.333 }
+      "6": { width: 2.333 }
+      "7": { width: 2.333 }
+      "8": { width: 2.333 }
+      "9": { width: 2.333 }
+      "0": { width: 2.333 }
+      # 底行：ABC 返回字母、逗号、符号入口、等号、句号、换行
+      back: { width: 1.5, tap: { label: "ABC" } }
+      ",": { width: 1.0 }
+      open_symbols: { width: 1.333 }
+      "=": { width: 1.333 }
+      ".": { width: 1.0 }
+      space_key: { width: 1.5 }
+      delete: { width: 1.5 }
+      # 回车：与 26 键同款（圆形 + 主题强调色）
+      enter:
+        width: 1.5
+        corner_radius: 40
+        background: accent
+        tap: { action: send_rime, value: enter, label: "换行" }

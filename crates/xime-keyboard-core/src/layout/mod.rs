@@ -324,6 +324,42 @@ impl LayoutCtx<'_> {
     pub fn keycap_text(&self, style: &KeyStyle, special: bool) -> u32 {
         effective_key_text(&self.palette, style, special)
     }
+
+    /// 键帽背景图来源（Q-37）：scheme `key_background`(image) 优先于全局
+    /// `background_image(_dark)`；功能键用 `background_image_special(_dark)`
+    /// ?: 普通源（Xime FunctionKeyCell / T9 KeyCell 接线；`_dark` 未配回退浅色）。
+    pub fn keycap_bg_image(&self, section_id: &str, key_id: &str) -> Option<String> {
+        let pick = |primary: &Option<String>, dark: &Option<String>| {
+            if self.is_dark {
+                dark.as_ref().or(primary.as_ref())
+            } else {
+                primary.as_ref()
+            }
+            .cloned()
+        };
+        let scheme_src = self
+            .cfg
+            .color_schemes
+            .get(&self.palette.scheme_id)
+            .and_then(|s| s.key_background.as_deref())
+            .filter(|bg| bg.kind == "image")
+            .and_then(|bg| pick(&bg.src, &bg.src_dark));
+        let kg = &self.cfg.keyboard.key;
+        let regular = scheme_src.or_else(|| pick(&kg.background_image, &kg.background_image_dark));
+        let special = pick(
+            &kg.background_image_special,
+            &kg.background_image_special_dark,
+        );
+        let is_function = FUNCTION_KEY_IDS.contains(&key_id)
+            || (section_id == "t9"
+                && T9_FUNCTION_KEY_IDS.contains(&key_id)
+                && key_id != "candidates");
+        if is_function {
+            special.or(regular)
+        } else {
+            regular
+        }
+    }
 }
 
 /// section 选择：平板 `*_tablet` 整段替换；ascii 模式 qwerty → qwerty_en。
@@ -461,7 +497,11 @@ fn build_background(
             nodes.push(Node::RoundedRect(RoundedRectNode {
                 rect,
                 radii,
-                fill: Fill::Image { src, fit },
+                fill: Fill::Image {
+                    src,
+                    fit,
+                    tint: None,
+                },
                 opacity: alpha,
                 shadow: None,
                 rim: None,
@@ -575,16 +615,29 @@ pub(crate) fn emit_key(
         s.color = lctx.palette.shadow_color(cell.bg);
         s
     });
-    let cap = RoundedRectNode {
-        rect: cell.cap,
-        radii: cell.radii,
-        fill: Fill::Color(cell.bg),
-        opacity: 1.0,
-        shadow,
-        rim: cell.rim.filter(|r| *r > 0.0),
-        blur_radius: None,
+    let rim = cell.rim.filter(|r| *r > 0.0);
+    // 键帽背景图（Q-37）：有图走 Keycap 节点（轮廓阴影 + 填充区底 + 九宫格），
+    // 无图沿纯色 RoundedRect
+    let cap = match lctx.keycap_bg_image(section_id, &cell.id) {
+        Some(image) => Node::Keycap(crate::ir::KeycapNode {
+            rect: cell.cap,
+            radii: cell.radii,
+            base: cell.bg,
+            image,
+            shadow,
+            rim,
+        }),
+        None => Node::RoundedRect(RoundedRectNode {
+            rect: cell.cap,
+            radii: cell.radii,
+            fill: Fill::Color(cell.bg),
+            opacity: 1.0,
+            shadow,
+            rim,
+            blur_radius: None,
+        }),
     };
-    let mut children = vec![Node::RoundedRect(cap)];
+    let mut children = vec![cap];
     children.append(&mut content);
     layer.push(Node::Group(crate::ir::GroupNode {
         children,

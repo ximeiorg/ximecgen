@@ -1,0 +1,4 @@
+Modernia
+Designer: Daler Mukhiddinov (Dalerms)
+Font file: Modernia.otf (original Modernia-Regular-2.otf)
+License: SIL Open Font License 1.1 (see OFL.txt)

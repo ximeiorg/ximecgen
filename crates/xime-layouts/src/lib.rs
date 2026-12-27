@@ -30,7 +30,7 @@ pub use xly::{
 /// 内置快照许可（GPL-3.0，上游 ximeiorg/xime-layouts）。
 pub const BUILTIN_LICENSE: &str = "GPL-3.0";
 /// 内置快照默认来源 commit（SOURCE.json 缺失时兜底）。
-pub const DEFAULT_SOURCE_COMMIT: &str = "fde26dc44f6a3cc52d2c7a9aebaf2cffa808dae5";
+pub const DEFAULT_SOURCE_COMMIT: &str = "771235118d6563d1b34d403540f823e230c06240";
 
 /// 模板来源。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

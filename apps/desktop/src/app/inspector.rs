@@ -1197,6 +1197,46 @@ impl Workspace {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
+        self.form_pointer_row_core(
+            path, label, desc, ft, options, false, root, colors, readonly, window, cx,
+        )
+    }
+
+    /// 同上但强制下拉：短枚举也走真下拉（布局类型等）。
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn form_pointer_row_dropdown(
+        &mut self,
+        path: &str,
+        label: &str,
+        desc: &str,
+        ft: FieldType,
+        options: Option<Vec<String>>,
+        root: &Value,
+        colors: &ThemeColor,
+        readonly: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        self.form_pointer_row_core(
+            path, label, desc, ft, options, true, root, colors, readonly, window, cx,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn form_pointer_row_core(
+        &mut self,
+        path: &str,
+        label: &str,
+        desc: &str,
+        ft: FieldType,
+        options: Option<Vec<String>>,
+        dropdown: bool,
+        root: &Value,
+        colors: &ThemeColor,
+        readonly: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
         let d = FieldDescriptor {
             path: path.to_string(),
             label: label.to_string(),
@@ -1205,6 +1245,7 @@ impl Workspace {
             description: desc.to_string(),
             default: String::new(),
             options,
+            dropdown,
             validation: None,
         };
         self.form_row(&d, path, colors, root, readonly, window, cx)

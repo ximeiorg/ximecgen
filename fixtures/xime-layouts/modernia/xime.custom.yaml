@@ -1,0 +1,129 @@
+# ═══════════════════════════════════════════════════════════════════════════
+# 翡翠摩登（Modernia · 装饰艺术绿金）主题布局
+#
+# 安装：保存为 Xime 用户目录的 rime/xime.custom.yaml，并将同级 themes/、fonts/
+#       一并放入 rime/，然后重新部署 / 重启输入法。
+#
+# 说明：
+#   · 字体：随包附带 Modernia（fonts/Modernia.otf，原始 Modernia-Regular-2.otf，
+#     Daler Mukhiddinov 设计，SIL OFL 1.1，见 fonts/OFL.txt / NOTICE.txt）；
+#     键面字母、数字、符号使用粗体镂空几何字形，中文回退系统字体。
+#   · 键盘底板：themes/modernia/bg.png / bg_dark.png 装饰艺术背景（四角扇形放射线、
+#     细金框与菱形饰件）；亮色香槟象牙 / 暗色墨绿。
+#   · 键帽：themes/modernia/key.9.png / key_dark.9.png 九宫格，八角切角双线边框
+#     （亮色墨绿外框 + 鎏金内框，暗色金外框 + 象牙内框）与四角金菱，透明中心透出底色。
+#   · 候选栏 logo：Modernia 字形 Xime 字标 + 金线菱形。
+#   · 亮色：香槟象牙底 + 暖白键帽 + 墨绿强调键；暗色：墨绿底 + 深绿键帽 + 鎏金强调键。
+#   · 只改配色与外观，不改键位与手势；同一套配色覆盖面板、九键、笔画与手写。
+# ═══════════════════════════════════════════════════════════════════════════
+
+metadata:
+  app_name: Xime
+  app_version: ">=3.5.0"
+  platform: android
+  config_version: 1
+  generator: "Xime Config Generator"
+  modified_time: "2026-12-25"
+
+style:
+  color_scheme:
+    light: modernia
+    dark: modernia
+  dark_mode: 2 # 0=浅色 1=深色 2=跟随系统
+
+candidate_bar_icons:
+  logo: "themes/modernia/logo.svg"
+  logo_dark: "themes/modernia/logo_dark.svg"
+  logo_background: false
+
+color_schemes:
+  modernia:
+    name: "翡翠摩登"
+    primary_color: 0x0F5B4F
+
+    keyboard_background:
+      type: image
+      src: themes/modernia/bg.png
+      src_dark: themes/modernia/bg_dark.png
+      fit: cover
+    keyboard_bg_color: 0xF5EFE2
+
+    key_bg_color: 0xFFFDF8
+    key_bg_color_dark: 0x132A25
+    special_key_bg_color: 0xE8DFCC
+    special_key_bg_color_dark: 0x1E3C34
+
+    key_text_color: 0x12352E
+    key_text_color_dark: 0xF5E9D0
+    candidate_text_color: 0x12352E
+    candidate_text_color_dark: 0xF5E9D0
+
+    candidate_selected_text_color: 0x0F5B4F
+    candidate_selected_text_color_dark: 0xF2D9A4
+    candidate_selected_bg_color: 0x260F5B4F
+    candidate_selected_bg_color_dark: 0x33F2D9A4
+
+keyboard:
+  background:
+    alpha: 100
+    alpha_dark: 100
+    corner_radius: 0
+
+  key:
+    corner_radius: 2
+    alpha: 100
+    rim: 0
+    spacing_x: 2
+    spacing_y: 4.25
+    background_image: "themes/modernia/key.9.png"
+    background_image_dark: "themes/modernia/key_dark.9.png"
+
+  shadow:
+    enabled: true
+    elevation: 2
+    shape_radius: 2
+
+  fonts:
+    key_font: "fonts/Modernia.otf"
+    key_label_font: "fonts/Modernia.otf"
+    candidate_font: ""
+    comment_font: ""
+
+  # 只强调 ?123 与回车：亮色墨绿底金字，暗色鎏金底墨绿字
+  qwerty:
+    keys:
+      mode_change: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  qwerty_en:
+    keys:
+      mode_change: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  qwerty_tablet:
+    keys:
+      mode_change: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  qwerty_en_tablet:
+    keys:
+      mode_change: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  number:
+    keys:
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  common_symbols:
+    keys:
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  t9:
+    keys:
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  stroke:
+    keys:
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  handwriting:
+    keys:
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  number_tablet:
+    keys:
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
+  common_symbols_tablet:
+    keys:
+      enter: { background: 0x0F5B4F, background_dark: 0xC8A45D, text_color: 0xF2D9A4, text_color_dark: 0x0B1A16 }
