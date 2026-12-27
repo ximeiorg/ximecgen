@@ -38,7 +38,7 @@ pub fn run(command: ToolsCommand) -> Result<Output, CliError> {
   project  init / import / info / set-version     工程管理
            save / format / save-as / rename
            duplicate / delete / reset-template
-  doc      get / set / remove / apply / replace   文档操作（--key 键路径）
+  yaml     get / set / remove / apply / replace   YAML 文档操作（--key 键路径）
            format / resolve / validate / compat
            diff / describe / schema / actions
   settings get / set / reset                      共享设置（与桌面同源）
@@ -63,11 +63,11 @@ pub fn run(command: ToolsCommand) -> Result<Output, CliError> {
 
 示例：
   xcg project init ./myproj --target 3.7.2
-  xcg doc set ./myproj --pointer /keyboard/qwerty/keys/q/tap --value '"q"'
-  xcg doc resolve ./myproj --tablet --json
-  xcg doc compat ./myproj --target-version 3.5.0 --prune out.yaml
+  xcg yaml set ./myproj --pointer /keyboard/qwerty/keys/q/tap --value '"q"'
+  xcg yaml resolve ./myproj --tablet --json
+  xcg yaml compat ./myproj --target-version 3.5.0 --prune out.yaml
   xcg version features --version 3.7.2 --json
-  xcg doc apply ./myproj --ops - --dry-run < ops.json"#;
+  xcg yaml apply ./myproj --ops - --dry-run < ops.json"#;
             Ok(Output {
                 data: json!({ "schemaVersion": SCHEMA_VERSION, "commands": command_tree() }),
                 text: text.into(),
@@ -205,8 +205,8 @@ fn command_tree() -> serde_json::Value {
                 "delete": { "args": ["dir"], "flags": ["--yes"] },
             }
         },
-        "doc": {
-            "about": "文档操作（--key YAML 键路径与 --pointer 互斥）",
+        "yaml": {
+            "about": "YAML 文档操作（--key 键路径与 --pointer 互斥）",
             "subcommands": {
                 "get": { "args": ["target"], "flags": ["--key <k>", "--pointer <p>", "--format yaml|json"] },
                 "set": { "args": ["target"], "flags": ["--key <k>", "--pointer <p>", "--value <v|@file|->", "--type auto|json|yaml", "-o <out>", "--atomic", "--dry-run", "--expect-sha256 <sha>"] },
@@ -218,7 +218,7 @@ fn command_tree() -> serde_json::Value {
                 "validate": { "args": ["target"], "flags": ["--strict"] },
                 "compat": { "args": ["target"], "flags": ["--target-version <v>", "--prune <out>", "--atomic", "--strict"] },
                 "diff": { "args": ["a", "b"] },
-                "describe": { "args": ["target"], "flags": ["--key <k>", "--pointer <p>"] },
+                "describe": { "args": ["target", "pointer"] },
                 "schema": { "flags": ["--target <v>", "--section <s>", "--format json|tsv"] },
                 "actions": {},
             }
@@ -242,10 +242,11 @@ fn command_tree() -> serde_json::Value {
             }
         },
         "device": {
-            "about": "设备推送（Xime 无线导入：LAN 发现 + multipart 上传）",
+            "about": "设备推送（Xime 无线导入：LAN 发现 + multipart 上传 + 二维码配对）",
             "subcommands": {
                 "scan": { "flags": ["--host <ip>", "--timeout <ms>", "--read-timeout <ms>"] },
-                "push": { "args": ["input"], "flags": ["--address <addr>", "--format xly|yaml", "--dry-run"] },
+                "push": { "args": ["input"], "flags": ["--address <addr>", "--qr <image>", "--format xly|yaml", "--dry-run"] },
+                "pair": { "args": ["image"], "flags": [] },
             }
         },
         "tools": {
@@ -326,19 +327,19 @@ fn command_tree() -> serde_json::Value {
 
 /// 静态补全脚本（命令树与 selfdesc commands 同源维护）。
 fn completion_script(shell: &str) -> Result<String, CliError> {
-    const TOP: &str = "project doc settings version device tools export import bundle preview template resource snapshot";
+    const TOP: &str = "project yaml settings version device tools export import bundle preview template resource snapshot";
     const SUBS: &[(&str, &str)] = &[
         (
             "project",
             "init import info set-version format save reset-template save-as rename duplicate delete",
         ),
         (
-            "doc",
+            "yaml",
             "get set remove apply replace format resolve validate compat diff describe schema actions",
         ),
         ("settings", "get set reset"),
         ("version", "list show features matrix compare"),
-        ("device", "scan push"),
+        ("device", "scan push pair"),
         ("tools", "help commands schema-version completions parity info shortcuts"),
         ("bundle", ""),
         ("preview", "scene render hitmap interact"),

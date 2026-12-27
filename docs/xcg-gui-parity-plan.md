@@ -4,8 +4,8 @@
 > 不控制桌面应用、不镜像 GUI 会话状态。桌面独有交互（打开/最近工程、自动保存防抖、撤销重做、恢复缓冲）
 > 不提供 CLI 命令。
 > 基线：`docs/cli-spec.md`（阶段 1/2/3 已落地）、`docs/refactor-plan.md` §3.11、`docs/TODO.md` 阶段 4/7。
-> 状态：计划草案（2026-12-27，按评审意见收敛：配置类操作直接走 YAML key/value；桌面会话状态不纳入 CLI）。
-> 实施时每阶段验收后更新本文件与 `docs/TODO.md`。
+> 状态：**已完成**（2026-12-27 按评审意见收敛后实施，M0–M6 全部验收；同日 `xcg doc` → `xcg yaml` 定名）。
+> 实施时每阶段验收后更新本文件与 `docs/TODO.md`。计划外遗留缺口见 `docs/cli-spec.md` §8（`xcg mcp`、扫码、版本兼容门禁等）。
 
 ## 1. 目标与原则
 
@@ -14,7 +14,7 @@
 1. **领域操作覆盖**：桌面与 CLI 共享的**文件级/配置级/渲染/设备**领域操作都有 `xcg` 入口，
    而非逐个镜像 GUI 按钮与会话状态。
 2. **配置编辑统一走 YAML key/value**：配色/外观/布局/手势/预设等**配置修改不单独造命令**，直接用
-   `xcg doc get/set/remove/apply/replace` 传 YAML 键路径与值；只有**非配置状态或带副作用**的操作
+   `xcg yaml get/set/remove/apply/replace` 传 YAML 键路径与值；只有**非配置状态或带副作用**的操作
    （保存/另存/删除、设置、模板缓存、预览交互、设备推送、导出清理等）才提供专用命令。
 3. **语义单一来源**：桌面与 CLI 调用共享 crate 的同一组函数；文件操作、表单写回、校验、模板/资源、
    预览状态机、设备推送逻辑全部下沉共享，CLI 只做参数解析与输出。
@@ -34,7 +34,7 @@
 | 窗口尺寸/位置、独立预览窗口、焦点/悬浮态 | 运行时窗口系统状态 |
 | 左栏/右栏折叠、检查器页签切换、布局模式切换、YAML 视图切换、缩放 | 临时视图状态，不落盘 |
 | 弹层层级/Esc 关闭、悬停提示 | 纯交互呈现 |
-| 命令面板的模糊搜索交互 | 等价能力为 `xcg tools commands` + `doc schema/describe` |
+| 命令面板的模糊搜索交互 | 等价能力为 `xcg tools commands` + `yaml schema/describe` |
 
 > 有领域语义的设置项（外观、字号、等宽字号、UI 字体、默认设备、模板源）必须 CLI 化，见 §4.6。
 > 以上桌面会话状态由桌面端自行实现（必要时可放共享内部服务），但**不进入 `xcg` 命令树与 parity 命令要求**。
@@ -46,7 +46,7 @@
 | 命令族 | 已有子命令 | 对应 GUI 能力 |
 | --- | --- | --- |
 | `project` | `init` `import` `info` `set-version` `format` `save` `reset-template` | 新建/导入/版本/保存/格式化/重置模板 |
-| `doc` | `get` `set` `remove` `apply` `resolve` `validate` `compat` `diff` `describe` `schema` `actions` | 表单/YAML 编辑、校验、兼容清理 |
+| `yaml` | `get` `set` `remove` `apply` `resolve` `validate` `compat` `diff` `describe` `schema` `actions` | 表单/YAML 编辑、校验、兼容清理 |
 | `version` | `list` `show` `features` `matrix` | 版本矩阵浏览 |
 | `preview` | `scene` `render` `hitmap`（设备/明暗/section/scale/交互单步/backdrop/candidates/scheme/shift/ascii/安全区/字体） | 静态预览与单步状态渲染 |
 | `template` | `list` `show` `use` `save-as` `sync` | 模板库/详情/套用/本地模板/远端同步 |
@@ -60,10 +60,10 @@
 1. **工程文件操作**：`save-as`、`rename`、`duplicate`、`delete`（仅目录/元数据/资源拷贝与安全检查；
    不包含打开/最近工程/自动保存防抖/撤销重做/恢复缓冲）。
 2. **共享应用设置**：`settings.json` 的读取/修改/重置（默认设备、模板源等 CLI 与桌面共用的配置）及模板索引缓存。
-3. **key/value 编辑体验与共享语义**：现有 `doc set` 只收 JSON Pointer 且值类型靠猜；GUI 表单背后的规范化/不变量
+3. **key/value 编辑体验与共享语义**：现有 `yaml set` 只收 JSON Pointer 且值类型靠猜；GUI 表单背后的规范化/不变量
    （颜色 hex、数字/布尔、平台多选、空值剪枝、`dynamic` 方案只读、配色唯一 id 等）没有共享封装。
    计划补 YAML 键路径 `--key` 与共享「字段提交」函数，桌面表单写回改调同一函数。
-4. **原始 YAML 整篇替换与格式化**：`doc replace`、`doc format`。
+4. **原始 YAML 整篇替换与格式化**：`yaml replace`、`yaml format`。
 5. **交互式预览**：GUI 可连续点按/长按/滑动/切面板/切路由/选候选/清空/撤回/循环方案；CLI 只有单步
    `--interaction`，缺多步事件脚本 `preview interact`。
 6. **版本对比/搜索**：GUI 版本矩阵支持两版本对比与特性搜索；CLI 只有全量矩阵。
@@ -76,33 +76,33 @@
 
 ## 3. 总体设计
 
-### 3.1 配置编辑：通用 `doc` 命令为主，不逐项造命令
+### 3.1 配置编辑：通用 `yaml` 命令为主，不逐项造命令
 
-配置数据（`xime.custom.yaml` 的一切字段）只通过 `doc` 命令编辑：
+配置数据（`xime.custom.yaml` 的一切字段）只通过 `yaml` 命令编辑：
 
-- `xcg doc get <target> --key <yaml-path>`：读单个键（`--pointer` JSON Pointer 兼容保留）。
-- `xcg doc set <target> --key <yaml-path> --value <yaml> [--type yaml|json|auto] [--dry-run] [--atomic]`：
+- `xcg yaml get <target> --key <yaml-path>`：读单个键（`--pointer` JSON Pointer 兼容保留）。
+- `xcg yaml set <target> --key <yaml-path> --value <yaml> [--type yaml|json|auto] [--dry-run] [--atomic]`：
   直接传 YAML 键与值；值按 YAML 解析（`true`/数字/`0x...`/列表/映射/`@file`/`-` stdin）。
-- `xcg doc remove <target> --key <yaml-path>`：删除键/数组元素。
-- `xcg doc apply <target> --ops <file|->`：批量 `set/add/remove/insert/replace/rename`（保留）。
-- `xcg doc replace <target> --file <yaml|->`：整篇 YAML 替换（先解析校验，失败不落盘）。
-- `xcg doc format <target>`：规范化输出（与 GUI「格式化」同源）。
-- `xcg doc validate / resolve / compat / diff / describe / schema / actions`：检查与发现。
+- `xcg yaml remove <target> --key <yaml-path>`：删除键/数组元素。
+- `xcg yaml apply <target> --ops <file|->`：批量 `set/add/remove/insert/replace/rename`（保留）。
+- `xcg yaml replace <target> --file <yaml|->`：整篇 YAML 替换（先解析校验，失败不落盘）。
+- `xcg yaml format <target>`：规范化输出（与 GUI「格式化」同源）。
+- `xcg yaml validate / resolve / compat / diff / describe / schema / actions`：检查与发现。
 
 **键路径语法**：`--key` 采用点/方括号 YAML 路径，例如 `keyboard.qwerty.keys.q.tap`、
 `color_schemes.snow.primary_color`、`keyboard.rows[0][2]`；含 `.`/`[` 的键用引号方括号
 `metadata["app.version"]`；数组下标为数字。JSON Pointer（`/keyboard/qwerty/...`）继续支持。
 
-**共享字段提交语义**（放 `xime-config-core`，桌面表单与 `doc set/remove/apply/replace` 共用）：
+**共享字段提交语义**（放 `xime-config-core`，桌面表单与 `yaml set/remove/apply/replace` 共用）：
 
 - 颜色类键（名称含 `color`）落盘统一 `0x` 十六进制；数字/布尔按原类型写回；
 - `metadata.platform` 等标量↔数组归一；空串/清除按钮的剪枝规则；
 - 表单不可写/只读保护（如 `dynamic` 配色方案只读）以 `warning`/`error` 报告；
 - 写入前 `validate`，失败不落盘；`--dry-run` 返回变更 diff（before/after/ops）。
 
-> 配色方案复制基座、布局行拖拽换序、手势槽清除等 GUI 操作，本质上都是若干 `doc set/apply` 组合；
-> CLI 用 `doc apply` 的 ops 即可完成，**不再单列 `scheme` / `layout` / `preset` 等子命令**。
-> 为便于 AI/脚本，`doc schema/describe` 给出每个键的路径与值类型，`doc apply --dry-run` 给出 diff。
+> 配色方案复制基座、布局行拖拽换序、手势槽清除等 GUI 操作，本质上都是若干 `yaml set/apply` 组合；
+> CLI 用 `yaml apply` 的 ops 即可完成，**不再单列 `scheme` / `layout` / `preset` 等子命令**。
+> 为便于 AI/脚本，`yaml schema/describe` 给出每个键的路径与值类型，`yaml apply --dry-run` 给出 diff。
 
 ### 3.2 非配置操作：共享服务层 + 专用命令
 
@@ -126,7 +126,7 @@ apps/cli (xcg)    ───┘        │
 - `tools parity --json` 输出 GUI 操作 → CLI 命令映射清单（人工维护 + 测试校验关键入口），
   作为文档和回归检查依据，不做运行时注册表/`action run` 框架；桌面会话/纯界面项标为
   `desktop_only`/`ui_only`（无 CLI 命令）。
-- GUI 新增领域操作时：补 CLI 命令或 `doc` key 示例 + 测试 + parity 清单条目（桌面会话项标 `desktop_only`）。
+- GUI 新增领域操作时：补 CLI 命令或 `yaml` key 示例 + 测试 + parity 清单条目（桌面会话项标 `desktop_only`）。
 
 ### 3.3 状态与文件
 
@@ -150,7 +150,7 @@ apps/cli (xcg)    ───┘        │
 - **`--dry-run` diff 输出格式（M2 实现，M0 冻结规格）**：不落盘；JSON `data.dryRun =
   { changes: [{path, before, after}], added, removed, changed }`，`path` 为 JSON Pointer，
   `before`/`after` 为规范化 YAML 片段（缺失为 null）；人类可读 text 为规范化 YAML 的
-  unified diff（上下文 3 行）。`doc set/remove/apply/replace` 与 `project save` 共用同一函数。
+  unified diff（上下文 3 行）。`yaml set/remove/apply/replace` 与 `project save` 共用同一函数。
 
 ## 4. 操作清单与 CLI 映射
 
@@ -170,20 +170,20 @@ apps/cli (xcg)    ───┘        │
 
 > 桌面会话能力（打开工程并记录最近、撤销/重做、恢复缓冲、自动保存/防抖）不提供 CLI 命令，见 §1.2。
 
-### 4.2 配置编辑（全部走 `doc` key/value）
+### 4.2 配置编辑（全部走 `yaml` key/value）
 
 | GUI 操作 | 现状 | 目标方式 |
 | --- | --- | --- |
-| 常规（metadata/style/显示模式/主题/平台/市场端点） | 🟡 `doc set` 可写，语义未共享 | `doc set --key ... --value ...` + 共享字段提交（hex/类型/平台数组/剪枝） |
-| 主题配色：方案新建/复制/删除、基座方案整套复制、13 组颜色、背景三类 | 🟡 `doc apply` 手拼 | 同一组 `doc set/apply`（如 `color_schemes.<id>` 整段 `--value @file` 或多条 ops）；`dynamic` 只读保护共享 |
-| 键盘外观（后备色/背景/圆角/间距/阴影/字体） | ✅ `doc set/apply` | 同上 |
-| 布局：布局类型、行/键增删、行内重排、跨行移动、侧列、`_tablet` | 🟡 `doc apply` 数组 ops | `doc apply` 的 `add/remove/insert/replace/rename` 组合；`--dry-run` 看 diff |
-| 手势槽设置/清除、`use`/`composition`/`icon`、`display` | 🟡 `doc set/remove` | `doc set/remove/apply`；动作合法性走共享校验 |
-| `keyboard.actions` 预设增删改 | 🟡 `doc set` | `doc set/remove`（映射键） |
-| 校验面板/错误定位 | ✅ `doc validate --json` | 保持，补齐与 GUI 同源的 errors/warnings/compat/resources |
-| 版本兼容清理 | ✅ `doc compat --prune` | 保持并接入 `export --prune` |
-| 原始 YAML 整篇编辑/格式化 | 🟡 `project import` 等 | `doc replace --file -`（校验后写）、`doc format` |
-| 字段描述/枚举/动作表 | ✅ `doc describe/schema/actions` | 保持，补 `--key` 路径回显 |
+| 常规（metadata/style/显示模式/主题/平台/市场端点） | 🟡 `yaml set` 可写，语义未共享 | `yaml set --key ... --value ...` + 共享字段提交（hex/类型/平台数组/剪枝） |
+| 主题配色：方案新建/复制/删除、基座方案整套复制、13 组颜色、背景三类 | 🟡 `yaml apply` 手拼 | 同一组 `yaml set/apply`（如 `color_schemes.<id>` 整段 `--value @file` 或多条 ops）；`dynamic` 只读保护共享 |
+| 键盘外观（后备色/背景/圆角/间距/阴影/字体） | ✅ `yaml set/apply` | 同上 |
+| 布局：布局类型、行/键增删、行内重排、跨行移动、侧列、`_tablet` | 🟡 `yaml apply` 数组 ops | `yaml apply` 的 `add/remove/insert/replace/rename` 组合；`--dry-run` 看 diff |
+| 手势槽设置/清除、`use`/`composition`/`icon`、`display` | 🟡 `yaml set/remove` | `yaml set/remove/apply`；动作合法性走共享校验 |
+| `keyboard.actions` 预设增删改 | 🟡 `yaml set` | `yaml set/remove`（映射键） |
+| 校验面板/错误定位 | ✅ `yaml validate --json` | 保持，补齐与 GUI 同源的 errors/warnings/compat/resources |
+| 版本兼容清理 | ✅ `yaml compat --prune` | 保持并接入 `export --prune` |
+| 原始 YAML 整篇编辑/格式化 | 🟡 `project import` 等 | `yaml replace --file -`（校验后写）、`yaml format` |
+| 字段描述/枚举/动作表 | ✅ `yaml describe/schema/actions` | 保持，补 `--key` 路径回显 |
 
 ### 4.3 模板、资源、导入导出
 
@@ -195,7 +195,7 @@ apps/cli (xcg)    ───┘        │
 | 资源列表/校验、添加、删除 | ✅ `list/add/remove` | 保持；补 `--overwrite` 语义 |
 | 资源替换 | ❌ | `resource replace <dir> <src> --as ...`（等价先删后加，共用实现） |
 | 导入 `.yaml` / `.xly`、导出 YAML/`.xly`、捆绑 | ✅ `import/export/bundle` | 保持 |
-| 导出前清理不支持字段/应用 `app_version` 建议/资源转 `.xly` 提示 | 🟡 手动组合 `doc compat` | `export --prune --apply-app-version`（与 GUI 导出弹窗同源，warnings 输出） |
+| 导出前清理不支持字段/应用 `app_version` 建议/资源转 `.xly` 提示 | 🟡 手动组合 `yaml compat` | `export --prune --apply-app-version`（与 GUI 导出弹窗同源，warnings 输出） |
 
 ### 4.4 预览与交互模拟
 
@@ -227,12 +227,13 @@ apps/cli (xcg)    ───┘        │
 | 自动扫描同网段设备 | ❌ | `device scan [--timeout <ms>] [--host <ip>]` |
 | 手填 URL 推送 | ❌ | `device push <project|file> --address <host:port|url> [--format xly|yaml] [--dry-run]` |
 | 推送回执/失败提示 | ❌ | 默认 `.xly` 载荷（同 GUI），输出 `PushReceipt`；错误码 `device-not-found`/`device-unreachable`/`push-failed` |
+| 二维码配对（拖图解码地址） | ❌（后补 2026-12-27） | `device pair <image>` / `device push --qr <image>`（`xime_device_link::qr`；桌面拖图同源） |
 
 ### 4.8 自描述与信息类弹层
 
 | GUI 操作 | 现状 | 目标 CLI |
 | --- | --- | --- |
-| 命令面板（查找并执行） | 🟡 `tools commands` | `tools commands` + `doc schema/describe` 足够；补 `tools parity --json` 映射清单 |
+| 命令面板（查找并执行） | 🟡 `tools commands` | `tools commands` + `yaml schema/describe` 足够；补 `tools parity --json` 映射清单 |
 | 关于 / 快捷键帮助 | ❌ | `tools info --json` / `tools shortcuts --json`（低优先级，信息与桌面同源） |
 | 自描述/补全 | ✅ `tools help/commands/schema-version/completions` | 随新增命令同步更新命令树 |
 
@@ -242,9 +243,9 @@ apps/cli (xcg)    ───┘        │
 
 - [x] 建立 `crates/xime-workspace` 骨架与 `XIMECGEN_HOME` 状态目录约定；桌面 `state.rs` 逐步改为共享读取。
 - [x] 盘点 GUI 全部领域操作（菜单、命令面板、表单/配色/布局/手势、启动屏、导出、设备、设置），写入
-  `tools parity --json` 映射清单：每条 = GUI 操作 + CLI 命令示例（`doc set ...` 或专用命令）+ 状态（实现/计划/ui-only）。
+  `tools parity --json` 映射清单：每条 = GUI 操作 + CLI 命令示例（`yaml set ...` 或专用命令）+ 状态（实现/计划/ui-only）。
 - [x] 新增 parity 测试：非 `ui-only` 操作都有可执行命令示例；关键配置键示例在 fixture 工程上可跑通。
-- [x] 定义 `doc --key` YAML 路径语法与 `--dry-run` diff 输出格式（先写规格与测试用例）。
+- [x] 定义 `yaml --key` YAML 路径语法与 `--dry-run` diff 输出格式（先写规格与测试用例）。
   语法实现于 `xime-config-core::keypath`（点分/`[n]`/`["q"]`，Pointer 互转）；diff 格式见 §3.4。
 
 ### M1 · 工程文件操作与共享设置（约 3–4 天）
@@ -258,17 +259,17 @@ apps/cli (xcg)    ───┘        │
 - **验收**：CLI 完整复现「新建→编辑→另存为→重命名→复制→删除」；
   `settings` 写入被桌面正确读取；测试用 `XIMECGEN_HOME` 隔离。
 
-### M2 · `doc` key/value 增强与共享字段语义（约 1 周）
+### M2 · `yaml` key/value 增强与共享字段语义（约 1 周）
 
-- [x] `doc get/set/remove` 支持 `--key` YAML 路径（保留 `--pointer`）；值支持 YAML 文本/`@file`/`-`；
+- [x] `yaml get/set/remove` 支持 `--key` YAML 路径（保留 `--pointer`）；值支持 YAML 文本/`@file`/`-`；
   `--dry-run` 输出 before/after/ops。（`xime-config-core::keypath` + `--dry-run` 冻结 diff 格式）
 - [x] 共享字段提交函数入 `xime-config-core`：颜色 hex 落盘、数字/布尔类型、平台标量↔数组、空值剪枝、
-  `dynamic` 只读保护、写入前校验；`doc set/apply/replace` 与桌面 `formui.rs` 表单写回共用（删除桌面副本）。
+  `dynamic` 只读保护、写入前校验；`yaml set/apply/replace` 与桌面 `formui.rs` 表单写回共用（删除桌面副本）。
   （`fieldcommit::commit_value` + `FieldCtx`）
-- [x] `doc replace <target> --file <yaml|->`（先校验后写）与 `doc format <target>`；补 `--expect-sha256` 可选保护。
-- [x] 测试覆盖：常见 GUI 编辑（改颜色/改平台/增删键/移动行/删手势槽/复制方案段）用 `doc set/apply` 表达，
+- [x] `yaml replace <target> --file <yaml|->`（先校验后写）与 `yaml format <target>`；补 `--expect-sha256` 可选保护。
+- [x] 测试覆盖：常见 GUI 编辑（改颜色/改平台/增删键/移动行/删手势槽/复制方案段）用 `yaml set/apply` 表达，
   GUI 与 CLI 写出的规范化 YAML 逐字节一致；只读/非法输入失败且不落盘。
-- **验收**：`doc --key` 路径与 diff 测试稳定；桌面表单不再保留只属于 GUI 的配置写回逻辑。
+- **验收**：`yaml --key` 路径与 diff 测试稳定；桌面表单不再保留只属于 GUI 的配置写回逻辑。
 
 ### M3 · 预览交互脚本化（约 1 周）
 
@@ -314,7 +315,7 @@ apps/cli (xcg)    ───┘        │
 xcg
 ├── project  init / import / info / set-version / save / save-as
 │            rename / duplicate / delete / format / reset-template
-├── doc      get / set / remove / apply / replace / format / resolve / validate
+├── yaml     get / set / remove / apply / replace / format / resolve / validate
 │            compat / diff / describe / schema / actions      # --key 直接传 YAML 键值
 ├── settings get / set / reset
 ├── template list / show / use / save-as / sync               # 补 --query / --offline / --refresh
@@ -326,7 +327,7 @@ xcg
 └── tools    help / commands / schema-version / completions / parity [info / shortcuts]
 ```
 
-> 不再提供 `scheme` / `layout` / `preset` / `action run` 等包装命令：配置编辑统一是 `doc set/apply/replace`。
+> 不再提供 `scheme` / `layout` / `preset` / `action run` 等包装命令：配置编辑统一是 `yaml set/apply/replace`。
 > 不提供 `project open` / `recent` / `recovery` / `history` / 自动保存命令：工程会话状态属于桌面端（§1.2）。
 
 ## 7. 关键命令草案
@@ -335,18 +336,18 @@ xcg
 
 ```bash
 # 读
-xcg doc get ./proj --key color_schemes.snow.primary_color --json
+xcg yaml get ./proj --key color_schemes.snow.primary_color --json
 
 # 改单个键（值按 YAML 解析；--dry-run 看 before/after）
-xcg doc set ./proj --key color_schemes.snow.primary_color --value 0x8F73E2 --dry-run --json
-xcg doc set ./proj --key keyboard.qwerty.keys.q.tap --value q --atomic --json
-xcg doc set ./proj --key metadata.platform --value '[android, harmonyos]' --json
+xcg yaml set ./proj --key color_schemes.snow.primary_color --value 0x8F73E2 --dry-run --json
+xcg yaml set ./proj --key keyboard.qwerty.keys.q.tap --value q --atomic --json
+xcg yaml set ./proj --key metadata.platform --value '[android, harmonyos]' --json
 
 # 整段映射（@file 传 YAML）
-xcg doc set ./proj --key color_schemes.snow_dark --value @snow_dark.yaml --json
+xcg yaml set ./proj --key color_schemes.snow_dark --value @snow_dark.yaml --json
 
 # 批量 ops：布局行重排 / 手势槽删除 / 新建配色等
-xcg doc apply ./proj --ops - --dry-run --json <<'EOF'
+xcg yaml apply ./proj --ops - --dry-run --json <<'EOF'
 [
   {"op":"remove","path":"/keyboard/qwerty/keys/q/swipe_up"},
   {"op":"replace","path":"/keyboard/rows/0","value":["q","w","e","r","t","y"]},
@@ -355,8 +356,8 @@ xcg doc apply ./proj --ops - --dry-run --json <<'EOF'
 EOF
 
 # 整篇 YAML 替换 / 格式化
-xcg doc replace ./proj --file - --validate --atomic < new.custom.yaml
-xcg doc format ./proj --json
+xcg yaml replace ./proj --file - --validate --atomic < new.custom.yaml
+xcg yaml format ./proj --json
 ```
 
 ### 7.2 工程文件 / 共享设置
@@ -403,10 +404,10 @@ xcg device push ./proj --address http://192.168.1.23:5000 --format yaml --dry-ru
 1. **parity 清单门禁**：`tools parity --json` 列出 GUI 操作 → CLI 命令示例；测试断言所有非 `ui-only` 条目可执行、
    关键 fixture 示例跑通；GUI 新增操作需同步补条目。
 2. **双端一致性黄金测试**：
-   - 配置编辑序列（`doc set/apply/replace` 与桌面表单同一共享提交函数）→ 规范化 `xime.custom.yaml` 字节一致；
+   - 配置编辑序列（`yaml set/apply/replace` 与桌面表单同一共享提交函数）→ 规范化 `xime.custom.yaml` 字节一致；
    - `preview render` / `preview interact` 最终帧 PNG 哈希或像素指标一致；
    - `export --format xly` 解包内容/清单一致（固定时间戳保证可复现）；
-   - `doc validate` / `resource list` / `doc compat` 报告 JSON 一致；
+   - `yaml validate` / `resource list` / `yaml compat` 报告 JSON 一致；
    - 设备推送对 mock 服务的请求载荷一致。
 3. **状态隔离**：`settings`/模板缓存测试使用临时 `XIMECGEN_HOME`，不污染本机状态。
 4. **失败路径**：非法 key 值、校验失败、只读 `dynamic` 方案、缺少 `--yes`、路径越界、资源缺失、陈旧
@@ -421,8 +422,8 @@ xcg device push ./proj --address http://192.168.1.23:5000 --format yaml --dry-ru
 | YAML `--key` 路径与含特殊字符的键冲突 | 规定点/方括号语法 + 引号键转义；保留 JSON Pointer `--pointer` 作精确兜底；测试覆盖含 `.`/数字键 |
 | 桌面改为调用共享逻辑的改造面大 | 分模块迁移（先工程文件/设置，再字段提交，再预览/设备）+ 现有测试套件与 E2E 回归；每阶段独立可交付 |
 | 误把桌面会话状态纳入 CLI 范围 | §1.2 明确排除；parity 清单用 `desktop_only`/`ui_only` 标记，不要求 CLI 命令 |
-| 原始 YAML 注释/格式保留 | 沿用「导出规范化、不保留注释」口径；`doc replace` 解析校验后写入，`doc format` 规范化；测试明确行为 |
-| 数组编辑 ops 对 AI 不够直观 | `doc schema/describe` 给出路径与类型；`--dry-run` 输出 diff；文档提供布局/手势/配色的 ops 示例 |
+| 原始 YAML 注释/格式保留 | 沿用「导出规范化、不保留注释」口径；`yaml replace` 解析校验后写入，`yaml format` 规范化；测试明确行为 |
+| 数组编辑 ops 对 AI 不够直观 | `yaml schema/describe` 给出路径与类型；`--dry-run` 输出 diff；文档提供布局/手势/配色的 ops 示例 |
 | 并发修改同一工程 | `--expect-sha256` 乐观锁 + 原子写；冲突返回明确错误码 |
 | 设备扫描耗时/受网络影响 | 超时可配、默认仅主网卡 /24 + 回环；mock 测试不依赖真实网络；JSON 区分未发现/不可达/回执失败 |
 | 预览事件 schema 演进 | 事件带 `schemaVersion`；新增 GUI 交互时同步补事件与测试 |
@@ -434,7 +435,7 @@ xcg device push ./proj --address http://192.168.1.23:5000 --format yaml --dry-ru
 | --- | --- | --- | --- |
 | M0 | parity 清单 + 状态目录 + 共享层骨架 | 3–4 天 | 无 |
 | M1 | 工程文件操作 / 共享设置 | 约 3–4 天 | M0 |
-| M2 | `doc --key`/key-value 增强 + `replace/format` + 共享字段语义 | 约 1 周 | M0 |
+| M2 | `yaml --key`/key-value 增强 + `replace/format` + 共享字段语义 | 约 1 周 | M0 |
 | M3 | `preview interact` 事件脚本 | 约 1 周 | M0 |
 | M4 | 模板缓存 / 资源替换 / 导出清理 / 版本对比 | 3–4 天 | M0 |
 | M5 | `device scan` / `device push` | 3–4 天 | M0 |

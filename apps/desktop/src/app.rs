@@ -2025,9 +2025,10 @@ impl Render for Workspace {
             .bg(colors.background)
             .relative()
             .track_focus(&self.focus);
-        // 拖放导入（Entered 存路径 → Submit 消费首个文件）
+        // 拖放导入（Entered 存路径 → Submit 消费首个文件）；
+        // 推送对话框开着时拖入二维码截图 → 扫码配对（解码落地址）
         let weak_drop = cx.entity().downgrade();
-        root = root.on_drop(move |ev: &gpui_kit::FileDropEvent, _, cx| match ev {
+        root = root.on_drop(move |ev: &gpui_kit::FileDropEvent, window, cx| match ev {
             gpui_kit::FileDropEvent::Entered { paths, .. } => {
                 if let Some(this) = weak_drop.upgrade() {
                     this.update(cx, |this, _| this.drop_paths = Some(paths.0.to_vec()));
@@ -2040,8 +2041,12 @@ impl Render for Workspace {
                             this.drop_paths.as_ref().and_then(|p| p.first()).cloned()
                         {
                             this.drop_paths = None;
-                            // 脏 → 确认卡片（保存并导入 / 不保存导入）；干净直接导
-                            if this.project.dirty {
+                            if this.overlay_open(OverlayKind::DevicePush)
+                                && device_push::is_qr_image_path(&path)
+                            {
+                                this.device_qr_drop(path, window, cx);
+                            } else if this.project.dirty {
+                                // 脏 → 确认卡片（保存并导入 / 不保存导入）；干净直接导
                                 this.ask_confirm(PendingAction::DropImport(path));
                                 cx.notify();
                             } else {

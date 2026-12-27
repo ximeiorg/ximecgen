@@ -228,62 +228,62 @@ pub const PARITY: &[ParityEntry] = &[
     // —— §4.2 领域操作（统一走 YAML key/value） ——
     ParityEntry {
         gui: "General 表单（版本/描述/作者/语言/标签/作者键）",
-        cli: "xcg doc set <dir> <key> <yaml-value>",
+        cli: "xcg yaml set <dir> <key> <yaml-value>",
         status: DONE,
     },
     ParityEntry {
         gui: "ColorScheme（键色/文字/长按/边框/圆角/阴影/背景）",
-        cli: "xcg doc set/apply <dir> keyboard.<id>.style[...]",
+        cli: "xcg yaml set/apply <dir> keyboard.<id>.style[...]",
         status: DONE,
     },
     ParityEntry {
         gui: "Appearance（背景图/缩放/模糊/按键背景九宫格）",
-        cli: "xcg doc set/apply <dir> keyboard.<id>.appearance[...] + resource add",
+        cli: "xcg yaml set/apply <dir> keyboard.<id>.appearance[...] + resource add",
         status: DONE,
     },
     ParityEntry {
         gui: "Layout 表单（rows/spacing/size/padding/preview/row_align/section type/side_symbols）",
-        cli: "xcg doc apply <dir> <ops>",
+        cli: "xcg yaml apply <dir> <ops>",
         status: DONE,
     },
     ParityEntry {
         gui: "Gestures（启用/方向/键数/间隔/宽度）",
-        cli: "xcg doc set/apply <dir> gestures[...]",
+        cli: "xcg yaml set/apply <dir> gestures[...]",
         status: DONE,
     },
     ParityEntry {
         gui: "Actions 预设（插入候选/切 section/Shift/删除键）",
-        cli: "xcg doc apply <dir> <ops>",
+        cli: "xcg yaml apply <dir> <ops>",
         status: DONE,
     },
     ParityEntry {
         gui: "Validate 校验",
-        cli: "xcg doc validate <dir>",
+        cli: "xcg yaml validate <dir>",
         status: DONE,
     },
     ParityEntry {
         gui: "Compatibility 报告",
-        cli: "xcg doc compat <dir> [--prune]",
+        cli: "xcg yaml compat <dir> [--prune]",
         status: DONE,
     },
     ParityEntry {
         gui: "Replace（整文件替换 + 资源重收集）",
-        cli: "xcg doc replace <dir> <file>",
+        cli: "xcg yaml replace <dir> <file>",
         status: DONE,
     },
     ParityEntry {
         gui: "Format（规范化）",
-        cli: "xcg doc format <dir>",
+        cli: "xcg yaml format <dir>",
         status: DONE,
     },
     ParityEntry {
         gui: "Describe/Schema/Actions（--key 回显同语法）",
-        cli: "xcg doc describe|schema|actions <dir> [--key <path>]",
+        cli: "xcg yaml describe|schema|actions <dir> [--key <path>]",
         status: DONE,
     },
     ParityEntry {
         gui: "表单写回（桌面 formui 与 CLI 共享字段提交语义）",
-        cli: "xcg doc set/apply <dir>（同一共享实现）",
+        cli: "xcg yaml set/apply <dir>（同一共享实现）",
         status: DONE,
     },
     // —— §4.3 模板与资源 ——
@@ -379,6 +379,11 @@ pub const PARITY: &[ParityEntry] = &[
     ParityEntry {
         gui: "设备推送（安全范围校验 + 回读）",
         cli: "xcg device push <dir|file> --address <addr> [--format xly|yaml]",
+        status: DONE,
+    },
+    ParityEntry {
+        gui: "二维码配对（拖入无线导入二维码截图 → 解码地址 + 指纹预检）",
+        cli: "xcg device pair <image> / device push --qr <image>",
         status: DONE,
     },
     // —— §4.8 自省 ——

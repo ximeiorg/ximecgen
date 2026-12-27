@@ -68,7 +68,7 @@ fn template_to_xly_e2e() {
     .unwrap();
     let out = run(&[
         "--json",
-        "doc",
+        "yaml",
         "apply",
         work.to_str().unwrap(),
         "--ops",
@@ -88,7 +88,7 @@ fn template_to_xly_e2e() {
     );
 
     // 3. validate（修改后仍无 error）
-    let out = run(&["--json", "doc", "validate", work.to_str().unwrap()]);
+    let out = run(&["--json", "yaml", "validate", work.to_str().unwrap()]);
     assert!(
         out.status.success(),
         "validate: {}",
@@ -160,7 +160,7 @@ fn template_to_xly_e2e() {
     );
 
     let resolve = |dir: &Path| -> Value {
-        let out = run(&["--json", "doc", "resolve", dir.to_str().unwrap()]);
+        let out = run(&["--json", "yaml", "resolve", dir.to_str().unwrap()]);
         assert!(out.status.success());
         json_of(&out)
     };

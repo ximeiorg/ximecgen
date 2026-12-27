@@ -54,7 +54,7 @@ fn tmp_root(name: &str) -> PathBuf {
 
 /// resolve 输出（merge 后配置 Value）。
 fn resolve_value(dir: &Path) -> Value {
-    let out = run(&["--json", "doc", "resolve", dir.to_str().unwrap()]);
+    let out = run(&["--json", "yaml", "resolve", dir.to_str().unwrap()]);
     assert!(
         out.status.success(),
         "resolve {}: {}",

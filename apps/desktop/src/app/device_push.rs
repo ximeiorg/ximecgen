@@ -25,6 +25,13 @@ pub enum DevicePushState {
     Err(String),
 }
 
+/// 二维码图片扩展名（v1 解 PNG；手机截图即 PNG，照片 jpg/heic 后续）。
+pub(super) fn is_qr_image_path(path: &std::path::Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("png"))
+}
+
 impl Workspace {
     /// 启动扫描（打开对话框/重新扫描）。
     pub(super) fn device_scan_start(&mut self, cx: &mut Context<Self>) {
@@ -114,6 +121,38 @@ impl Workspace {
             });
         })
         .detach();
+    }
+
+    /// 拖入二维码截图 → 解码 → 落手填 URL 框并选中（扫码配对；
+    /// 与 CLI `device pair` 同源解码 `xime_device_link::qr`）。
+    pub(super) fn device_qr_drop(
+        &mut self,
+        path: std::path::PathBuf,
+        window: &mut gpui_kit::Window,
+        cx: &mut Context<Self>,
+    ) {
+        let bytes = match std::fs::read(&path) {
+            Ok(b) => b,
+            Err(e) => {
+                self.status = format!("二维码图片读取失败：{e}").into();
+                cx.notify();
+                return;
+            }
+        };
+        match device::decode_qr(&bytes) {
+            Ok(address) => {
+                self.device_url
+                    .update(cx, |i, cx| i.set_value(address.clone(), window, cx));
+                self.device_sel = Some(address.clone());
+                self.device_push = None;
+                self.status = format!("二维码 → {address}").into();
+                cx.notify();
+            }
+            Err(e) => {
+                self.status = format!("二维码解码失败：{e}").into();
+                cx.notify();
+            }
+        }
     }
 
     /// 手填 URL → 选中。

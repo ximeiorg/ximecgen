@@ -68,10 +68,28 @@ enum LayoutPayload { YamlFile { … }, XlyPackage { manifest: … } }
 | `device-unreachable` | 1 | TCP 连接失败/超时（预检或上传；实推致命，`--dry-run` 仅告警） |
 | `push-failed` | 1 | HTTP 层失败（无响应/非 200） |
 | `build` | 1 | 载荷构建失败（yaml/xly 解析或打包） |
-| `usage` | 1 | 地址非法 / 未知 `--format` |
+| `qr` | 1 | 二维码解码失败（图像损坏/无码/内容非导入 URL） |
+| `usage` | 1 | 地址非法 / 未知 `--format` / `--address` 与 `--qr` 未二选一 |
 
 非 Xime 指纹（`/config` 200 但无 `mode`/`app:"xime"`）：告警继续推送（`data.warning` /
-`precheck.xime=false`）。版本不兼容 / 包过大 / 资源非法等门禁归后续（`doc compat` 可先行核查）。
+`precheck.xime=false`）。版本不兼容 / 包过大 / 资源非法等门禁归后续（`yaml compat` 可先行核查）。
+
+### 4.1 二维码配对（扫码获取地址）
+
+Xime 无线导入页的二维码给出 `http://<ip>:<port>`（§2.1 真实端口），是 LAN 扫描
+（AP 隔离/跨网段/多网卡时失效）与手填 URL 之间的第三条路——零输入拿地址。
+
+- **共享解码**：`xime_device_link::qr`（`rqrr` 灰度 capstone 定位 + 纠错解码 →
+  `normalize_import_url`：接受 `http(s)://host:port[/…]` 或裸 `host:port`，端口必填，
+  路径/查询丢弃）；编排出口 `xime_workspace::device::decode_qr`。
+- **CLI**：`xcg device pair <image>`（解码 + `/config` 指纹预检回执，不可达仍 exit 0
+  ——回执记录地址）；`xcg device push <dir> --qr <image>`（与 `--address` 二选一，
+  解码后一步推送）。
+- **桌面**：推送对话框开着时**拖入二维码 PNG** → 窗口拖放 Submit 分流
+  `device_qr_drop`（解码 → 落手填 URL 框 + 选中，与 CLI 同源）。
+- **v1 限制**：仅 PNG（image crate 只带 png 特性；手机截图即 PNG）；摄像头实时扫码
+  归后续增强。测试：`qr` 单测 4（roundtrip/规范化/非 URL/空白图）+
+  `device_cli_test` pair×3 + push --qr×1。
 
 ## 5. 调研 TODO
 

@@ -1,6 +1,6 @@
-//! `device scan/push` 集成测试（M5）：mock Xime 无线导入 HTTP 服务
-//! （`GET /config` 指纹 + `POST /upload` multipart 回执），覆盖发现/推送/
-//! dry-run/不可达/来源缺失路径。
+//! `device scan/push/pair` 集成测试（M5 + 扫码配对）：mock Xime 无线导入
+//! HTTP 服务（`GET /config` 指纹 + `POST /upload` multipart 回执），覆盖
+//! 发现/推送/dry-run/不可达/来源缺失 + 二维码解码配对路径。
 //!
 //! mock 从 5000 起取第一个空闲端口（测试并行时各占各的），
 //! `--host 127.0.0.1` 扫描回环命中。
@@ -378,4 +378,147 @@ fn device_push_failures() {
     ]);
     assert_eq!(out.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&out.stderr).contains("xly / yaml"));
+}
+
+// ── 扫码配对（device pair / push --qr）──
+
+/// 文本 → 二维码灰度 PNG 字节（4 模块静区 + 8× 放大）。
+fn qr_png(text: &str) -> Vec<u8> {
+    let code = qrcode::QrCode::new(text).unwrap();
+    let n = code.width();
+    let (scale, quiet) = (8usize, 4usize);
+    let size = (n + quiet * 2) * scale;
+    let mut px = vec![255u8; size * size];
+    for y in 0..n {
+        for x in 0..n {
+            if matches!(code[(x, y)], qrcode::Color::Dark) {
+                for dy in 0..scale {
+                    for dx in 0..scale {
+                        px[((y + quiet) * scale + dy) * size + (x + quiet) * scale + dx] = 0;
+                    }
+                }
+            }
+        }
+    }
+    let img =
+        image::ImageBuffer::<image::Luma<u8>, _>::from_raw(size as u32, size as u32, px).unwrap();
+    let mut out = Vec::new();
+    image::DynamicImage::ImageLuma8(img)
+        .write_to(&mut std::io::Cursor::new(&mut out), image::ImageFormat::Png)
+        .unwrap();
+    out
+}
+
+/// pair：二维码解码 → 地址 + 指纹预检回执。
+#[test]
+fn device_pair_qr() {
+    let mock = start_mock();
+    let dir = tmp_dir("pair-ok");
+    let img_path = dir.join("qr.png");
+    std::fs::write(&img_path, qr_png(&mock.address)).unwrap();
+    let out = run(&["--json", "device", "pair", img_path.to_str().unwrap()]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = json_of(&out);
+    assert_eq!(data["address"], mock.address.as_str(), "{data}");
+    assert_eq!(data["precheck"]["mode"], "any");
+    assert_eq!(data["precheck"]["ok"], true);
+    assert!(data["warning"].is_null(), "{data}");
+    assert!(mock.config_hits() >= 1, "预检应打 /config");
+    assert!(mock.uploads().is_empty(), "pair 不推送");
+}
+
+/// pair：解码成功但地址不可达 → 仍 exit 0（回执记录），warning 提示。
+#[test]
+fn device_pair_unreachable() {
+    let dir = tmp_dir("pair-dead");
+    let img_path = dir.join("qr.png");
+    std::fs::write(&img_path, qr_png("http://10.255.255.1:5000")).unwrap();
+    let out = run(&["--json", "device", "pair", img_path.to_str().unwrap()]);
+    assert!(
+        out.status.success(),
+        "不可达不致命: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = json_of(&out);
+    assert_eq!(data["address"], "http://10.255.255.1:5000");
+    assert_eq!(data["precheck"]["ok"], false);
+    assert!(data["warning"].as_str().unwrap().contains("不可达"));
+}
+
+/// push --qr：二维码解码出地址一步推送（与 --address 等价路径）。
+#[test]
+fn device_push_qr() {
+    let mock = start_mock();
+    let dir = project_with_asset("push-qr");
+    let img_path = dir.join("qr.png");
+    std::fs::write(&img_path, qr_png(&mock.address)).unwrap();
+    let out = run(&[
+        "--json",
+        "device",
+        "push",
+        dir.to_str().unwrap(),
+        "--qr",
+        img_path.to_str().unwrap(),
+    ]);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = json_of(&out);
+    assert_eq!(data["address"], mock.address.as_str());
+    assert_eq!(data["receipt"]["ok"], true);
+    assert_eq!(data["receipt"]["kind"], "LAYOUT_PACKAGE");
+}
+
+/// 失败路径：--qr 与 --address 互斥 / 都缺 → usage；坏图 → qr。
+#[test]
+fn device_pair_failures() {
+    let mock = start_mock();
+    let dir = tmp_dir("pair-fail");
+
+    // 互斥：--qr + --address 同给
+    let img_path = dir.join("qr.png");
+    std::fs::write(&img_path, qr_png(&mock.address)).unwrap();
+    let out = run(&[
+        "device",
+        "push",
+        dir.to_str().unwrap(),
+        "--qr",
+        img_path.to_str().unwrap(),
+        "--address",
+        &mock.address,
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("二选一"));
+
+    // 都缺
+    let out = run(&["device", "push", dir.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("缺少设备地址"));
+
+    // 坏图（非图像字节）→ qr
+    let junk = dir.join("junk.png");
+    std::fs::write(&junk, b"not a png at all").unwrap();
+    let out = run(&["--json", "device", "pair", junk.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(1));
+    let env = env_of(&out);
+    assert_eq!(env["error"]["code"], "qr", "{env}");
+    assert!(env["error"]["hint"].as_str().unwrap().contains("无线导入"));
+
+    // 图像合法但无二维码 → qr（NoQr）
+    let blank = dir.join("blank.png");
+    let img = image::ImageBuffer::<image::Luma<u8>, _>::from_pixel(64, 64, image::Luma([255u8]));
+    let mut png = Vec::new();
+    image::DynamicImage::ImageLuma8(img)
+        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+        .unwrap();
+    std::fs::write(&blank, &png).unwrap();
+    let out = run(&["--json", "device", "pair", blank.to_str().unwrap()]);
+    assert_eq!(out.status.code(), Some(1));
+    assert_eq!(env_of(&out)["error"]["code"], "qr");
 }
