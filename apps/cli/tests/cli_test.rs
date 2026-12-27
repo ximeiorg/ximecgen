@@ -115,7 +115,8 @@ fn workflow_init_set_resolve_compat() {
         None,
     );
     let env = stdout_json(&out);
-    assert_eq!(env["data"], "0xFF8F73E2");
+    // 颜色经共享字段提交落盘为整数（与 fixtures 的 0xFF… 字面量一致）
+    assert_eq!(env["data"], 0xFF8F73E2u32);
 
     // doc resolve：合并基座 → Resolved
     let out = run(&["--json", "doc", "resolve", &dir_s], None);
@@ -553,4 +554,161 @@ fn cli_surface_completions_format_bundle_and_validate_meta() {
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&outdir);
     let _ = std::fs::remove_file(&zip_path);
+}
+
+/// version compare：新增/移除/变更特性 + 基座差异（3.5.0 → 3.7.2）。
+#[test]
+fn version_compare() {
+    let out = run(&["--json", "version", "compare", "3.5.0", "3.7.2"], None);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = &stdout_json(&out)["data"];
+    assert_eq!(data["a"]["resolved"], "3.5.0");
+    assert_eq!(data["b"]["resolved"], "3.7.2");
+    assert_eq!(
+        data["range"],
+        serde_json::json!({ "lo": "3.5.0", "hi": "3.7.2" })
+    );
+    // 新增：3.7.0 引入的按键文字色在列
+    let added = data["added"].as_array().unwrap();
+    assert!(
+        added.contains(&serde_json::json!("key.text-color-override")),
+        "{added:?}"
+    );
+    // 版本单调 → 移除为空
+    assert!(data["removed"].as_array().unwrap().is_empty());
+    // 变更：changed_in 落在 (3.5.0, 3.7.2] 的特性
+    let changed = data["changed"].as_array().unwrap();
+    assert!(
+        changed.iter().any(|c| c["id"] == "theme.color-schemes"),
+        "{changed:?}"
+    );
+    for c in changed {
+        for ch in c["changes"].as_array().unwrap() {
+            let v = ch["version"].as_str().unwrap();
+            assert!(
+                xime_versions::compare_versions(v, "3.5.0").is_gt()
+                    && xime_versions::compare_versions(v, "3.7.2").is_le(),
+                "变更版本越界: {} ({})",
+                c["id"],
+                v
+            );
+        }
+    }
+    // 基座：两个快照 sha 不同
+    assert_eq!(data["base"]["same"], false);
+    assert!(data["base"]["a"]["sha256"].as_str().is_some());
+    assert!(data["base"]["b"]["sha256"].as_str().is_some());
+
+    // 反向：新增/移除互换
+    let out = run(&["--json", "version", "compare", "3.7.2", "3.5.0"], None);
+    let data = &stdout_json(&out)["data"];
+    assert!(data["added"].as_array().unwrap().is_empty());
+    assert!(!data["removed"].as_array().unwrap().is_empty());
+}
+
+/// version matrix --query / --category 过滤。
+#[test]
+fn version_matrix_query_category() {
+    // --category：命中特性全部分类一致
+    let out = run(
+        &["--json", "version", "matrix", "--category", "key-style"],
+        None,
+    );
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = &stdout_json(&out)["data"];
+    let features = data["features"].as_array().unwrap();
+    assert!(!features.is_empty());
+    for f in features {
+        assert_eq!(f["category"], "key-style", "{f}");
+    }
+    // 矩阵行只含命中特性
+    let ids: Vec<&str> = features.iter().map(|f| f["id"].as_str().unwrap()).collect();
+    for row in data["matrix"].as_array().unwrap() {
+        for f in row["features"].as_array().unwrap() {
+            assert!(ids.contains(&f.as_str().unwrap()), "{row}");
+        }
+    }
+
+    // --query：t9 相关特性（id/名称/描述子串）
+    let out = run(&["--json", "version", "matrix", "--query", "t9"], None);
+    let data = &stdout_json(&out)["data"];
+    let features = data["features"].as_array().unwrap();
+    assert!(
+        features.iter().any(|f| f["id"] == "t9.appearance"),
+        "{features:?}"
+    );
+
+    // 组合 + 未知分类 → usage 错误
+    let out = run(&["--json", "version", "matrix", "--category", "nope"], None);
+    assert_eq!(out.status.code(), Some(1));
+}
+
+/// tools info / shortcuts（M6 自描述：环境信息 + 桌面快捷键映射）。
+#[test]
+fn tools_info_and_shortcuts() {
+    // info：版本/信封/平台/版本目录规模
+    let out = run(&["--json", "tools", "info"], None);
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let data = &stdout_json(&out)["data"];
+    assert_eq!(data["name"], "xcg");
+    assert_eq!(data["schemaVersion"], "ximecgen.cli/1");
+    assert!(data["version"].as_str().unwrap() == env!("CARGO_PKG_VERSION"));
+    assert!(data["platform"]["os"].as_str().is_some());
+    assert!(data["targets"]["count"].as_u64().unwrap() > 0);
+    assert!(data["targets"]["latest"].as_str().is_some());
+    assert!(data["features"].as_u64().unwrap() > 0);
+    assert!(data["exitCodes"]["3"].as_str().is_some());
+
+    // shortcuts：与 menu.rs 绑定表同源（15 条，含等价命令映射）
+    let out = run(&["--json", "tools", "shortcuts"], None);
+    assert!(out.status.success());
+    let data = &stdout_json(&out)["data"];
+    let entries = data["shortcuts"].as_array().unwrap();
+    assert_eq!(entries.len(), 15, "{entries:?}");
+    assert!(entries
+        .iter()
+        .any(|e| e["keys"] == "cmd-n" && e["cli"] == "xcg project init <dir>"));
+    assert!(entries.iter().any(|e| e["keys"] == "cmd-shift-e"));
+    // 桌面会话条目 cli 为空（撤销/重做/保存等）
+    assert!(entries
+        .iter()
+        .any(|e| e["keys"] == "cmd-z" && e["cli"].as_str() == Some("")));
+
+    // 命令树同步：新命令都在（device/settings/compare/interact/replace/info/shortcuts）
+    let out = run(&["--json", "tools", "commands"], None);
+    let tree = &stdout_json(&out)["data"]["commands"];
+    assert!(tree["device"]["subcommands"]["push"]["args"][0] == "input");
+    assert!(tree["settings"]["subcommands"]["set"].is_object());
+    assert!(tree["version"]["subcommands"]["compare"].is_object());
+    assert!(tree["preview"]["subcommands"]["interact"].is_object());
+    assert!(tree["doc"]["subcommands"]["replace"].is_object());
+    assert!(tree["resource"]["subcommands"]["replace"].is_object());
+    assert!(tree["tools"]["subcommands"]["info"].is_object());
+    assert!(tree["tools"]["subcommands"]["shortcuts"].is_object());
+    assert!(tree["project"]["subcommands"]["save-as"].is_object());
+    assert!(tree["project"]["subcommands"]["rename"].is_object());
+
+    // 补全脚本含新顶层命令
+    for shell in ["bash", "zsh", "fish"] {
+        let out = run(&["--json", "tools", "completions", shell], None);
+        let script = stdout_json(&out)["data"]["script"]
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert!(script.contains("device"), "{shell} 缺 device");
+        assert!(script.contains("settings"), "{shell} 缺 settings");
+        assert!(script.contains("interact"), "{shell} preview 缺 interact");
+    }
 }

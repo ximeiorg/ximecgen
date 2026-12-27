@@ -1,40 +1,48 @@
-//! `project` 子命令：init / import / info / set-version。
+//! `project` 子命令：init / import / info / save / format / set-version /
+//! save-as / rename / duplicate / delete / reset-template。
 //!
 //! 工程模型：`<dir>/.ximecgen/project.toml`（schemaVersion/target/custom）+
-//! `<dir>/xime.custom.yaml`（增量配置，与基座合并）。
+//! `<dir>/xime.custom.yaml`（增量配置，与基座合并）。生命周期操作走
+//! `xime-workspace::session`（与桌面共用）。
 
 use std::path::{Path, PathBuf};
 
 use clap::Subcommand;
-use serde::{Deserialize, Serialize};
 use serde_json::json;
 use xime_config_core::parser;
 use xime_versions::Catalog;
+use xime_workspace::session::{ProjectSession, SaveMode, SessionError};
 
 use crate::{CliError, Output};
 
-/// 工程元数据（`.ximecgen/project.toml`）。
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct ProjectMeta {
-    #[serde(rename = "schemaVersion", default = "default_schema")]
-    pub schema_version: String,
-    /// 目标版本（解析/门控基准）。
-    pub target: String,
-    /// custom 文件名（相对工程目录）。
-    #[serde(default = "default_custom")]
-    pub custom: String,
-    /// 派生来源模板（`template use` 写入；重置为模板用）。
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub template: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub created: Option<String>,
-}
+/// 工程元数据（`.ximecgen/project.toml`；与桌面共享类型，序列化键
+/// `schemaVersion`，读时兼容旧文件小写 `schema_version`）。
+pub use xime_workspace::session::ProjectMeta;
 
-fn default_schema() -> String {
-    "ximecgen.project/1".into()
-}
-fn default_custom() -> String {
-    "xime.custom.yaml".into()
+/// [`SessionError`] → [`CliError`]（code/path/hint 映射；各命令族共用）。
+pub(crate) fn session_err(e: SessionError) -> CliError {
+    match e {
+        SessionError::Io { path, message } => {
+            if Path::new(&path).exists() {
+                CliError::new("io", format!("{path}: {message}")).with_path(path)
+            } else {
+                // 路径不存在（如 open 非工程目录）→ not-found（退出码 3）
+                CliError::not_found(format!("{path}: {message}")).with_path(path)
+            }
+        }
+        SessionError::Meta(m) => CliError::new("project", m),
+        SessionError::Parse(m) => CliError::new("parse", m),
+        SessionError::Validate { errors, warnings } => {
+            CliError::new("validate", format!("校验失败（errors {}）", errors.len()))
+                .with_hint("修正后再 save；errors 明细见 doc validate --json")
+                .with_data(json!({
+                    "valid": false,
+                    "errors": errors,
+                    "warnings": warnings,
+                }))
+        }
+        SessionError::NotFound(m) => CliError::not_found(m),
+    }
 }
 
 /// 已加载工程。
@@ -208,6 +216,36 @@ pub enum ProjectCommand {
         #[arg(long)]
         yes: bool,
     },
+    /// 另存为（配置 + 白名单资源 + 元数据拷贝到新目录）
+    SaveAs {
+        /// 源工程目录
+        from: String,
+        /// 目标目录
+        to: String,
+    },
+    /// 重命名工程（目录改名；同父目录下）
+    Rename {
+        /// 工程目录
+        dir: String,
+        /// 新名称
+        #[arg(long)]
+        name: String,
+    },
+    /// 复制工程（配置 + 资源 + 元数据；排除 .ximecgen/history）
+    Duplicate {
+        /// 源工程目录
+        from: String,
+        /// 目标目录
+        to: String,
+    },
+    /// 删除工程（破坏性需 --yes）
+    Delete {
+        /// 工程目录
+        dir: String,
+        /// 确认删除（非交互必带）
+        #[arg(long)]
+        yes: bool,
+    },
 }
 
 pub fn run(command: ProjectCommand) -> Result<Output, CliError> {
@@ -327,8 +365,8 @@ pub fn run(command: ProjectCommand) -> Result<Output, CliError> {
                 ),
             })
         }
-        ProjectCommand::Format { dir } => save_or_format(&dir, true),
-        ProjectCommand::Save { dir } => save_or_format(&dir, false),
+        ProjectCommand::Format { dir } => save_or_format(&dir, SaveMode::Format),
+        ProjectCommand::Save { dir } => save_or_format(&dir, SaveMode::Checked),
         ProjectCommand::ResetTemplate { dir, yes } => {
             let project = load_project(&dir)?;
             let template_id = project.meta.template.clone().ok_or_else(|| {
@@ -369,61 +407,95 @@ pub fn run(command: ProjectCommand) -> Result<Output, CliError> {
                 text: format!("已重置为模板 {template_id}（资源 {restored}）"),
             })
         }
+        ProjectCommand::SaveAs { from, to } => {
+            let session = ProjectSession::open(Path::new(&from)).map_err(session_err)?;
+            session.save_as(Path::new(&to)).map_err(session_err)?;
+            Ok(Output {
+                data: json!({ "from": from, "to": to }),
+                text: format!("已另存 {from} → {to}"),
+            })
+        }
+        ProjectCommand::Rename { dir, name } => {
+            let base = Path::new(&dir);
+            let new = base.parent().unwrap_or_else(|| Path::new(".")).join(&name);
+            let new = xime_workspace::session::rename(base, &new).map_err(session_err)?;
+            Ok(Output {
+                data: json!({
+                    "from": dir,
+                    "to": new.display().to_string(),
+                }),
+                text: format!("已重命名 {dir} → {}", new.display()),
+            })
+        }
+        ProjectCommand::Duplicate { from, to } => {
+            xime_workspace::session::duplicate(Path::new(&from), Path::new(&to))
+                .map_err(session_err)?;
+            Ok(Output {
+                data: json!({ "from": from, "to": to }),
+                text: format!("已复制 {from} → {to}"),
+            })
+        }
+        ProjectCommand::Delete { dir, yes } => {
+            if !yes {
+                return Err(CliError::new(
+                    "usage",
+                    "删除工程为破坏性操作，需 --yes 确认（非交互）",
+                ));
+            }
+            xime_workspace::session::delete(Path::new(&dir)).map_err(session_err)?;
+            Ok(Output {
+                data: json!({ "dir": dir, "removed": true }),
+                text: format!("已删除工程 {dir}"),
+            })
+        }
     }
 }
 
-fn save_or_format(dir: &str, format_mode: bool) -> Result<Output, CliError> {
-    let project = load_project(dir)?;
-    let value = project.custom_value()?;
-    if !format_mode {
-        let r = xime_config_core::validator::validate(&value);
-        if !r.valid {
-            let msg = format!(
-                "{}：校验失败（errors {}）",
-                project.custom_path.display(),
-                r.errors.len()
-            );
-            return Err(CliError::new("validate", msg)
-                .with_hint("修正后再 save；errors 明细见 doc validate --json")
-                .with_data(json!({
-                    "valid": false,
-                    "errors": r.errors,
-                    "warnings": r.warnings,
-                })));
-        }
-    }
-    let yaml = parser::value_to_yaml(&value).map_err(|e| CliError::new("parse", format!("{e}")))?;
-    let path_s = project.custom_path.to_string_lossy().to_string();
-    crate::write_output(Some(&path_s), &yaml, true)?;
+fn save_or_format(dir: &str, mode: SaveMode) -> Result<Output, CliError> {
+    let session = ProjectSession::open(Path::new(dir)).map_err(session_err)?;
+    let report = session.save(mode).map_err(session_err)?;
     Ok(Output {
         data: json!({
             "dir": dir,
-            "path": path_s,
-            "bytes": yaml.len(),
-            "mode": if format_mode { "format" } else { "save" },
+            "path": report.path,
+            "bytes": report.bytes,
+            "mode": match mode {
+                SaveMode::Checked => "save",
+                SaveMode::Format => "format",
+                SaveMode::Raw => "save",
+            },
         }),
         text: format!(
             "已{} {}（{} 字节）",
-            if format_mode { "格式化" } else { "保存" },
-            path_s,
-            yaml.len()
+            if mode == SaveMode::Format {
+                "格式化"
+            } else {
+                "保存"
+            },
+            report.path,
+            report.bytes
         ),
     })
 }
 
 pub(crate) fn now_iso() -> String {
-    // 无 chrono 依赖：本地时间戳近似（UTC）
+    // 无 chrono 依赖：UTC 时间戳（秒级，Howard Hinnant civil 日期）
     let secs = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_secs())
         .unwrap_or(0);
-    // 简化：仅日期粒度（seconds → 天数 → 日期字符串）
-    let days = secs / 86400;
-    let (y, m, d) = civil_from_days(days as i64);
-    format!("{y:04}-{m:02}-{d:02}")
+    let days = (secs / 86400) as i64;
+    let rem = secs % 86400;
+    let (y, m, d) = civil_from_days(days);
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}Z",
+        rem / 3600,
+        (rem % 3600) / 60,
+        rem % 60
+    )
 }
 
-/// 天数 →  civil 日期（Howard Hinnant 算法）。
+/// 天数 → civil 日期（Howard Hinnant 算法）。
 fn civil_from_days(z: i64) -> (i64, u32, u32) {
     let z = z + 719468;
     let era = if z >= 0 { z } else { z - 146096 } / 146097;

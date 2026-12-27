@@ -26,7 +26,8 @@ fn json_of(out: &Output) -> Value {
 }
 
 fn tmp_root(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("ximecgen-e2e-{name}"));
+    // pid 后缀：同一二进制多测试并行/多进程并发跑时不互删（曾因此偶发失败）
+    let dir = std::env::temp_dir().join(format!("ximecgen-e2e-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir

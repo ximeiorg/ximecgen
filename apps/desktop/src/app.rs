@@ -362,24 +362,6 @@ fn pick_mono_font_size(i: usize, s: &mut AppSettings) {
     s.mono_font_size = [11u32, 12, 13, 14][i];
 }
 
-/// 递归复制目录树（跳过 `.DS_Store`；目标须已建好或为空）。
-fn copy_dir_tree(src: &std::path::Path, dst: &std::path::Path) -> std::io::Result<()> {
-    std::fs::create_dir_all(dst)?;
-    for e in std::fs::read_dir(src)? {
-        let e = e?;
-        if e.file_name() == ".DS_Store" {
-            continue;
-        }
-        let to = dst.join(e.file_name());
-        if e.path().is_dir() {
-            copy_dir_tree(&e.path(), &to)?;
-        } else {
-            std::fs::copy(e.path(), &to)?;
-        }
-    }
-    Ok(())
-}
-
 /// 配置键盘 section：`keyboard` 下带 `keys` 的段（可切换的键盘页）。
 fn sections_of(value: &serde_json::Value) -> Vec<String> {
     value

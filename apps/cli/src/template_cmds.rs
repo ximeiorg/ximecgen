@@ -23,6 +23,9 @@ pub enum TemplateCommand {
         /// 目标版本（标记每个模板的兼容性）
         #[arg(long)]
         target: Option<String>,
+        /// 关键词过滤（id/标题/描述/标签，大小写不敏感子串）
+        #[arg(long)]
+        query: Option<String>,
     },
     /// 模板详情（兼容版本 / 覆盖范围 / 资源清单）
     Show {
@@ -60,14 +63,20 @@ pub enum TemplateCommand {
         #[arg(long)]
         description: Option<String>,
     },
-    /// 远端索引同步（index.ximei.me 兼容；--download 拉附件入工程）
+    /// 远端索引同步（$XIMECGEN_HOME/template_index.yaml 缓存；--download 拉附件入工程）
     Sync {
-        /// 索引 URL 或本地路径
-        #[arg(long, default_value = "https://index.ximei.me/layouts/index.yaml")]
-        index: String,
+        /// 索引 URL 或本地路径（缺省 settings.template_source ?: 默认 URL）
+        #[arg(long)]
+        index: Option<String>,
         /// 兼容判定目标版本
         #[arg(long)]
         target: Option<String>,
+        /// 只读本地缓存（不碰网络）
+        #[arg(long, conflicts_with = "refresh")]
+        offline: bool,
+        /// 强制拉取源（失败即错，不回落缓存）
+        #[arg(long)]
+        refresh: bool,
         /// 下载模板 id（当前版本附件，sha256 校验）
         #[arg(long)]
         download: Option<String>,
@@ -208,13 +217,26 @@ pub fn resolve_files(id: &str) -> Result<TemplateFiles, CliError> {
 
 pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
     match command {
-        TemplateCommand::List { target } => {
+        TemplateCommand::List { target, query } => {
             let lib = builtin_library();
             let resolved_target = resolve_target(target.as_deref())?;
             // 本地 store 条目并入（source 区分；同 id 内置在前）
             let mut all: Vec<Template> = lib.templates.clone();
             if let Some(store) = xime_layouts::local::store_dir() {
                 all.extend(xime_layouts::load_local(&store));
+            }
+            // --query：id/标题/描述/标签 子串过滤（大小写不敏感）
+            let total = all.len();
+            if let Some(q) = query.as_deref().map(str::trim).filter(|q| !q.is_empty()) {
+                let needle = q.to_lowercase();
+                all.retain(|t| {
+                    t.id.to_lowercase().contains(&needle)
+                        || t.title.to_lowercase().contains(&needle)
+                        || t.description.to_lowercase().contains(&needle)
+                        || t.tags
+                            .iter()
+                            .any(|tag| tag.to_lowercase().contains(&needle))
+                });
             }
             let items: Vec<_> = all
                 .iter()
@@ -267,6 +289,8 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
             Ok(Output {
                 data: json!({
                     "count": all.len(),
+                    "total": total,
+                    "query": query,
                     "builtinCount": lib.templates.len(),
                     "source": { "commit": lib.source_commit, "license": lib.license },
                     "store": xime_layouts::local::store_dir().map(|p| p.display().to_string()),
@@ -442,20 +466,40 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
         TemplateCommand::Sync {
             index,
             target,
+            offline,
+            refresh,
             download,
             dir,
             force,
         } => {
-            // 索引来源：URL 或本地路径（共享 xime-layouts 拉取）
-            let text = xime_layouts::remote::load_index_text(&index).map_err(|e| {
-                let code = if index.starts_with("http://") || index.starts_with("https://") {
-                    "net"
-                } else {
-                    "io"
+            // 索引来源：显式 --index ?: settings.template_source ?: 默认 URL；
+            // 共享缓存 $XIMECGEN_HOME/template_index.yaml（桌面设置对话框同源）
+            let mode = if offline {
+                xime_workspace::templates::SyncMode::Offline
+            } else if refresh {
+                xime_workspace::templates::SyncMode::Refresh
+            } else {
+                xime_workspace::templates::SyncMode::Fetch
+            };
+            let synced = xime_workspace::templates::sync(index.as_deref(), mode).map_err(|e| {
+                let (code, message) = match &e {
+                    xime_workspace::templates::TemplatesError::NoCache => {
+                        ("not-found", e.message())
+                    }
+                    xime_workspace::templates::TemplatesError::Fetch { source, message } => {
+                        let code =
+                            if source.starts_with("http://") || source.starts_with("https://") {
+                                "net"
+                            } else {
+                                "io"
+                            };
+                        (code, message.clone())
+                    }
+                    xime_workspace::templates::TemplatesError::Io { .. } => ("io", e.message()),
                 };
-                CliError::new(code, e)
+                CliError::new(code, message)
             })?;
-            let value = xime_config_core::parser::yaml_to_value(&text)
+            let value = xime_config_core::parser::yaml_to_value(&synced.text)
                 .map_err(|e| CliError::new("parse", format!("索引: {e}")))?;
             let remote =
                 xime_layouts::parse_remote_index(&value).map_err(|e| CliError::new("parse", e))?;
@@ -539,7 +583,11 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
                 .collect();
             Ok(Output {
                 data: json!({
-                    "source": index,
+                    "source": synced.source,
+                    "fromCache": synced.from_cache,
+                    "cache": synced.cache,
+                    "warning": synced.warning,
+                    "offline": offline,
                     "indexVersion": remote.index_version,
                     "updatedAt": remote.updated_at,
                     "count": remote.layouts.len(),
@@ -548,8 +596,9 @@ pub fn run(command: TemplateCommand) -> Result<Output, CliError> {
                     "layouts": entries,
                 }),
                 text: format!(
-                    "远端索引 {}（{} 条，v{}，{}）；内置外 {}：{}",
-                    index,
+                    "远端索引 {}{}（{} 条，v{}，{}）；内置外 {}：{}",
+                    synced.source,
+                    if synced.from_cache { " [缓存]" } else { "" },
                     remote.layouts.len(),
                     remote.index_version,
                     remote.updated_at,

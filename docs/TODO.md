@@ -14,7 +14,7 @@
 - [ ] 阶段 4：桌面应用 MVP（GPUI Kit）
 - [ ] 阶段 5：1.0 对齐硬化与发布
 - [ ] 阶段 6：Web / Android 落地（按 0.5 结论）
-- [ ] 阶段 7：设备推送
+- [x] 阶段 7：设备推送（LAN 首版：CLI `device scan/push` + 桌面「导出到手机」；P2P 待启动）
 - [ ] 持续：Xime 版本跟进流程（SOP）
 
 ---
@@ -29,7 +29,7 @@
 - [x] 模板与资源：全量内置模板资源；后续开放用户导入资源，并支持直接导入 `.yaml` / `.xly` 进入编辑
 - [x] 实时预览：采用后台增量管线（revision 单飞、分层哈希缓存、脏区重绘、overlay GPU 合成）
 - [x] CLI：提供 AI 友好的 `apps/cli`（`--json`、stdin/stdout、ops 批量修改、校验、渲染预览 PNG、模板/导出、后续设备推送），与桌面共享核心库
-  - 注记：二进制名 **`xcg`**（`apps/cli` 包内 `[[bin]] name = "xcg"`）；阶段 1/2/3 完成，未完成项见 `docs/cli-spec.md` §8 缺口（`device scan/push`、`template sync` 本地缓存、`xcg mcp`）。
+  - 注记：二进制名 **`xcg`**（`apps/cli` 包内 `[[bin]] name = "xcg"`）；阶段 1/2/3/7 与共享核心对齐（M0–M6）完成，缺口见 `docs/cli-spec.md` §8（余 `xcg mcp`、扫码、版本兼容门禁等零散项）。
 
 ---
 
@@ -578,22 +578,22 @@
 
 ### 7.1 抽象与调研（可提前）
 
-- [ ] 定义 `LayoutPayload`（`YamlFile` / `XlyPackage` + 资源清单 + 目标导入语义）
-- [ ] 定义 `xime-device-link` 接口：`discover()` / `pair()` / `push()` / `status()`
-- [ ] 完善 `docs/device-push.md` 错误码与流程
+- [x] 定义 `LayoutPayload`（`YamlFile` / `XlyPackage` + 资源清单 + 目标导入语义）—— `xime-device-link`（`file_name`/`byte_len`/`manifest_len`）
+- [x] 定义 `xime-device-link` 接口：`discover()` / `push()` / `probe_config()`（`pair()`/`status()` 随 P2P 后续）
+- [x] 完善 `docs/device-push.md` 错误码与流程（`device-unreachable`/`push-failed`/`device-not-found` 映射；编排收口 `xime-workspace::device`）
 - [ ] 与 Xime 侧确认 P2P 布局/文件传输协议扩展需求
 
 ### 7.2 HTTP 兼容路径（首版实现）
 
-- [ ] CLI：`device scan` / `device push <yaml|xly> --address <url> [--json]`
-- [ ] 输入/粘贴地址或扫码获取 Xime 网页导入 URL
-- [ ] 预检 `/config` 模式与 `/tree`
-- [ ] 上传单个 `.yaml` / `.xly` 到 `/upload`
-- [ ] 展示设备端导入结果回执
-- [ ] 目标版本兼容检查与阻止/提示
-- [ ] 推送 UI 入口与引导
-- [ ] 失败场景提示：版本不兼容、包过大、资源非法、模式不匹配
-- [ ] 测试：同网段推送单 `.yaml` 与含资源 `.xly` 成功
+- [x] CLI：`device scan [--host <ip>] [--timeout <ms>]` / `device push <dir|file> --address <addr> [--format xly|yaml] [--dry-run] [--json]`（M5，`device_cli_test.rs` mock 全链路 5 项）
+- [ ] 输入/粘贴地址或扫码获取 Xime 网页导入 URL（桌面手填 URL 已落；扫码待补）
+- [x] 预检 `/config` 模式（指纹验明；`/tree` 待补）
+- [x] 上传单个 `.yaml` / `.xly` 到 `/upload`（multipart，Xime 端只认 `filename=`）
+- [x] 展示设备端导入结果回执（`receipt{ok,kind,detail}`；桌面状态行）
+- [ ] 目标版本兼容检查与阻止/提示（`doc compat` 可先行手动核查）
+- [x] 推送 UI 入口与引导（菜单「文件 → 导出到手机…」+ 对话框自动扫描/手填兜底）
+- [ ] 失败场景提示：版本不兼容、包过大、资源非法、模式不匹配（现覆盖不可达/推送失败/来源缺失）
+- [x] 测试：同网段推送单 `.yaml` 与含资源 `.xly` 成功（mock 回环全链路：发现/推送/回执/dry-run/不可达）
 
 ### 7.3 P2P 常驻直连（待 Xime 协议扩展）
 
@@ -646,7 +646,7 @@
 
 - [ ] 1.1 Web 落地（统一 GPUI WASM 或 React 壳 + 位图；Android 视 spike 结果决定是否同批）
 - [ ] 1.2 用户资源与模板工作流增强（资源包导入、分享、另存模板、缩略图生成、本地模板库管理）
-- [ ] 1.3 设备推送 HTTP 兼容路径
+- [x] 1.3 设备推送 HTTP 兼容路径（LAN 首版：CLI + 桌面同源编排；P2P 归 2.x）
 - [ ] 1.4 版本数据包远程更新与自动更新
 - [ ] 2.0 设备互联 P2P、远端模板/资源库、Android（若统一 GPUI）深化、更多自动化
 
@@ -706,5 +706,5 @@
 - [ ] 4.1 遗留：Win/Linux 原生菜单壳（4.4 打包批）；桌面「另存为本地模板 / 重置为模板」UI；最近工程来源/时间与未打开工程右键菜单；导入结果详情弹窗；设备/明暗/模式快捷键绑定
 - [ ] 4.2/4.3 遗留：编辑态选键定位到表单字段高亮（已跳布局/指针行）；YAML 编辑器定位到文本；特性矩阵分类筛选/通配路径跳转；按键级外观/音效表单、侧列新建、数组行 align、多行 label/compact 细节；T9/笔画提示与 locale；平板 number_tablet/qwerty_en_tablet 选择；手写 corner_radius；validator 错误/警告分级与警告路径；`PreviewContext.fonts` 族名映射
 - [ ] 3.1 遗留：模板套用的自动「按当前版本降级预览」（当前仅详情提示不兼容 + 目标版本 Select）；远端模板索引入模板库列表/下载套用（当前仅设置页同步缓存）
-- [ ] 阶段 7：`device scan/push` + 桌面推送 UI 入口（TODO 7.2）
-- [ ] 其它：CLI `template sync` 复用本地索引缓存；`xcg mcp` 包装（计划不承诺）
+- [x] 阶段 7：`device scan/push` + 桌面推送 UI 入口（TODO 7.2；M5 收口——CLI `device_cmds.rs` + `xime-workspace::device` 同源编排 + mock HTTP 测试；P2P/扫码/版本兼容门禁归后续）
+- [ ] 其它：`xcg mcp` 包装（计划不承诺）

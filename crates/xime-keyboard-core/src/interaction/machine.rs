@@ -201,6 +201,15 @@ impl InteractionMachine {
         std::mem::take(&mut self.frame.commands)
     }
 
+    /// 脚本回放直接注入命令（不经指针手势：`preview interact` 的
+    /// clear_all/undo_clear/候选选择/循环方案/面板/路由等命令级事件）。
+    /// 命令入帧并应用状态副作用（输出/Shift/ascii/面板 section），随后重建帧。
+    pub fn apply_command(&mut self, cmd: &Command) {
+        self.frame.commands.push(cmd.clone());
+        self.apply_side_effects(std::slice::from_ref(cmd));
+        self.rebuild_frame();
+    }
+
     /// 喂事件，返回最新帧。
     pub fn handle(&mut self, ev: &InputEvent) -> &InteractionFrame {
         match ev {
@@ -721,6 +730,9 @@ impl InteractionMachine {
                 }
                 Command::ShiftCaps => self.state.shift = crate::ShiftState::Caps,
                 Command::ToggleAscii => self.state.is_ascii = !self.state.is_ascii,
+                // 脚本注入路径（apply_command）不经 set_panel：section 联动在此补齐
+                //（set_panel 调用方已先行赋值，幂等）
+                Command::SetPanel { section } => self.state.section = section.clone(),
                 _ => {}
             }
         }

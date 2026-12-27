@@ -31,61 +31,48 @@ impl Workspace {
         .detach();
     }
 
-    /// 重命名工程：新目录名对话框（基目录 = 当前父目录，可换父）→ 目录搬移。
+    /// 重命名工程：新目录名对话框（基目录 = 当前父目录，可换父）→ 目录搬移
+    /// （共享 `xime_workspace::session::rename`，与 CLI `project rename` 同源）。
     pub(super) fn rename_project(&mut self, cx: &mut Context<Self>) {
         let Some(old) = self.project.dir.clone() else {
             return;
         };
         let name = self.project.name();
         self.prompt_new_directory(&name, cx, move |this, new, cx| {
-            // prompt_new_directory 已 create_dir_all：只允许「刚建的空目录」当新名
-            let empty = std::fs::read_dir(&new)
-                .map(|mut it| it.next().is_none())
-                .unwrap_or(false);
-            if !empty {
-                this.status = "重命名失败：目标目录非空".into();
-            } else if let Err(e) =
-                std::fs::remove_dir(&new).and_then(|_| std::fs::rename(&old, &new))
-            {
-                this.status = format!("重命名失败：{e}").into();
-            } else {
-                this.project.dir = Some(new.clone());
-                this.tree_selected = None;
-                // 最近列表同步：旧路径移除、新路径记录
-                recent_remove(&old);
-                recent_record(&new, &this.target);
-                this.recents = recent_load();
-                let n = new
-                    .file_name()
-                    .map(|f| f.to_string_lossy().to_string())
-                    .unwrap_or_default();
-                this.status = format!("已重命名 → {n}").into();
+            // prompt_new_directory 已 create_dir_all：session 侧接受空目录
+            match xime_workspace::session::rename(&old, &new) {
+                Ok(new) => {
+                    this.project.dir = Some(new.clone());
+                    this.tree_selected = None;
+                    // 最近列表同步：旧路径移除、新路径记录
+                    recent_remove(&old);
+                    recent_record(&new, &this.target);
+                    this.recents = recent_load();
+                    let n = new
+                        .file_name()
+                        .map(|f| f.to_string_lossy().to_string())
+                        .unwrap_or_default();
+                    this.status = format!("已重命名 → {n}").into();
+                }
+                Err(e) => this.status = format!("重命名失败：{}", e.message()).into(),
             }
             this.sync_preview(cx);
             cx.notify();
         });
     }
 
-    /// 复制工程：新目录名对话框 → 递归复制（跳过 `.DS_Store`）→ 打开副本。
+    /// 复制工程：新目录名对话框 → 共享 `session::duplicate`（跳过 `.DS_Store`
+    /// 与 history）→ 打开副本。
     pub(super) fn duplicate_project(&mut self, cx: &mut Context<Self>) {
         let Some(old) = self.project.dir.clone() else {
             return;
         };
         let name = self.project.name();
         self.prompt_new_directory(&format!("{name} 副本"), cx, move |this, new, cx| {
-            let empty = std::fs::read_dir(&new)
-                .map(|mut it| it.next().is_none())
-                .unwrap_or(false);
-            if !empty {
-                this.status = "复制失败：目标目录非空".into();
-                this.sync_preview(cx);
-                cx.notify();
-                return;
-            }
-            match std::fs::remove_dir(&new).and_then(|_| copy_dir_tree(&old, &new)) {
+            match xime_workspace::session::duplicate(&old, &new) {
                 Ok(()) => this.apply_open(new, cx),
                 Err(e) => {
-                    this.status = format!("复制失败：{e}").into();
+                    this.status = format!("复制失败：{}", e.message()).into();
                     this.sync_preview(cx);
                     cx.notify();
                 }
@@ -93,14 +80,14 @@ impl Workspace {
         });
     }
 
-    /// 删除当前工程：目录 + 最近列表；当前工程被删 → 回内存态（dir = None，
-    /// 缓冲区保留，⌘S 可另存到新目录）。
+    /// 删除当前工程：目录 + 最近列表（共享 `session::delete`）；当前工程被删
+    /// → 回内存态（dir = None，缓冲区保留，⌘S 可另存到新目录）。
     pub(super) fn delete_project(&mut self, dir: &std::path::Path, cx: &mut Context<Self>) {
         let n = dir
             .file_name()
             .map(|f| f.to_string_lossy().to_string())
             .unwrap_or_default();
-        match std::fs::remove_dir_all(dir) {
+        match xime_workspace::session::delete(dir) {
             Ok(()) => {
                 self.remove_recent_dir(dir);
                 if self.project.dir.as_deref() == Some(dir) {
@@ -110,7 +97,7 @@ impl Workspace {
                 }
                 self.status = format!("已删除工程 {n}").into();
             }
-            Err(e) => self.status = format!("删除失败：{e}").into(),
+            Err(e) => self.status = format!("删除失败：{}", e.message()).into(),
         }
         cx.notify();
     }

@@ -23,7 +23,7 @@
 - **可视化编辑器**：常规（metadata / 显示模式 / 主题 / 市场端点）、主题配色（`color_schemes` 与 13 组颜色、solid / gradient / image 背景）、键盘外观（后备色、圆角、间距、阴影、字体）、布局与手势（布局编辑、tap / 滑动 / 长按手势、九键快捷符号）、版本校验与原始 YAML。
 - **交互式实时预览**：纯 Rust 共享渲染器（`tiny-skia` + `cosmic-text` / `swash`），对齐 Xime 真实渲染；按压、气泡、滑动、面板切换等交互可点可滑，后台增量管线 + 分层缓存驱动。
 - **语义对齐与校验**：`schemas` 并集追加、`keyboard.actions` + `{use}`、section `type`、T9 / 笔画 / 手写等；保留字段顺序与未知字段，`y` / `n` 按 YAML 1.2 保持字符串；颜色 / 布局 / 手势动作 / URL 等结构校验。
-- **AI 友好的 CLI（`xcg`）**：与桌面共享核心，`--json` 统一信封、稳定退出码、stdin / stdout、`--dry-run`、原子写；覆盖工程、文档 ops、版本能力、模板、资源、预览渲染 PNG、导出与导入。
+- **AI 友好的 CLI（`xcg`）**：与桌面共享核心（`xime-workspace` 等），`--json` 统一信封、稳定退出码、stdin / stdout、`--dry-run`、原子写；覆盖工程生命周期、文档 `--key`/ops 编辑、设置、版本对比与特性矩阵、模板、资源、预览渲染与交互回放、导出、设备推送与自描述（`tools commands/parity/info/shortcuts`）。
 - **多端桌面**：基于 GPUI Kit 的三栏工作台（模板库 / 我的工程 / 资源 + 预览舞台 + 检查器），支持 macOS / Linux / Windows。
 
 ## 🧱 架构
@@ -83,11 +83,16 @@ cargo run -p ximecgen-desktop
 ```bash
 cargo run -p ximecgen-cli -- --help
 
-# 模板 → 修改 → 校验 → 渲染预览 → 导出
-xcg template list --json
-xcg doc validate <project> --json
+# 模板 → 修改 → 校验 → 渲染预览 → 导出 → 推送到手机
+xcg template list --json --query piano
+xcg doc set <project> --key keyboard.qwerty.style.width --value 1.05
 xcg preview render <project> --out preview.png --device phone --dark
-xcg export <project> --format xly --out out.xly
+xcg export <project> --format xly --out out.xly --prune
+xcg device scan --json
+xcg device push <project> --address 192.168.1.23:5000
+
+# 自描述（命令树 / parity / 环境 / 快捷键）
+xcg tools commands --json
 ```
 
 ### Web fallback
@@ -127,7 +132,7 @@ cd web && pnpm test && pnpm run build
 | [`docs/parity-matrix.md`](docs/parity-matrix.md) | 配置语义对齐矩阵 |
 | [`docs/preview-pipeline.md`](docs/preview-pipeline.md) | 实时预览增量管线 |
 | [`docs/cli-spec.md`](docs/cli-spec.md) | `xcg` 命令树、JSON 信封与退出码 |
-| [`docs/xcg-gui-parity-plan.md`](docs/xcg-gui-parity-plan.md) | `xcg` 对齐 GUI 全能力的开发计划 |
+| [`docs/xcg-gui-parity-plan.md`](docs/xcg-gui-parity-plan.md) | `xcg` 共享核心与领域能力对齐开发计划 |
 | [`docs/packaging.md`](docs/packaging.md) | 三端打包、签名与发布 |
 
 ## 📄 许可
